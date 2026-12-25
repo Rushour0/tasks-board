@@ -72,7 +72,7 @@ summary::after{content:"+";font-size:22px;font-weight:300}details[open]>summary:
 .scroll{overflow-x:auto}table{border-collapse:collapse;margin:0 0 12px}th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:break-word}
 code{font:14px ui-monospace,Menlo,monospace;background:var(--soft);padding:1px 5px;border-radius:4px}pre{background:var(--soft);padding:12px;border-radius:10px;overflow-x:auto;white-space:pre-wrap}pre code{padding:0}
 .toast{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--soft);border-radius:14px;padding:4px 6px 4px 16px;font-size:15px;animation:leave 0s 9s forwards}
-.toast button{min-height:44px;padding:0 14px;font-family:inherit;font-weight:600;font-size:15px;line-height:1;color:var(--go);background:none;border:0;cursor:pointer}.toast form{margin:0}
+.toast button{min-height:44px;padding:0 14px;font-family:inherit;font-weight:600;font-size:15px;line-height:1;white-space:nowrap;color:var(--go);background:none;border:0;cursor:pointer}.toast form{margin:0;flex:none}.toast span{min-width:0}
 @keyframes leave{to{visibility:hidden}}
 .error{color:var(--warn);font-weight:600}.muted{color:var(--muted);font-size:15px}
 .rest{margin:auto 0;text-align:center;padding:40px 0}.rest h1{margin:0 0 8px}
