@@ -47,9 +47,9 @@ from board import ACCOUNTS, BASE, CONF, H, OWNER
 SECRET = re.compile(r"sk-ant-|sk-proj-|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30}|github_pat_|xox[abprs]-|-----BEGIN [A-Z ]*PRIVATE KEY|postgres(?:ql)?://[^\s:]+:[^\s@]+@|eyJ[\w-]{15,}\.eyJ")
 
 
-def call(method, path, data=None, raw=None):
+def call(method, path, data=None, raw=None, path_=None):
     body = raw if raw is not None else (json.dumps(data).encode() if data is not None else None)
-    req = urllib.request.Request(f"{BASE}/api/{'items' + path if method != 'POST' else path}", data=body, method=method, headers={
+    req = urllib.request.Request(f"{BASE}/api/{path_ or ('items' + path if method != 'POST' else path)}", data=body, method=method, headers={
         "Authorization": "Bearer " + (CONF / "publish.key").read_text().strip(),
         "User-Agent": "review-board-cli", "Content-Type": "application/octet-stream" if raw is not None else "application/json"})
     for attempt in range(4):  # all but POST are safe to repeat
@@ -196,7 +196,7 @@ def main():
     c = s.add_parser("wait"); c.add_argument("id", nargs="+"); c.add_argument("--timeout", type=float, default=43200); c.add_argument("--every", type=float, default=15)
     for name in ("done", "rm"):
         s.add_parser(name).add_argument("id")
-    s.add_parser("list"); s.add_parser("projects")
+    s.add_parser("list"); s.add_parser("projects"); s.add_parser("phones", help="which devices get popups, and what they last showed")
     c = s.add_parser("say", help=f"answer something {OWNER} typed in the Chat box; notifies their phone"); c.add_argument("text")
     a = p.parse_args()
     try:
@@ -211,6 +211,7 @@ def main():
             with open(CONF / "said.jsonl", "a") as f:  # so the Stop hook knows this news has been told
                 f.write(json.dumps({"at": time.time(), "text": a.text[:2000]}) + "\n")
             print("sent to Chat")
+        elif a.cmd == "phones": print(json.dumps(call("GET", "", path_="push"), indent=1))
         elif a.cmd == "projects": print("\n".join(sorted({i["project"] for i in call("GET", "") if i.get("project")})))
         elif a.cmd == "rm": call("DELETE", f"/{a.id}")
         else:

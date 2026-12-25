@@ -13,6 +13,7 @@ const MAX_FILE = 25_000_000;
 const YEAR = 31536000;
 const UNDO_MS = 8000; // sessions see an answer only after this, so a wrong tap can be taken back
 const DAY = 86400_000;
+const HOUR = 60 * 60_000;
 
 export class Board extends DurableObject {
   constructor(ctx, env) {
@@ -25,6 +26,8 @@ export class Board extends DurableObject {
       CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT NOT NULL, text TEXT NOT NULL, about TEXT, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS seen (one INTEGER PRIMARY KEY CHECK (one = 1), message INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS subs (endpoint TEXT PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS reminded (item TEXT PRIMARY KEY, round INTEGER NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS pushlog (kind TEXT PRIMARY KEY, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);`);
   }
   get(id) {
@@ -69,6 +72,44 @@ export class Board extends DurableObject {
     this.sql.exec("DELETE FROM subs WHERE rowid NOT IN (SELECT rowid FROM subs ORDER BY rowid DESC LIMIT 10)");
   }
   unsubscribe(endpoint) { this.sql.exec("DELETE FROM subs WHERE endpoint = ?", endpoint); }
+  // What a phone should pop up now: questions first, then a chat reply. It asks after every push, so nothing is lost when two
+  // arrive together; the service worker skips what it already showed.
+  popups() {
+    const since = Date.now() - 15 * 60_000;
+    const rounds = Object.fromEntries(this.sql.exec("SELECT * FROM reminded").toArray().map((r) => [r.item, r]));
+    const open = this.waiting().map((i) => ({ ...i, reminded: rounds[i.id]?.round === i.history.length ? rounds[i.id].at : 0 }));
+    const reply = this.unread();
+    return { open, fresh: open.filter((i) => Math.max(i.updated, i.reminded) > since), reply: reply && reply.at > since ? reply : null };
+  }
+  log(kind, data) { this.sql.exec("INSERT OR REPLACE INTO pushlog (kind, data) VALUES (?, ?)", kind, JSON.stringify(data)); }
+  pushed(origin, results) {
+    this.log("sent", { at: Date.now(), results });
+    this.log("origin", origin);
+  }
+  shown(agent, titles) {
+    const phone = /iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer";
+    this.log("shown " + phone, { at: Date.now(), titles });
+  }
+  pushStatus() {
+    const by = {};
+    for (const e of this.subscriptions()) { const h = new URL(e).hostname; const k = h.includes("apple") ? "Apple" : h.includes("google") ? "Chrome or Android" : h.includes("mozilla") ? "Firefox" : "Windows"; by[k] = (by[k] ?? 0) + 1; }
+    const log = Object.fromEntries(this.sql.exec("SELECT * FROM pushlog").toArray().map((r) => [r.kind, JSON.parse(r.data)]));
+    return { devices: by, sent: log.sent ?? null, shown: Object.fromEntries(Object.entries(log).filter(([k]) => k.startsWith("shown ")).map(([k, v]) => [k.slice(6), v])) };
+  }
+  // One reminder for a question still open after an hour, never between 22:00 and 08:00 on the person's clock.
+  async alarm() {
+    const hour = Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: this.env.TIMEZONE || "UTC" }));
+    if (hour >= 22 || hour < 8) return this.ctx.storage.setAlarm(Date.now() + 30 * 60_000);
+    const wait = Number(this.env.REMIND_MS) || HOUR; // shorter only in tests
+    const left = this.popups().open.filter((i) => !i.reminded);
+    const due = left.filter((i) => i.updated <= Date.now() - wait);
+    for (const i of due) this.sql.exec("INSERT OR REPLACE INTO reminded (item, round, at) VALUES (?, ?, ?)", i.id, i.history.length, Date.now());
+    const next = Math.min(...left.filter((i) => !due.includes(i)).map((i) => i.updated + wait));
+    if (Number.isFinite(next)) await this.ctx.storage.setAlarm(Math.max(next, Date.now() + 60_000));
+    const origin = this.sql.exec("SELECT data FROM pushlog WHERE kind = 'origin'").toArray()[0];
+    if (due.length && origin) await notify(this.env, this, JSON.parse(origin.data));
+  }
+  async remindLater() { if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + (Number(this.env.REMIND_MS) || HOUR)); }
   // A ticket signs in once. The iPhone home-screen app starts without Safari's cookies, so it opens with one.
   ticket() {
     const id = crypto.randomUUID() + crypto.randomUUID();
@@ -123,6 +164,7 @@ export class Board extends DurableObject {
     this.sql.exec("DELETE FROM files WHERE item = ?", id);
     this.sql.exec("DELETE FROM parts WHERE item = ?", id);
     this.sql.exec("DELETE FROM items WHERE id = ?", id);
+    this.sql.exec("DELETE FROM reminded WHERE item = ?", id);
   }
   // A file's row holds its first part; the rest are in "parts".
   putFile(item, name, type, body) {
@@ -207,6 +249,7 @@ async function api(request, env, ctx, board, parts) {
   if (!(await same(bearer, env.PUBLISH_KEY))) return json({ error: "bad key" }, 401);
   const [, , id, sub, name] = parts;
   if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(new URL(request.url).searchParams.get("after")) || 0));
+  if (parts[1] === "push" && request.method === "GET") return json(await board.pushStatus());
   if ((parts[1] === "messages" || parts[1] === "agent") && request.method === "POST") {
     const input = await request.json().catch(() => ({}));
     if (parts[1] === "agent") { await board.setBusy(String(input.busy ?? "").slice(0, 120)); return json({ ok: true }); }
@@ -241,7 +284,10 @@ async function api(request, env, ctx, board, parts) {
   if (input.state && (!STATES.includes(input.state) || input.state === "answered")) return json({ error: "bad state" }, 400);
   if (input.options && !Array.isArray(input.options)) return json({ error: "options must be a list" }, 400);
   const { item, asked } = await board.put(id, input);
-  if (asked) ctx.waitUntil(notify(env, board, new URL(request.url).origin));
+  if (asked) {
+    ctx.waitUntil(notify(env, board, new URL(request.url).origin));
+    ctx.waitUntil(board.remindLater());
+  }
   return json(item);
 }
 
@@ -297,15 +343,25 @@ async function handle(request, env, ctx) {
     }
     if (parts[0] === "push") {
       if (parts[1] === "next") {
-        const open = await board.waiting();
-        const reply = await board.unread();
-        if (reply && !open.some((i) => i.updated > reply.at)) return json({ title: "Claude replied", body: reply.text.replace(/[*_`#]|\]\([^)]*\)|\[/g, "").slice(0, 160), url: "/chat", count: open.length });
+        const { open, fresh, reply } = await board.popups();
+        const name = (i) => (i.project ? i.project + ": " : "") + (i.title || i.id);
+        const one = (i) => ({ key: `${i.id}:${i.history.length}${i.reminded ? "r" : ""}`, tag: "q-" + i.id, title: (i.reminded ? "Still waiting: " : "") + name(i), body: i.summary || "Open to answer.", url: "/t/" + i.id });
+        const show = fresh.length > 3
+          ? [{ key: fresh.map((i) => one(i).key).join(), tag: "many", title: `${open.length} questions need you`, body: fresh.slice(0, 3).map((i) => i.title).join("\n"), url: "/" }]
+          : fresh.map(one);
+        if (reply) show.push({ key: "chat:" + reply.id, tag: "chat", title: "Claude replied", body: reply.text.replace(/[*_`#]|\]\([^)]*\)|\[/g, "").slice(0, 160), url: "/chat" });
+        // A browser insists on a popup for every push, so there is always one to fall back on. An older worker reads only this one.
         const top = open.toSorted((a, b) => b.updated - a.updated)[0];
-        if (!top) return json({ title: "Notifications work", body: "Nothing needs you right now.", url: "/", count: 0 });
-        return json({ title: (top.project ? top.project + ": " : "") + (top.title || top.id), body: open.length > 1 ? `${open.length} things need you.` : top.summary || "Open to answer.", url: "/t/" + top.id, count: open.length });
+        const last = show[0] ?? (top ? one(top) : { tag: "board", title: "Notifications work", body: "Nothing needs you right now.", url: "/" });
+        return json({ ...last, show, count: open.length });
       }
       if (request.method !== "POST") return html("Not found", 404);
       if (parts[1] === "test") return json({ sent: await notify(env, board, new URL(request.url).origin) });
+      if (parts[1] === "shown") {
+        const { titles } = await request.json().catch(() => ({}));
+        await board.shown(String(request.headers.get("user-agent") ?? ""), (Array.isArray(titles) ? titles : []).slice(0, 5).map((t) => String(t).slice(0, 100)));
+        return json({ ok: true });
+      }
       const { endpoint } = await request.json().catch(() => ({}));
       if (parts[1] !== "subscribe" || !validEndpoint(endpoint)) return json({ error: "bad subscription" }, 400);
       await board.subscribe(endpoint);

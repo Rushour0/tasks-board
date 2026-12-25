@@ -32,6 +32,7 @@ a{color:inherit}p{margin:0 0 12px}[hidden]{display:none!important}
 nav{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;color:var(--muted);font-size:15px}
 nav a,nav button{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:none;background:none;border:0;padding:0;font:inherit;cursor:pointer}
 nav button{color:var(--go);font-weight:600}
+.offer{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1.5px solid var(--go);border-radius:12px;padding:4px 14px;margin:6px 0;font-size:15px}.offer:not(:has(button:not([hidden]))){display:none}.offer button{min-height:44px;border:0;background:none;color:var(--go);font:600 15px system-ui;white-space:nowrap}
 .say{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:15px}
 h1{font:650 29px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;letter-spacing:-.01em;margin:28px 0 12px;text-wrap:balance}
 .sum{color:var(--muted);font-size:18px;margin-bottom:20px}
@@ -119,8 +120,11 @@ const plain = (o) => String(o ?? "").replace(TAG, "");
 const pickOf = (i) => (Number.isInteger(i.pick) ? i.pick : i.options.findIndex((o) => TAG.test(o)));
 const said = (a) => [plain(a.choice), a.note].filter(Boolean).join(". ");
 
-// The setup buttons (install, notifications) show only where nothing is being asked.
-const nav = (left, vapid, setup = false) => `<nav>${left}<span class="right">${setup ? `<button id="install" type="button" hidden>Install app</button><button id="bell" type="button" hidden data-key="${esc(vapid)}">Notify me</button>` : `<span id="bell" hidden data-key="${esc(vapid)}"></span>`}<a href="/chat" class="go">${icon("chat")}Chat</a></span></nav><p class="say" id="bell-help" role="status" hidden></p>`;
+// Every page offers the next setup step (install, then notifications) until it is done. Question pages say why in a line of their own.
+const nav = (left, vapid, setup = false) => {
+  const buttons = `<button id="install" type="button" hidden>Install app</button><button id="bell" type="button" hidden data-key="${esc(vapid)}">${setup ? "Notify me" : "Turn on"}</button>`;
+  return `<nav>${left}<span class="right">${setup ? buttons : ""}<a href="/chat" class="go">${icon("chat")}Chat</a></span></nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
+};
 const toast = (i) => (i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
 const ICONS = {
   chat: '<path d="M4 5h16v11H10l-4.5 4V16H4z"/>',

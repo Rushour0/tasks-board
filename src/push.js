@@ -30,10 +30,11 @@ export async function notify(env, board, origin) {
   const results = [];
   for (const endpoint of await board.subscriptions()) {
     try {
-      const r = await fetch(endpoint, { method: "POST", headers: { authorization: await authorization(env, endpoint, origin), ttl: "86400", urgency: "high", topic: "board", "content-length": "0" } });
+      const r = await fetch(endpoint, { method: "POST", headers: { authorization: await authorization(env, endpoint, origin), ttl: "86400", urgency: "high", "content-length": "0" } });
       if (r.status === 404 || r.status === 410) await board.unsubscribe(endpoint);
       results.push(r.status);
     } catch { results.push(0); }
   }
+  await board.pushed(origin, results);
   return results;
 }

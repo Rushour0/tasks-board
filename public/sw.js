@@ -10,14 +10,29 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(fetch(event.request).catch(() => new Response(OFFLINE, { status: 503, headers: { "content-type": "text/html; charset=utf-8" } })));
 });
 
+// What was already popped up on this device, so two pushes close together do not repeat or lose a question.
+const SHOWN = "/shown-popups";
+async function remember(keys) {
+  const box = await caches.open("popups");
+  const old = await (await box.match(SHOWN))?.json() ?? [];
+  if (keys) await box.put(SHOWN, new Response(JSON.stringify([...old, ...keys].slice(-100))));
+  return old;
+}
+
 self.addEventListener("push", (event) => event.waitUntil((async () => {
-  let n = { title: "Something needs you", body: "Open to answer.", url: "/", count: 0 };
+  let n = { title: "Something needs you", body: "Open to answer.", url: "/", count: 0, tag: "board", show: [] };
   try {
     const r = await fetch("/push/next", { credentials: "same-origin", cache: "no-store" });
     if (r.ok) n = await r.json();
   } catch {}
+  const old = await remember().catch(() => []);
+  const list = n.show.filter((p) => !old.includes(p.key));
+  const pop = (p, loud) => self.registration.showNotification(p.title, { body: p.body, tag: p.tag, renotify: loud, icon: "/icon-192.png", data: { url: p.url } });
+  if (list.length) for (const p of list) await pop(p, true);
+  else await pop(n, n.show.length === 0); // everything was shown already: refresh the last one quietly
+  await remember(list.map((p) => p.key)).catch(() => {});
   if (n.count && self.navigator.setAppBadge) await self.navigator.setAppBadge(n.count).catch(() => {});
-  await self.registration.showNotification(n.title, { body: n.body, tag: "board", renotify: true, icon: "/icon-192.png", data: { url: n.url } });
+  await fetch("/push/shown", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ titles: (list.length ? list : [n]).map((p) => p.title) }) }).catch(() => {});
 })()));
 
 self.addEventListener("notificationclick", (event) => {

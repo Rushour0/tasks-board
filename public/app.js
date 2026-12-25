@@ -1,5 +1,5 @@
 // Answering works without this file. It adds notifications, the app badge and a refresh when the list is empty.
-const bell = document.querySelector("#bell"); // an empty span on question pages, where it only repairs a lost subscription
+const bell = document.querySelector("#bell");
 const help = document.querySelector("#bell-help");
 const say = (t) => { help.textContent = t; help.hidden = !t; };
 const count = Number(document.body.dataset.count ?? 0);
@@ -214,7 +214,6 @@ if (install && !installed) {
 async function start() {
   if (!bell) return;
   if (iphone && !installed) return;
-  if (bell.tagName !== "BUTTON" && !(supported && Notification.permission === "granted")) return;
   if (!supported) {
     bell.hidden = false;
     bell.onclick = () => say("This browser can't show notifications. Try Chrome or Safari.");
