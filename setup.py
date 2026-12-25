@@ -75,6 +75,8 @@ def rules(text):
     path = CLAUDE / "CLAUDE.md"
     old = path.read_text() if path.exists() else ""
     rest = re.sub(re.escape(START) + r".*?" + re.escape(END) + r"\n?", "", old, flags=re.S).rstrip()
+    if text and "bin/review" in rest:
+        return say(f"Your {path.name} already explains the board. Left as it is.")
     if text or path.exists():
         write(path, (rest + "\n\n" + text if rest and text else text or rest + "\n"))
 
@@ -83,6 +85,8 @@ def agent(on):
     if sys.platform != "darwin":
         return say("The Chat assistant starts itself only on a Mac. Elsewhere, keep this running: python3 agent/agent.py") if on else None
     who = f"gui/{os.getuid()}"
+    if on and any(p != PLIST and b"agent/agent.py" in p.read_bytes() for p in PLIST.parent.glob("*.plist")):
+        return say("A Chat assistant is already installed on this laptop. Left as it is.")
     if PLIST.exists():
         run("launchctl", "bootout", who, str(PLIST), capture_output=True)
         time.sleep(1)

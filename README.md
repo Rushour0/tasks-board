@@ -8,11 +8,37 @@ You see one question at a time, with a suggested answer. You tap, and the sessio
 You need a Mac or Linux laptop with [Claude Code](https://code.claude.com), Node 22 or newer and Python 3.9 or newer, and a free
 [Cloudflare](https://dash.cloudflare.com/sign-up) account.
 
-1. Put this folder somewhere it can stay, for example `~/tasks-board`.
-2. In that folder, run `python3 setup.py` and answer the questions.
+1. Download it to a place where it can stay, and start the setup:
+
+   ```bash
+   git clone https://github.com/Rushour0/tasks-board.git ~/tasks-board
+   cd ~/tasks-board && python3 setup.py
+   ```
+
+2. Answer the questions. Pressing Enter takes the suggested answer. Cloudflare's sign-in opens in your browser.
 3. Open the sign-in link it prints on your phone, add the page to your home screen, then tap **Notify me**.
 
 Try it: in any Claude session, say "ask me something on my task board".
+
+### If something goes wrong
+
+| You see | Do this |
+|---|---|
+| `Install these first: ...` | Install the tools it names, open a new terminal, and run the setup again. |
+| Cloudflare refused the upload | Read the reason above that line. Most often the email on the Cloudflare account is not confirmed yet. |
+| `no address was printed` | In the Cloudflare dashboard, open **Workers & Pages** once and pick a `workers.dev` name. Run the setup again. |
+| The page does not open | Wait five minutes. A new address takes a moment to work everywhere. |
+| No **Notify me** button on iPhone | Open the board from the home screen icon, not from Safari. |
+| Sessions do not use the board | Start a new session. Sessions that were already open do not know about it. |
+| Chat says the laptop is offline | Check that the laptop is awake, then read `~/.config/review-board/agent.log`. |
+
+Running `python3 setup.py` again is always safe. It keeps your keys, your tasks and your own Claude settings.
+
+### Get the latest version
+
+```bash
+cd ~/tasks-board && git pull && python3 setup.py
+```
 
 ## How it works
 
@@ -51,7 +77,7 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 
 ## Test a change
 
-`npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
+Run `npm install` once. Then `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
 `uv run --with playwright==1.58.0 python test/swipe.py` in another.
 
 ## Remove it
