@@ -17,6 +17,7 @@ const DAY = 86400_000;
 export class Board extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
+    this.born = Date.now(); // after a restart nobody has called yet, which does not mean the laptop is off
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, state TEXT NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL, updated INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS files (item TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, body BLOB NOT NULL, PRIMARY KEY (item, name));
@@ -58,7 +59,7 @@ export class Board extends DurableObject {
     // A reply's "about" is the last message it had read, so a message sent meanwhile still counts as waiting.
     const read_ = Math.max(0, ...list.filter((m) => m.who === "agent").map((m) => Number(m.about) || 0));
     const waiting = list.some((m) => m.who === "you" && m.id > read_);
-    return { list, about, waiting, busy: this.busy ?? "", awake: !!this.alive && Date.now() - this.alive < 90_000 };
+    return { list, about, waiting, busy: this.busy ?? "", awake: Date.now() - (this.alive ?? this.born) < 90_000 };
   }
   lastSeen() { return this.sql.exec("SELECT message FROM seen").toArray()[0]?.message ?? 0; }
   unread() { return this.sql.exec("SELECT id, text, at FROM messages WHERE id > ? AND who = 'agent' ORDER BY id DESC LIMIT 1", this.lastSeen()).toArray()[0] ?? null; }

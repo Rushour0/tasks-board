@@ -144,7 +144,7 @@ try:
         auth = {"Authorization": "Bearer " + PUB}
         check("chat is locked", http("GET", "/chat")[0] == 401 and http("POST", "/chat", {"text": "x"}, Origin=BASE)[0] == 401 and http("GET", "/api/messages")[0] == 401)
         check("other sites cannot write to the assistant", http("POST", "/chat", {"text": "x"}, Origin="https://evil.example", Cookie=cookie)[0] == 403)
-        check("chat says when the laptop is offline", b"laptop is offline" in http("GET", "/chat", Cookie=cookie)[1])
+        check("a board that just started does not call the laptop offline", b"laptop is offline" not in http("GET", "/chat", Cookie=cookie)[1])
         check("a message sends", http("POST", "/chat", {"text": "do <b>it</b>", "about": ID}, Origin=BASE, Cookie=cookie)[0] == 303)
         got_ = json.loads(http("GET", "/api/messages?after=0", **auth)[1])
         check("the laptop gets it, with the item it is about", got_[-1]["text"] == "do <b>it</b>" and got_[-1]["about"]["id"] == ID)

@@ -4,8 +4,9 @@
 Polls the board for the person's messages, gives them to one long Claude conversation, posts the reply.
 Only the signed-in page can add a message of theirs; the key used here can read them and reply, nothing else.
 """
-import json, os, shutil, subprocess, sys, threading, time, urllib.error, urllib.request
+import http.client, json, os, shutil, subprocess, sys, threading, time
 from pathlib import Path
+from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
 sys.dont_write_bytecode = True
@@ -15,17 +16,38 @@ HERE = Path(__file__).resolve().parent
 STATE = Path(os.environ.get("AGENT_STATE", CONF / "agent.json"))
 CLAUDE = os.environ.get("AGENT_CLAUDE", shutil.which("claude") or str(H / ".local/bin/claude"))
 EVERY, TURN_LIMIT = float(os.environ.get("AGENT_EVERY", 4)), 30 * 60
+# The page says "offline" after 90 seconds without contact, so every gap below stays far under that.
+BEAT, MOST, WAIT = float(os.environ.get("AGENT_BEAT", 20)), 15, 12  # during a turn; between failed polls; for one answer
+LOST = (OSError, http.client.HTTPException, ValueError)
 KEY = (CONF / "publish.key").read_text().strip()
 
 
+_open = threading.local()
+
+
 def call(method, path, data=None, tries=1):
+    """One connection per thread stays open: on a poor route, each new one is a chance to fail."""
     for n in range(tries):
         try:
-            req = urllib.request.Request(BASE + path, method=method, data=None if data is None else json.dumps(data).encode(),
-                                         headers={"Authorization": "Bearer " + KEY, "User-Agent": "tasks-agent", "Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=15) as r:
-                return json.load(r)
-        except (urllib.error.URLError, TimeoutError, ConnectionError, ValueError):
+            for fresh in (False, True):
+                c = getattr(_open, "c", None)
+                if c is None:
+                    fresh, u = True, urlparse(BASE)
+                    c = _open.c = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.hostname, u.port, timeout=WAIT)
+                try:
+                    c.request(method, path, None if data is None else json.dumps(data),
+                              {"Authorization": "Bearer " + KEY, "User-Agent": "tasks-agent", "Content-Type": "application/json"})
+                    r = c.getresponse()
+                    body = r.read()
+                    if r.status >= 400:
+                        raise OSError(f"HTTP {r.status}")
+                    return json.loads(body)
+                except (OSError, http.client.HTTPException):
+                    c.close()
+                    _open.c = None
+                    if fresh or method != "GET":  # an old connection may simply have expired: a read is tried again at once
+                        raise
+        except LOST:
             if n == tries - 1:
                 raise
             time.sleep(min(60, 2 ** n))
@@ -60,7 +82,23 @@ def run(text, session):
     timer.start()
     err = []
     threading.Thread(target=lambda: err.extend(p.stderr), daemon=True).start()
-    reply, told = None, 0
+    reply, busy, over = None, ["Thinking"], threading.Event()
+
+    def beat():  # a long command or a long think sends nothing by itself
+        sent = None
+        while True:
+            try:
+                call("POST", "/api/agent", {"busy": busy[0]})
+                sent = busy[0]
+            except LOST:
+                pass
+            end = time.time() + (BEAT if sent == busy[0] else 5)
+            while time.time() < end and (busy[0] == sent or time.time() < end - BEAT + 4):
+                if over.wait(.5):
+                    return
+
+    beats = threading.Thread(target=beat, daemon=True)
+    beats.start()
     try:
         p.stdin.write(text)
         p.stdin.close()
@@ -72,16 +110,14 @@ def run(text, session):
             session = e.get("session_id") or session
             if e.get("type") == "result":
                 reply = e.get("result") if not e.get("is_error") else f"That didn't work: {str(e.get('result') or e.get('subtype'))[:300]}"
-            elif e.get("type") == "assistant" and time.time() - told > 4:
+            elif e.get("type") == "assistant":
                 doing = next((c["input"].get("description") for c in e["message"]["content"] if c.get("type") == "tool_use"), None)
-                told = time.time()
-                try:
-                    call("POST", "/api/agent", {"busy": str(doing or "Thinking")[:120]})
-                except (urllib.error.URLError, TimeoutError, ConnectionError, ValueError):
-                    pass
+                busy[0] = str(doing or "Thinking")[:120]
         p.wait()
     finally:
         timer.cancel()
+        over.set()
+        beats.join(WAIT * 2)  # a late "busy" must not land after the reply
     if reply is None:
         log("no result, exit", p.returncode, "".join(err)[-500:])
         if session and "No conversation found" in "".join(err):
@@ -118,12 +154,14 @@ def main():
     while True:
         try:
             new = call("GET", f"/api/messages?after={s.get('last', 0)}")
+            if quiet > 3:
+                log("back after", quiet, "failed tries")
             quiet = 0
-        except (urllib.error.URLError, TimeoutError, ConnectionError, ValueError) as e:
-            quiet = min(quiet + 1, 5)
+        except LOST as e:
+            quiet += 1
             if quiet == 1:
                 log("board unreachable:", e)
-            time.sleep(EVERY * 2 ** quiet)
+            time.sleep(min(MOST, EVERY * quiet))
             continue
         if not new:
             time.sleep(EVERY)

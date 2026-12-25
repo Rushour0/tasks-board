@@ -81,7 +81,7 @@ def rules(text):
         write(path, (rest + "\n\n" + text if rest and text else text or rest + "\n"))
 
 
-def agent(on):
+def agent(on, battery=False):
     if sys.platform != "darwin":
         return say("The Chat assistant starts itself only on a Mac. Elsewhere, keep this running: python3 agent/agent.py") if on else None
     who = f"gui/{os.getuid()}"
@@ -98,7 +98,7 @@ def agent(on):
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     PLIST.write_bytes(plistlib.dumps({
         "Label": "com.tasks-board.agent", "RunAtLoad": True, "KeepAlive": True, "ThrottleInterval": 15,
-        "ProgramArguments": ["/usr/bin/caffeinate", "-s", sys.executable, str(HERE / "agent/agent.py")],
+        "ProgramArguments": ["/usr/bin/caffeinate", "-si" if battery else "-s", sys.executable, str(HERE / "agent/agent.py")],
         "EnvironmentVariables": {"PATH": ":".join(dict.fromkeys([*dirs, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])), "LANG": "en_US.UTF-8"},
         "StandardOutPath": log, "StandardErrorPath": log}))
     r = run("launchctl", "bootstrap", who, str(PLIST), capture_output=True)
@@ -190,7 +190,7 @@ def main():
     for n in ("settings.json", "CLAUDE.md"): backup(CLAUDE / n)
     hook(True)
     rules(RULES.format(start=START, end=END, owner=owner, url=url, bin=old.get("bin") or HERE / "bin"))
-    agent(chat)
+    agent(chat, old.get("awake_on_battery", False))
     if not reachable(url):
         say(f"\n{url} does not answer yet. A new address can take a few minutes.")
     say(f"\nYour board is ready. Open this on your phone once to sign in. Keep it private:\n\n  {url}/login/{(CONF / 'view.key').read_text().strip()}\n\n"

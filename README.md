@@ -66,6 +66,8 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 
 - Settings: `~/.config/review-board/config.json`. Run `python3 setup.py` again after a change.
 - Your own rules for the Chat assistant: `~/.config/review-board/assistant.md`.
+- Keep the laptop awake on battery too, for Chat: add `"awake_on_battery": true` to the settings and run the setup again. It uses more
+  battery, and closing the lid still puts the laptop to sleep.
 - A second Claude account for some folders: add `"accounts": {"~/work": "~/.claude-work"}` to the settings. The setup writes its
   rules only for the usual account, so run it once more with `CLAUDE_CONFIG_DIR=~/.claude-work`.
 - Lost or shared your sign-in link? Delete `~/.config/review-board/view.key` and run the setup again. Every device is signed out.
