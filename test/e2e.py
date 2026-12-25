@@ -117,7 +117,7 @@ try:
     check("undo is offered", f'action="/t/{ID}/undo"'.encode() in http("GET", h["location"], Cookie=cookie)[1])
     check("sessions cannot see it during the undo time", api()["state"] == "review" and api()["answer"] is None)
     check("other sites cannot undo", http("POST", f"/t/{ID}/undo", {"a": "1"}, Origin="https://evil.example", Cookie=cookie)[0] == 403)
-    check("undo reopens it", http("POST", f"/t/{ID}/undo", {"a": "1"}, Origin=BASE, Cookie=cookie)[0] == 303 and http("GET", f"/t/{ID}", Cookie=cookie)[1].count(b'class="opt') == 2)
+    check("undo reopens it", http("POST", f"/t/{ID}/undo", {"a": "1"}, Origin=BASE, Cookie=cookie)[0] == 303 and len(re.findall(rb'name="choice" value="\d"', http("GET", f"/t/{ID}", Cookie=cookie)[1])) == 2)
     form["version"] = api()["version"]
     w = subprocess.Popen([CLI, "wait", ID, "--every", "1", "--timeout", "30"], stdout=subprocess.PIPE, text=True, env={**os.environ, "REVIEW_BOARD_URL": BASE})
     time.sleep(1.5)

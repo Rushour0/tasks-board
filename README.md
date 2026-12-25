@@ -9,10 +9,13 @@ on your phone, so you can answer with a tap and the work carries on.
 
 ## What it helps you with
 
-- **Stop checking on Claude.** Your phone buzzes when a session needs you.
+- **Stop checking on Claude.** Your phone buzzes when a session needs you, and tapping the popup opens that question.
+- **Not now? Pick a time.** "Remind me later" puts a question away and brings it back with a popup.
 - **Decide in seconds.** One question at a time, with a suggested answer and the reason. The details are there if you want them.
 - **See everything in one place.** What needs you, what's being worked on, what's next and what's done, for all your projects.
-- **Start work from anywhere.** Type in Chat and Claude on your laptop picks it up. This is off until you turn it on.
+- **Start work from anywhere.** Type in Chat and Claude on your laptop picks it up. A tapped answer starts the work too, even when
+  the session that asked has ended. This is off until you turn it on.
+- **Know what is running.** At the bottom of Everything is a list of the open Claude sessions on your laptop (with Chat on).
 
 | One question | Everything | Chat |
 |---|---|---|
@@ -88,7 +91,7 @@ cd ~/tasks-board && git pull && python3 setup.py
 | `bin/review` | The command sessions use to ask, list, and wait for your answer. It refuses asks with no suggested answer or no research. |
 | `hooks/review-link.py` | Stops a session from ending on a question without a link to it. |
 | A section in `~/.claude/CLAUDE.md` | Tells every session how to use the board. |
-| `agent/` (optional) | An always-on assistant behind the Chat box. It answers, passes messages to running sessions, and starts new ones. |
+| `agent/` (optional) | An always-on assistant behind the Chat box. It answers, passes messages and tapped answers to running sessions, starts new ones, and sends the list of open sessions: names and states, never messages or folder paths. |
 
 ## Rules it keeps
 
@@ -104,6 +107,8 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 
 ## Change it
 
+- Popups do not come? `bin/review phones` shows which devices are signed up and what they last showed.
+- Name this laptop on the board: `bin/review machine "Desk"`.
 - Settings: `~/.config/review-board/config.json`. Run `python3 setup.py` again after a change.
 - Your own rules for the Chat assistant: `~/.config/review-board/assistant.md`.
 - Keep the laptop awake on battery too, for Chat: add `"awake_on_battery": true` to the settings and run the setup again. It uses more
@@ -115,12 +120,15 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 ## Limits
 
 - Cloudflare's free plan has a daily storage limit shared by everything on your account. When it runs out, the page says when it is back.
+- One question gets one reminder after an hour, and none between 22:00 and 08:00. A time you pick yourself always holds.
+- Run Chat on one laptop only. With two, both would answer the same message.
 - iPhone shows notifications only after you add the page to your home screen.
 
 ## Test a change
 
 Run `npm install` once. Then `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
-`uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py` checks the Chat assistant by itself.
+`uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py`, `test/hook.py`
+and `test/sessions.py` need no board. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
 `test/demo.py` makes the pictures above again.
 
 ## Remove it

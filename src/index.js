@@ -3,7 +3,7 @@ import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog,
 import { notify, publicKey, validEndpoint } from "./push.js";
 
 const device = (agent) => (/iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer");
-const waitingIn = (list) => list.filter((i) => i.state === "review").sort((a, b) => a.created - b.created);
+const waitingIn = (list) => list.filter((i) => i.state === "review" && !(i.later > Date.now())).sort((a, b) => a.created - b.created);
 const ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const MACHINE = /^[a-z0-9]{6,32}$/;
 const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
@@ -16,6 +16,35 @@ const YEAR = 31536000;
 const UNDO_MS = 8000; // sessions see an answer only after this, so a wrong tap can be taken back
 const DAY = 86400_000;
 const HOUR = 60 * 60_000;
+
+// Times on the person's own clock.
+const wall = (at, env) => Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: env.TIMEZONE || "UTC", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(at).map((p) => [p.type, Number(p.value)]));
+function fromWall(y, mo, d, h, mi, env) {
+  const want = Date.UTC(y, mo - 1, d, h, mi);
+  let at = want;
+  for (let n = 0; n < 2; n++) { const w = wall(at, env); at += want - Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute); }
+  return at;
+}
+const dayAt = (days, hour, env) => { const w = wall(Date.now(), env); return fromWall(w.year, w.month, w.day + days, hour, 0, env); };
+function clock(at, env) {
+  const w = wall(at, env), n = wall(Date.now(), env), days = Math.round((Date.UTC(w.year, w.month - 1, w.day) - Date.UTC(n.year, n.month - 1, n.day)) / DAY);
+  const time = `${String(w.hour).padStart(2, "0")}:${String(w.minute).padStart(2, "0")}`;
+  return days === 0 ? `at ${time}` : days === 1 ? `tomorrow at ${time}` : `on ${w.day} ${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[w.month - 1]} at ${time}`;
+}
+// Reminders nobody picked a time for wait from 22:00 until 08:00.
+function awake(at, env) {
+  const w = wall(at, env);
+  return w.hour >= 8 && w.hour < 22 ? at : fromWall(w.year, w.month, w.day + (w.hour >= 22 ? 1 : 0), 8, 0, env);
+}
+function laterFrom(form, env) {
+  const pick = String(form.get("in") ?? ""), own = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(String(form.get("at") ?? ""));
+  if (pick === "now") return 0;
+  if (pick === "1h") return Date.now() + (Number(env.REMIND_MS) || HOUR);
+  if (pick === "8h") return Date.now() + 8 * HOUR;
+  if (pick === "tonight") return dayAt(0, 20, env);
+  if (pick === "morning") return dayAt(wall(Date.now(), env).hour < 5 ? 0 : 1, 9, env);
+  return own ? fromWall(...own.slice(1).map(Number), env) : NaN;
+}
 
 export class Board extends DurableObject {
   constructor(ctx, env) {
@@ -38,7 +67,8 @@ export class Board extends DurableObject {
     const row = this.sql.exec("SELECT * FROM items WHERE id = ?", id).toArray()[0];
     if (!row) return null;
     const files = this.sql.exec("SELECT name FROM files WHERE item = ? ORDER BY name", id).toArray().map((f) => f.name);
-    return { ...JSON.parse(row.data), id, state: row.state, version: row.version, updated: row.updated, files };
+    const data = JSON.parse(row.data);
+    return { ...data, id, state: row.state, version: row.version, updated: row.updated, files, back: data.later > Date.now() ? clock(data.later, this.env) : "" };
   }
   list() {
     return this.sql.exec("SELECT id FROM items ORDER BY updated DESC LIMIT 300").toArray().map((r) => this.get(r.id));
@@ -102,9 +132,10 @@ export class Board extends DurableObject {
   popups() {
     const since = Date.now() - 15 * 60_000;
     const rounds = Object.fromEntries(this.sql.exec("SELECT * FROM reminded").toArray().map((r) => [r.item, r]));
-    const open = this.waiting().map((i) => ({ ...i, reminded: rounds[i.id]?.round === i.history.length ? rounds[i.id].at : 0 }));
+    const all = this.list().filter((i) => i.state === "review").map((i) => ({ ...i, reminded: rounds[i.id]?.round === i.history.length ? rounds[i.id].at : 0 }));
+    const open = waitingIn(all);
     const reply = this.unread();
-    return { open, fresh: open.filter((i) => Math.max(i.updated, i.reminded) > since), reply: reply && reply.at > since ? reply : null };
+    return { all, open, fresh: open.filter((i) => Math.max(i.updated, i.reminded, i.later ?? 0) > since), reply: reply && reply.at > since ? reply : null };
   }
   log(kind, data) { this.sql.exec("INSERT OR REPLACE INTO pushlog (kind, data) VALUES (?, ?)", kind, JSON.stringify(data)); }
   pushed(origin, results) {
@@ -120,20 +151,39 @@ export class Board extends DurableObject {
     const named = (p) => Object.fromEntries(Object.entries(log).filter(([k]) => k.startsWith(p)).map(([k, v]) => [k.slice(p.length), v]));
     return { devices: by, sent: log.sent ?? null, shown: named("shown "), opened: named("opened ") };
   }
-  // One reminder for a question still open after an hour, never between 22:00 and 08:00 on the person's clock.
-  async alarm() {
-    const hour = Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: this.env.TIMEZONE || "UTC" }));
-    if (hour >= 22 || hour < 8) return this.ctx.storage.setAlarm(Date.now() + 30 * 60_000);
-    const wait = Number(this.env.REMIND_MS) || HOUR; // shorter only in tests
-    const left = this.popups().open.filter((i) => !i.reminded);
-    const due = left.filter((i) => i.updated <= Date.now() - wait);
-    for (const i of due) this.sql.exec("INSERT OR REPLACE INTO reminded (item, round, at) VALUES (?, ?, ?)", i.id, i.history.length, Date.now());
-    const next = Math.min(...left.filter((i) => !due.includes(i)).map((i) => i.updated + wait));
-    if (Number.isFinite(next)) await this.ctx.storage.setAlarm(Math.max(next, Date.now() + 60_000));
-    const origin = this.sql.exec("SELECT data FROM pushlog WHERE kind = 'origin'").toArray()[0];
-    if (due.length && origin) await notify(this.env, this, JSON.parse(origin.data));
+  // "Remind me later": the question leaves "Needs you" until then. It stays unanswered, so whoever waits for it keeps waiting.
+  async snooze(id, until) {
+    const old = this.get(id);
+    if (old?.state !== "review") return false;
+    const { id: _i, state: _s, version: _v, updated, files: _f, back: _b, ...data } = old;
+    this.save(id, "review", { ...data, later: until }, updated);
+    await this.plan();
+    return true;
   }
-  async remindLater() { if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + (Number(this.env.REMIND_MS) || HOUR)); }
+  // The next moment something has to happen: a question coming back, or the one reminder for a question open for an hour.
+  async plan() {
+    const wait = Number(this.env.REMIND_MS) || HOUR; // shorter only in tests
+    const times = [];
+    for (const i of this.popups().all) {
+      if (i.later > Date.now()) times.push(i.later); // the person picked this time, so it also holds at night
+      else if (i.later > (this.lastReturn())) times.push(Date.now());
+      else if (!i.reminded) times.push(awake(Math.max(i.updated, i.later ?? 0) + wait, this.env));
+    }
+    if (times.length) await this.ctx.storage.setAlarm(Math.max(Math.min(...times), Date.now() + 200));
+    else await this.ctx.storage.deleteAlarm();
+  }
+  lastReturn() { return JSON.parse(this.sql.exec("SELECT data FROM pushlog WHERE kind = 'returned'").toArray()[0]?.data ?? "0"); }
+  async alarm() {
+    const wait = Number(this.env.REMIND_MS) || HOUR, now = Date.now(), since = this.lastReturn();
+    const { all } = this.popups();
+    const back = all.filter((i) => i.later && i.later <= now && i.later > since);
+    const due = awake(now, this.env) > now ? [] : all.filter((i) => !i.reminded && !(i.later > now) && !back.includes(i) && Math.max(i.updated, i.later ?? 0) + wait <= now);
+    for (const i of due) this.sql.exec("INSERT OR REPLACE INTO reminded (item, round, at) VALUES (?, ?, ?)", i.id, i.history.length, now);
+    if (back.length) this.log("returned", now);
+    await this.plan();
+    const origin = this.sql.exec("SELECT data FROM pushlog WHERE kind = 'origin'").toArray()[0];
+    if ((due.length || back.length) && origin) await notify(this.env, this, JSON.parse(origin.data));
+  }
   // A ticket signs in once. The iPhone home-screen app starts without Safari's cookies, so it opens with one.
   ticket() {
     const id = crypto.randomUUID() + crypto.randomUUID();
@@ -166,6 +216,7 @@ export class Board extends DurableObject {
     data.shots = (Array.isArray(input.shots) ? input.shots : old?.shots ?? []).slice(0, 12)
       .filter((s) => FILE.test(s?.file ?? "") && ["now", "proposed"].includes(s.kind)).map((s) => ({ file: s.file, kind: s.kind, wide: s.wide === true }));
     const state = input.state ?? old?.state ?? "review";
+    if (state === "review" && old?.state === "review" && old.later) data.later = old.later; // a changed text does not bring it back early
     // "quiet" is for relabelling: the item keeps its place in the lists.
     return { item: this.save(id, state, data, input.quiet === true && old ? old.updated : undefined), asked: state === "review" && old?.state !== "review" };
   }
@@ -173,7 +224,8 @@ export class Board extends DurableObject {
     const old = this.get(id);
     if (!old) return { error: 404 };
     if (old.version !== version || old.state !== "review") return { error: 409 };
-    const { id: _i, state: _s, version: _v, updated: _u, files: _f, ...data } = old;
+    const { id: _i, state: _s, version: _v, updated: _u, files: _f, back: _b, ...data } = old;
+    delete data.later;
     data.answer = { choice, note, at: Date.now() };
     return { item: this.save(id, "answered", data) };
   }
@@ -189,13 +241,13 @@ export class Board extends DurableObject {
     if (!old?.answer) return null;
     if (old.state === "building" && old.claimed === by) return old;
     if (old.state !== "answered" || Date.now() - old.answer.at < UNDO_MS) return null;
-    const { id: _i, state: _s, version: _v, updated: _u, files: _f, ...data } = old;
+    const { id: _i, state: _s, version: _v, updated: _u, files: _f, back: _b, ...data } = old;
     return this.save(id, "building", { ...data, claimed: by });
   }
   undo(id) {
     const old = this.get(id);
     if (old?.state !== "answered") return false;
-    const { id: _i, state: _s, version: _v, updated: _u, files: _f, ...data } = old;
+    const { id: _i, state: _s, version: _v, updated: _u, files: _f, back: _b, ...data } = old;
     this.save(id, "review", { ...data, answer: null });
     return true;
   }
@@ -337,7 +389,7 @@ async function api(request, env, ctx, board, parts) {
   const { item, asked } = await board.put(id, input);
   if (asked && input.silent !== true) {
     ctx.waitUntil(notify(env, board, new URL(request.url).origin));
-    ctx.waitUntil(board.remindLater());
+    ctx.waitUntil(board.plan());
   }
   return json(item);
 }
@@ -396,7 +448,7 @@ async function handle(request, env, ctx) {
       if (parts[1] === "next") {
         const { open, fresh, reply } = await board.popups();
         const name = (i) => (i.project ? i.project + ": " : "") + (i.title || i.id);
-        const one = (i) => ({ key: `${i.id}:${i.history.length}${i.reminded ? "r" : ""}`, tag: "q-" + i.id, title: (i.reminded ? "Still waiting: " : "") + name(i), body: i.summary || "Open to answer.", url: "/t/" + i.id });
+        const one = (i) => ({ key: `${i.id}:${i.history.length}${i.later ? ":" + i.later : ""}${i.reminded ? "r" : ""}`, tag: "q-" + i.id, title: (i.later && i.later >= i.reminded ? "You asked for this now: " : i.reminded ? "Still waiting: " : "") + name(i), body: i.summary || "Open to answer.", url: "/t/" + i.id });
         const show = fresh.length > 3
           ? [{ key: fresh.map((i) => one(i).key).join(), tag: "many", title: `${open.length} questions need you`, body: fresh.slice(0, 3).map((i) => i.title).join("\n"), url: "/" }]
           : fresh.map(one);
@@ -434,10 +486,11 @@ async function handle(request, env, ctx) {
     if (url.pathname === "/") {
       const sent = ID.test(url.searchParams.get("sent") ?? "") ? await board.get(url.searchParams.get("sent")) : null;
       const all = await board.list(), open = waitingIn(all);
+      const put = ID.test(url.searchParams.get("later") ?? "") ? all.find((i) => i.id === url.searchParams.get("later") && i.back) : null;
       const after = open.findIndex((i) => i.id === url.searchParams.get("after"));
       const at = after < 0 ? Number(url.searchParams.get("at")) || 0 : after + 1; // "at" is where the answered one stood
       const item = open[at % open.length];
-      return html(item ? itemPage(item, { open, all, sent, vapid, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent, vapid }));
+      return html(item ? itemPage(item, { open, all, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid }));
     }
     if (parts[0] === "f" && parts.length === 3) {
       return sendFile(request, board, parts[1], parts[2]);
@@ -447,10 +500,16 @@ async function handle(request, env, ctx) {
       if (!item) return html("No such item", 404);
       const show = async (more, status) => {
         const all = await board.list();
-        return html(itemPage(await board.get(item.id), { open: waitingIn(all), all, vapid, ...more }), status);
+        return html(itemPage(await board.get(item.id), { open: waitingIn(all), all, vapid, evening: wall(Date.now(), env).hour < 20, ...more }), status);
       };
       if (parts[2] === "undo" && request.method === "POST") {
         return (await board.undo(item.id)) ? go("/t/" + item.id) : show({ error: "Too late to undo: the session already has this answer. Tell it in its chat." }, 409);
+      }
+      if (parts[2] === "later" && request.method === "POST") {
+        const until = laterFrom(await request.formData(), env);
+        if (until !== 0 && !(until > Date.now() && until < Date.now() + 366 * DAY)) return show({ error: "Pick a time that is still to come." }, 400);
+        if (!(await board.snooze(item.id, until))) return show({ error: "This is no longer a question." }, 409);
+        return go(until ? "/?later=" + item.id : "/t/" + item.id);
       }
       if (parts[2] === "answer" && request.method === "POST") {
         const form = await request.formData();

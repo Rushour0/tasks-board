@@ -86,6 +86,7 @@ h2{font-family:inherit;font-weight:650;font-size:17px;line-height:1.3;margin:28p
 main:has(.from){touch-action:pan-y pinch-zoom}
 .from{margin:22px 0 -18px}.from .proj{font-size:17px}.from .proj i{min-width:30px;height:30px;font-size:14px;border-radius:9px}
 @media (prefers-color-scheme:dark){.proj{color:hsl(var(--h) 65% 74%)}}
+.later{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:2px 0 16px}.later p{grid-column:1/-1;margin:14px 0 0}.later .opt{margin:0;min-height:52px;text-align:center;font-size:16px;padding:8px}.later label{display:grid;gap:4px;font-size:15px;color:var(--muted);min-width:0}.later input{min-height:48px;min-width:0;width:100%;font:16px system-ui;color:inherit;background:var(--soft);border:0;border-radius:12px;padding:0 10px}.later div{grid-column:1/-1;display:flex;align-items:end;gap:10px}.later div label{flex:1}.later div .opt{width:88px;min-height:48px}
 .machines{margin-top:18px}.machines .n{margin-left:auto;margin-right:10px;font-size:15px}.machines h2{display:grid;margin:14px 0 6px}.machines small,.machines li span:not(.proj){color:var(--muted);font-size:14px;font-weight:400}.machines h3{font-size:15px;color:var(--muted);margin:14px 0 4px}
 .machines ul{list-style:none;margin:0;padding:0}.machines li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid var(--line)}.machines li div{display:grid;justify-items:start;gap:2px;min-width:0}.machines li strong{font-weight:600}.machines li a{flex:none;text-decoration:none;display:flex;align-items:center;min-height:44px;color:var(--go);font-weight:600;font-size:15px}.asleep li{opacity:.6}
 @media (min-width:1000px){.machines ul{display:grid;grid-template-columns:repeat(3,1fr);gap:0 24px}}
@@ -130,7 +131,7 @@ const nav = (left, vapid, setup = false) => {
   const buttons = `<button id="install" type="button" hidden>Install app</button><button id="bell" type="button" hidden data-key="${esc(vapid)}">${setup ? "Notify me" : "Turn on"}</button>`;
   return `<nav>${left}<span class="right">${setup ? buttons : ""}<a href="/chat" class="go">${icon("chat")}Chat</a></span></nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
 };
-const toast = (i) => (i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
+const toast = (i) => (i?.back ? `<div class="toast" role="status"><span>Back ${esc(i.back)}</span><form method="post" action="/t/${i.id}/later"><button name="in" value="now">Undo</button></form></div>` : i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
 const ICONS = {
   chat: '<path d="M4 5h16v11H10l-4.5 4V16H4z"/>',
   ask: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.4c-.8.3-1.1.8-1.1 1.6"/><path d="M12 16.6v.1"/>',
@@ -173,12 +174,12 @@ const initials = (name) => name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("
 const project = (name, more = "") => (name ? `<span class="proj" style="--h:${hue(name)}"><i aria-hidden="true">${esc(initials(name))}</i>${esc(name)}${more}</span>` : "");
 
 // Side by side: swipe on a phone, all four at once on a wide screen.
-const card = (i) => `<a class="card ${i.state}" href="/t/${i.id}">${project(i.project)}<strong>${esc(i.title || i.id)}</strong>${i.answer && i.state !== "review" ? `<span class="ans">${icon("tick")}<span>${esc(said(i.answer))}</span></span>` : ""}</a>`;
+const card = (i) => `<a class="card ${i.back ? "queued" : i.state}" href="/t/${i.id}">${project(i.project)}<strong>${esc(i.title || i.id)}</strong>${i.answer && i.state !== "review" ? `<span class="ans">${icon("tick")}<span>${esc(said(i.answer))}</span></span>` : ""}${i.back ? `<span class="ans">${icon("next")}<span>Back ${esc(i.back)}</span></span>` : ""}</a>`;
 const SHOWN = 6;
 const LANES = {
-  ask: ["Needs you", "Nothing needs you.", (l) => l.filter((i) => i.state === "review").sort((a, b) => a.created - b.created)],
+  ask: ["Needs you", "Nothing needs you.", (l) => l.filter((i) => i.state === "review" && !i.back).sort((a, b) => a.created - b.created)],
   working: ["Working", "Nothing is being worked on.", (l) => l.filter((i) => i.state === "answered" || i.state === "building")],
-  next: ["Up next", "Nothing is waiting to start.", (l) => l.filter((i) => i.state === "queued")],
+  next: ["Up next", "Nothing is waiting to start.", (l) => l.filter((i) => i.state === "queued" || (i.state === "review" && i.back))],
   done: ["Done", "Nothing is finished yet.", (l) => l.filter((i) => i.state === "done").slice(0, 40)],
 };
 function lanes(all_, names, only) {
@@ -206,7 +207,7 @@ function machinesFold(machines, items) {
   return `<details class="machines"><summary><span>Sessions</span><span class="n">${open} open</span></summary>${machines.map((m) => `<section${m.online ? "" : ' class="asleep"'}><h2>${esc(m.name)}<small>${m.online ? `Online, updated ${ago(m.seen)}` : `Asleep or offline. This is from ${ago(m.seen)}.`}</small></h2>
 ${m.sessions.length ? `<ul>${m.sessions.toSorted((a, b) => b.busy - a.busy || b.started - a.started).map((s) => row(s, m)).join("")}</ul>` : `<p class="muted">No open sessions.</p>`}${m.ended.length ? `<h3>Started from Chat, now closed</h3><ul>${m.ended.map((s) => `<li><div><strong>${esc(s.name)}</strong><span>Closed ${ago(s.ended)}</span></div></li>`).join("")}</ul>` : ""}</section>`).join("")}</details>`;
 }
-export const allPage = (items, vapid, only, machines = []) => page("Everything", nav('<a href="/">Back</a>', vapid, true) + lanes(items, ["ask", "working", "next", "done"], only) + machinesFold(machines, items), { count: items.filter((i) => i.state === "review").length, wide: true });
+export const allPage = (items, vapid, only, machines = []) => page("Everything", nav('<a href="/">Back</a>', vapid, true) + lanes(items, ["ask", "working", "next", "done"], only) + machinesFold(machines, items), { count: items.filter((i) => i.state === "review" && !i.back).length, wide: true });
 // Shown when every question is answered: a box, and the last few finished things to swipe through.
 export function homePage(items, { sent, vapid }) {
   const done = items.filter((i) => i.state === "done").sort((a, b) => b.updated - a.updated).slice(0, 6);
@@ -229,7 +230,7 @@ function answerCard(i) {
 <ol class="steps">${steps.map(([name, word], n) => `<li class="${n < at || at === 2 ? "past" : n === at ? "here" : ""}"${n === at ? ' aria-current="step"' : ""}>${icon(n > at ? "todo" : n < at ? "done" : name)}${word}</li>`).join("")}</ol>`;
 }
 
-export function itemPage(i, { arrived = false, open = [], all = [], sent = null, vapid = "", error = "", note = "" } = {}) {
+export function itemPage(i, { arrived = false, evening = true, open = [], all = [], sent = null, vapid = "", error = "", note = "" } = {}) {
   const asking = i.state === "review";
   const at = open.findIndex((o) => o.id === i.id);
   // A swipe moves to the neighbour in the same lane, in the order the lane shows.
@@ -241,7 +242,10 @@ export function itemPage(i, { arrived = false, open = [], all = [], sent = null,
   const buttons = order.map((n) => `<button class="opt${n === pick ? " pick" : ""}" name="choice" value="${n}">${esc(plain(i.options[n]))}${n === pick ? `<small>${esc(i.why ? `Suggested: ${i.why}` : "Suggested")}</small>` : ""}</button>`).join("");
   const form = asking ? `<form class="answer${arrived ? " hold" : ""}" method="post" action="/t/${i.id}/answer"><input type="hidden" name="version" value="${i.version}">${buttons}
 <div class="own"><textarea name="note" rows="1" maxlength="5000" aria-label="Your own answer or a note" placeholder="${i.options.length ? "Say something else" : "Your answer"}">${esc(note)}</textarea><button class="send" name="choice" value="">Send</button></div></form>` : "";
-  const later = asking && open.length > 1 ? `<a href="/?after=${i.id}">Later</a>` : "";
+  const skip = asking && open.length > 1 ? `<a href="/?after=${i.id}">Skip for now</a>` : "";
+  const time = (value, name) => `<button class="opt" name="in" value="${value}">${name}</button>`;
+  const later = !asking ? "" : i.back ? `<form class="later" method="post" action="/t/${i.id}/later"><p>This comes back ${esc(i.back)}.</p>${time("now", "Bring it back now")}</form>`
+    : `<details><summary>Remind me later</summary><form class="later" method="post" action="/t/${i.id}/later">${time("1h", "In 1 hour")}${time("8h", "In 8 hours")}${evening ? time("tonight", "Tonight at 20:00") : ""}${time("morning", "Tomorrow at 09:00")}<div><label>Another time<input type="datetime-local" name="at"></label>${time("", "Set")}</div></form></details>`;
   const answered = i.answer ? answerCard(i) : asking ? "" : `<p>${status(i)}</p>`;
   const talk = asking ? "" : chatBox(i.state === "done" ? "Say something about this" : "Add something to this", i.id);
   const next = !asking && open.length ? `<a class="opt nextq" href="/">Next question</a>` : "";
@@ -253,7 +257,7 @@ export function itemPage(i, { arrived = false, open = [], all = [], sent = null,
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
   return page(i.title || i.id, `${nav(asking ? `<a href="/all">${at < 0 || open.length < 2 ? "Everything" : `${open.length} left`}</a>` : '<a href="/">Back</a>', vapid)}${toast(sent)}
 <div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${talk}${next}${form}
-<div class="folds">${fold(asking ? "Tell me more" : "Details", (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later ? `<nav>${later}</nav>` : ""}</div>`, { count: open.length });
+<div class="folds">${fold(asking ? "Tell me more" : "Details", (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length });
 }
 
 export const downPage = (answering, note, at) => page("Board is paused", `<h1>The board is paused until ${at}</h1>
