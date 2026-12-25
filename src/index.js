@@ -284,7 +284,7 @@ async function api(request, env, ctx, board, parts) {
   if (input.state && (!STATES.includes(input.state) || input.state === "answered")) return json({ error: "bad state" }, 400);
   if (input.options && !Array.isArray(input.options)) return json({ error: "options must be a list" }, 400);
   const { item, asked } = await board.put(id, input);
-  if (asked) {
+  if (asked && input.silent !== true) {
     ctx.waitUntil(notify(env, board, new URL(request.url).origin));
     ctx.waitUntil(board.remindLater());
   }

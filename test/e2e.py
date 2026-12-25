@@ -40,7 +40,7 @@ def check(name, ok):
 
 
 def cli(*a, stdin=None):
-    return subprocess.run([CLI, *a], input=stdin, capture_output=True, text=True, env={**os.environ, "REVIEW_BOARD_URL": BASE})
+    return subprocess.run([CLI, *a], input=stdin, capture_output=True, text=True, env={**os.environ, "REVIEW_BOARD_URL": BASE, "REVIEW_SILENT": "1"})
 
 
 check("board is locked", http("GET", "/")[0] == 401)

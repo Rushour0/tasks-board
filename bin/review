@@ -134,6 +134,8 @@ def publish(a, state):
     if state == "review":
         check_ask(a)
     data = {"title": a.title, "state": state, **session()}
+    if os.environ.get("REVIEW_SILENT"):  # tests against a live board must not buzz a phone
+        data["silent"] = True
     data["project"] = project(a, data.get("session", ""))
     if a.summary is not None:
         data["summary"] = a.summary
