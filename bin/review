@@ -204,7 +204,13 @@ def main():
         elif a.cmd == "task": publish(a, a.state)
         elif a.cmd == "wait": wait(a)
         elif a.cmd == "done": call("PUT", f"/{a.id}", {"state": "done"})
-        elif a.cmd == "say": call("POST", "messages", {"text": a.text}); print("sent to Chat")
+        elif a.cmd == "say":
+            if SECRET.search(a.text):
+                sys.exit("review: this looks like it holds a key, token or password. Not sent.")
+            call("POST", "messages", {"text": a.text})
+            with open(CONF / "said.jsonl", "a") as f:  # so the Stop hook knows this news has been told
+                f.write(json.dumps({"at": time.time(), "text": a.text[:2000]}) + "\n")
+            print("sent to Chat")
         elif a.cmd == "projects": print("\n".join(sorted({i["project"] for i in call("GET", "") if i.get("project")})))
         elif a.cmd == "rm": call("DELETE", f"/{a.id}")
         else:
