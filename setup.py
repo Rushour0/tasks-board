@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Set up your own task board. Run: python3 setup.py      Undo the laptop part: python3 setup.py --uninstall
+
+Safe to run again: it keeps your keys and your tasks, and updates the rest.
+"""
+import argparse, json, os, plistlib, re, secrets, shutil, subprocess, sys, time, urllib.error, urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+H = Path.home()
+CONF = H / ".config/review-board"
+CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or H / ".claude")
+PLIST = H / "Library/LaunchAgents/com.tasks-board.agent.plist"
+START, END = "<!-- tasks-board:start -->", "<!-- tasks-board:end -->"
+HOOK = f'python3 "{HERE}/hooks/review-link.py"'
+RULES = """{start}
+## Task board (every session)
+
+- Anything {owner} needs to review, decide or answer goes on {url}. Send the item's link, never a local file path.
+  Run `{bin}/review --help` for the commands.
+- Make each ask answerable in ten seconds: short question, 2 to 4 answers, always a suggested answer with its reason,
+  and a research file with what you checked. Settle it yourself if an earlier answer covers it or it is easy to undo.
+- Judge product choices by one rule: the person thinks less and presses less. Keep confirmation for money, sends and deletes.
+- Keep the board current: `review ask` for what needs them, `review task` for what is building or up next,
+  `review done` when finished. Run `review wait <id>` in the background so the answer wakes you.
+- An answer on the board is {owner}'s decision. Pushes, deploys, sent mail and deletes still need their yes in chat.
+{end}
+"""
+
+
+def say(*a): print(*a, flush=True)
+
+
+def run(*cmd, **kw): return subprocess.run(cmd, cwd=HERE, text=True, **kw)
+
+
+def ask(question, default):
+    return input(f"{question} [{default}]: ").strip() or default if sys.stdin.isatty() else default
+
+
+def write(path, text, private=False):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".new")
+    tmp.touch(mode=0o600 if private else 0o644)
+    tmp.write_text(text)
+    if path.exists() and not private:
+        shutil.copymode(path, tmp)
+    os.replace(tmp, path.resolve())  # resolve: a settings file can be a link into a dotfiles folder
+
+
+def backup(path):
+    copy = CONF / f"{path.parent.name.lstrip('.')}-{path.name}.before-tasks-board"
+    if path.exists() and not copy.exists():
+        shutil.copy2(path, copy)
+
+
+def hook(on):
+    path = CLAUDE / "settings.json"
+    s = json.loads(path.read_text()) if path.exists() else {}  # broken JSON stops the setup here, with nothing changed
+    stop = s.get("hooks", {}).get("Stop", [])
+    if any("review-link.py" in h.get("command", "") and h["command"] != HOOK for g in stop for h in g.get("hooks", [])) and on:
+        return say("Your Claude settings already run a review-link hook. Left as it is.")
+    for g in stop:
+        g["hooks"] = [h for h in g.get("hooks", []) if h.get("command") != HOOK]
+    stop = [g for g in stop if g["hooks"]]
+    if on:
+        stop.append({"hooks": [{"type": "command", "command": HOOK, "timeout": 10}]})
+    if stop: s.setdefault("hooks", {})["Stop"] = stop
+    elif "Stop" in s.get("hooks", {}): del s["hooks"]["Stop"]
+    if on or path.exists():
+        write(path, json.dumps(s, indent=2, ensure_ascii=False) + "\n")
+
+
+def rules(text):
+    path = CLAUDE / "CLAUDE.md"
+    old = path.read_text() if path.exists() else ""
+    rest = re.sub(re.escape(START) + r".*?" + re.escape(END) + r"\n?", "", old, flags=re.S).rstrip()
+    if text or path.exists():
+        write(path, (rest + "\n\n" + text if rest and text else text or rest + "\n"))
+
+
+def agent(on):
+    if sys.platform != "darwin":
+        return say("The Chat assistant starts itself only on a Mac. Elsewhere, keep this running: python3 agent/agent.py") if on else None
+    who = f"gui/{os.getuid()}"
+    if PLIST.exists():
+        run("launchctl", "bootout", who, str(PLIST), capture_output=True)
+        time.sleep(1)
+        PLIST.unlink()
+    if not on:
+        return
+    log = str(CONF / "agent.log")
+    dirs = [str(Path(p).parent) for p in (shutil.which("claude"), shutil.which("node")) if p]
+    PLIST.parent.mkdir(parents=True, exist_ok=True)
+    PLIST.write_bytes(plistlib.dumps({
+        "Label": "com.tasks-board.agent", "RunAtLoad": True, "KeepAlive": True, "ThrottleInterval": 15,
+        "ProgramArguments": ["/usr/bin/caffeinate", "-s", sys.executable, str(HERE / "agent/agent.py")],
+        "EnvironmentVariables": {"PATH": ":".join(dict.fromkeys([*dirs, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])), "LANG": "en_US.UTF-8"},
+        "StandardOutPath": log, "StandardErrorPath": log}))
+    r = run("launchctl", "bootstrap", who, str(PLIST), capture_output=True)
+    if r.returncode:
+        say("The Chat assistant did not start:", r.stderr.strip())
+
+
+def keys():
+    for name in ("view.key", "publish.key"):
+        if not (CONF / name).exists():
+            write(CONF / name, secrets.token_urlsafe(32) + "\n", private=True)
+    if not (CONF / "vapid.json").exists():
+        js = "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']).then(k=>crypto.subtle.exportKey('jwk',k.privateKey)).then(({kty,crv,x,y,d})=>console.log(JSON.stringify({kty,crv,x,y,d})))"
+        write(CONF / "vapid.json", run("node", "-e", js, capture_output=True, check=True).stdout, private=True)
+    read = lambda n: (CONF / n).read_text().strip()
+    write(HERE / ".dev.vars", f"VIEW_KEY={read('view.key')}\nPUBLISH_KEY={read('publish.key')}\nVAPID_KEY='{read('vapid.json')}'\n", private=True)
+
+
+def deploy(name, domain, timezone):
+    base = json.loads(re.sub(r"^\s*//.*$", "", (HERE / "wrangler.jsonc").read_text(), flags=re.M))
+    base.update(name=name, workers_dev=not domain, vars={"TIMEZONE": timezone})
+    if domain:
+        base["routes"] = [{"pattern": domain, "custom_domain": True}]
+    write(HERE / "wrangler.local.jsonc", json.dumps(base, indent=2) + "\n")
+    if "not authenticated" in run("npx", "wrangler", "whoami", capture_output=True).stdout.lower():
+        say("Cloudflare sign-in opens in your browser. A free account is enough.")
+        run("npx", "wrangler", "login", check=True)
+    out = ""
+    p = subprocess.Popen(["npx", "wrangler", "deploy", "-c", "wrangler.local.jsonc", "--secrets-file", ".dev.vars"], cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for line in p.stdout:
+        out += line
+        say("  " + line.rstrip())
+    if p.wait():
+        sys.exit("Cloudflare refused the upload; the reason is above. Nothing on this laptop's Claude settings was changed. Fix it, then run this again.")
+    found = re.search(r"https://[\w.-]+\.workers\.dev", out)
+    if not domain and not found:
+        sys.exit("Uploaded, but no address was printed. Turn on a workers.dev address in the Cloudflare dashboard, then run this again.")
+    return f"https://{domain}" if domain else found.group()
+
+
+def reachable(url):
+    for _ in range(20):  # a new address takes a moment
+        try:
+            urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "tasks-board-setup"}), timeout=10)
+        except urllib.error.HTTPError as e:
+            if e.code == 401:  # the sign-in page
+                return True
+        except OSError:
+            pass
+        time.sleep(3)
+    return False
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--owner", help="your first name"); p.add_argument("--domain", help="your own address, such as tasks.example.com")
+    p.add_argument("--timezone"); p.add_argument("--name", help="the Worker's name on Cloudflare")
+    p.add_argument("--chat", choices=["yes", "no"], help="the always-on assistant behind the Chat box")
+    p.add_argument("--no-deploy", metavar="URL", help="write everything for a board that already runs at URL")
+    p.add_argument("--uninstall", action="store_true")
+    a = p.parse_args()
+    if a.uninstall:
+        agent(False); hook(False); rules("")
+        return say(f"Removed from this laptop's Claude. Your board and its tasks are still online, and your keys are in {CONF}.\n"
+                   "To delete the board with everything on it: npx wrangler delete -c wrangler.local.jsonc")
+    missing = [t for t in ("node", "npm", "claude") if not shutil.which(t)]
+    if missing:
+        sys.exit("Install these first: " + ", ".join(missing))
+    if sys.version_info < (3, 9):
+        sys.exit("Python 3.9 or newer is needed.")
+    f = CONF / "config.json"
+    old = json.loads(f.read_text()) if f.exists() else {}
+    owner = a.owner or ask("Your first name", old.get("owner") or os.environ.get("USER", "me").title())
+    zone = os.path.realpath("/etc/localtime").split("zoneinfo/")[-1]
+    timezone = a.timezone or ask("Your time zone", old.get("timezone") or (zone if "/" in zone and not zone.startswith("/") else "UTC"))
+    # The name holds the person's name: two people on one Cloudflare account must not overwrite each other's board.
+    name = a.name or old.get("worker") or "tasks-" + (re.sub(r"[^a-z0-9]+", "-", owner.lower()).strip("-") or "board")
+    domain = a.domain if a.domain is not None else old.get("domain", "") if a.no_deploy or old else ask("Your own web address, or Enter for a free one", "")
+    if a.chat: chat = a.chat == "yes"
+    else:
+        say("\nThe Chat box lets you start work on this laptop from your phone. Anyone holding your sign-in link could do the same.")
+        chat = ask("Turn it on? yes or no", "yes" if old.get("chat") else "no").lower().startswith("y")
+    CONF.mkdir(parents=True, exist_ok=True); CONF.chmod(0o700)
+    keys()
+    if not (HERE / "node_modules").exists() and not a.no_deploy:
+        say("Installing..."); run("npm", "ci", "--silent", check=True)
+    url = (a.no_deploy or deploy(name, domain, timezone)).rstrip("/")
+    write(f, json.dumps({**old, "owner": owner, "url": url, "worker": name, "domain": domain, "timezone": timezone, "chat": chat, "bin": old.get("bin") or str(HERE / "bin")}, indent=2) + "\n")
+    for n in ("settings.json", "CLAUDE.md"): backup(CLAUDE / n)
+    hook(True)
+    rules(RULES.format(start=START, end=END, owner=owner, url=url, bin=old.get("bin") or HERE / "bin"))
+    agent(chat)
+    if not reachable(url):
+        say(f"\n{url} does not answer yet. A new address can take a few minutes.")
+    say(f"\nYour board is ready. Open this on your phone once to sign in. Keep it private:\n\n  {url}/login/{(CONF / 'view.key').read_text().strip()}\n\n"
+        "Then add it to your home screen, open it from there, and tap Notify me.\nClaude sessions you start from now on will use it.")
+
+
+main()

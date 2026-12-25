@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""new-session NAME DIR [--task-file F]: start a background Claude session on this laptop. The task is read from F or stdin.
+
+A folder listed under "accounts" in the settings uses that Claude account; everything else uses the usual one.
+Prints the session id and, when it is ready, the link that opens its chat on a phone.
+"""
+import argparse, json, os, re, subprocess, sys, time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True
+from board import BIN, H, OWNER, account_for
+
+
+def env_for(d):
+    """A clean environment: nothing from the session that called this."""
+    e = {k: os.environ[k] for k in ("HOME", "USER", "LOGNAME", "SHELL", "LANG", "TMPDIR", "PATH") if k in os.environ}
+    if account_for(d):
+        e["CLAUDE_CONFIG_DIR"] = str(account_for(d))
+    return e
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("name"); p.add_argument("dir"); p.add_argument("--task-file")
+    a = p.parse_args()
+    d = Path(a.dir).expanduser().resolve()
+    if not d.is_dir():
+        sys.exit(f"new-session: no such folder: {d}")
+    if H not in d.parents:
+        sys.exit("new-session: pick a project folder inside the home folder")
+    task = (Path(a.task_file).read_text() if a.task_file else sys.stdin.read()).strip()
+    if not task:
+        sys.exit("new-session: the task is empty")
+    task += (f"\n\n{OWNER} started this from their phone and cannot see this terminal. Put every question on the task board with "
+             f"`{BIN}/review ask` and wait for the answer in the background. When finished, run "
+             f"`{BIN}/review task <id> --title ... --state done --summary \"<what they have now, one sentence>\"`.")
+    e = env_for(d)
+    r = subprocess.run(["claude", "--bg", "--name", a.name, "--permission-mode", "auto", "--remote-control", a.name, task],
+                       cwd=d, env=e, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=90)
+    out = re.sub(r"\x1b\[[0-9;]*m", "", r.stdout + r.stderr).strip()
+    if r.returncode:
+        sys.exit(f"new-session: claude said: {out[-500:]}")
+    print(out)
+    folder = Path(e.get("CLAUDE_CONFIG_DIR", H / ".claude")) / "sessions"
+    for _ in range(20):
+        for f in folder.glob("*.json"):
+            try:
+                s = json.loads(f.read_text())
+            except (OSError, ValueError):
+                continue
+            if s.get("name") == a.name and str(s.get("bridgeSessionId") or "").startswith("session_"):
+                return print("chat link: https://claude.ai/code/" + s["bridgeSessionId"])
+        time.sleep(1)
+    print("chat link: not ready yet")
+
+
+main()

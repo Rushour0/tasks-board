@@ -1,0 +1,241 @@
+import { Marked } from "marked";
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+const VIDEO = /\.(mp4|m4v|mov|webm)$/i;
+// "#t=0.1" makes iPhones draw the first frame.
+const media = (id, file, label = "") => (VIDEO.test(file) ? `<video src="/f/${id}/${file}#t=0.1" preload="metadata" muted playsinline aria-label="${esc(label || "Video")}"></video>` : `<img src="/f/${id}/${file}" alt="${esc(label)}">`);
+
+// Item text comes from agents, so raw HTML is shown as text, links must be https, and images must be the item's own.
+function markdown(text, id) {
+  return new Marked({
+    renderer: {
+      html: ({ text }) => esc(text),
+      link({ href, tokens }) {
+        const label = this.parser.parseInline(tokens);
+        return /^https:\/\//.test(href) ? `<a href="${esc(href)}" rel="noopener noreferrer">${label}</a>` : label;
+      },
+      image: ({ href, text }) => (/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(href) ? `<a class="view" href="/t/${id}/see/${href}" data-label="${esc(text)}">${media(id, href, text)}</a>` : esc(text)),
+    },
+  }).parse(text ?? "").replaceAll("<table>", '<div class="scroll"><table>').replaceAll("</table>", "</table></div>");
+}
+
+const CSS = `
+:root{--bg:#fbfcfb;--ink:#18211d;--muted:#5d6963;--line:#dfe6e2;--soft:#eef3f0;--go:#1c7350;--on-go:#fff;--warn:#8f4a00;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#121816;--ink:#e7edea;--muted:#9ba8a1;--line:#2c3632;--soft:#1c2522;--go:#74d6aa;--on-go:#0c2017;--warn:#edb46c}}
+@view-transition{navigation:auto}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+main{max-width:600px;min-height:100dvh;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom));display:flex;flex-direction:column}
+a{color:inherit}p{margin:0 0 12px}[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+nav{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;color:var(--muted);font-size:15px}
+nav a,nav button{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:none;background:none;border:0;padding:0;font:inherit;cursor:pointer}
+nav button{color:var(--go);font-weight:600}
+.say{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:15px}
+h1{font:650 29px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;letter-spacing:-.01em;margin:28px 0 12px;text-wrap:balance}
+.sum{color:var(--muted);font-size:18px;margin-bottom:20px}
+.shots{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -20px 20px;padding:0 20px}
+.shots a{flex:none;scroll-snap-align:center}.shots :is(img,video){display:block;height:min(300px,38dvh);width:auto;max-width:calc(100vw - 60px);object-fit:contain;object-position:top;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 20px}.pair.wide{grid-template-columns:1fr}
+.shot{display:block;margin:0;border:3px solid var(--muted);border-radius:14px;overflow:hidden;text-decoration:none;background:var(--soft)}
+.shot b{display:block;padding:7px 12px;font-size:17px;font-weight:700;background:var(--muted);color:var(--bg)}
+.shot.proposed{border-color:var(--go)}.shot.proposed b{background:var(--go);color:var(--on-go)}
+.shot img,.shot video{display:block;width:100%;height:auto}.pair:not(.wide) .shot :is(img,video){max-height:46dvh;object-fit:cover;object-position:top}
+.see{margin-top:14px}.see :is(img,video){max-height:none!important}
+.view{position:relative}.view:has(video)::after{content:"";position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:rgb(0 0 0/.65)}
+.view:has(video)::before{content:"";position:absolute;z-index:1;left:50%;top:50%;margin:-11px 0 0 -7px;border:solid transparent;border-width:11px 0 11px 19px;border-left-color:#fff}
+.more{display:inline-flex;align-items:center;min-height:44px;margin:-14px 0 10px;color:var(--go);font-weight:600;text-decoration:none}
+dialog{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#0b0f0d;color:#fff;overflow:hidden}dialog[open]{display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:12px;padding:max(8px,env(safe-area-inset-top)) 8px 8px 16px;min-height:60px;background:#29312d}
+.bar.proposed{background:#1c7350}.bar b{font-size:19px;flex:1}.bar span{font-size:15px}
+.bar button{min-width:44px;min-height:44px;font:600 16px system-ui;color:#fff;background:none;border:0;cursor:pointer}
+.track{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.track.zoomed{overflow:hidden}
+.slide{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;overflow:auto;display:flex;touch-action:pan-x pan-y pinch-zoom}
+.slide>*{margin:auto;max-width:100%;max-height:100%;object-fit:contain}.slide img{cursor:zoom-in}.zoomed .slide img{max-width:none;max-height:none;width:max(220vw,100%);cursor:zoom-out}
+form.answer{margin-top:auto;display:grid;gap:10px}
+.opt{width:100%;min-height:56px;text-align:left;font-family:inherit;font-weight:600;font-size:17px;line-height:1.35;color:inherit;background:transparent;border:1.5px solid var(--line);border-radius:14px;padding:14px 18px;cursor:pointer}
+.opt.pick{background:var(--go);border-color:var(--go);color:var(--on-go);font-size:20px;padding:18px;border-radius:20px}
+.opt small{display:block;font-size:15px;font-weight:400;margin-top:4px}
+.opt:active{transform:scale(.985)}
+.own{display:flex;gap:8px;align-items:flex-end}
+textarea,input[type=password]{flex:1;width:100%;min-height:52px;font:inherit;color:inherit;background:var(--soft);border:1.5px solid transparent;border-radius:14px;padding:12px 16px;field-sizing:content;max-height:40dvh;resize:none}
+textarea::placeholder{color:var(--muted);opacity:1}
+.send{min-height:52px;font-family:inherit;font-weight:600;font-size:16px;line-height:1;color:var(--on-go);background:var(--go);border:0;border-radius:14px;padding:0 18px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+textarea:placeholder-shown+.send{display:none}
+.folds{margin-top:18px}
+details{border-top:1px solid var(--line)}summary{min-height:50px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;color:var(--muted);list-style:none}summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:22px;font-weight:300}details[open]>summary::after{content:"−"}
+.body{padding-bottom:16px;font-size:16px}.body h1,.body h2,.body h3{font-family:inherit;font-weight:650;font-size:17px;line-height:1.3;margin:20px 0 6px;letter-spacing:0}.body a{color:var(--go)}
+.body .view{display:block}.body :is(img,video){max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px}.body ul,.body ol{padding-left:22px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;margin:0 0 12px}th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:break-word}
+code{font:14px ui-monospace,Menlo,monospace;background:var(--soft);padding:1px 5px;border-radius:4px}pre{background:var(--soft);padding:12px;border-radius:10px;overflow-x:auto;white-space:pre-wrap}pre code{padding:0}
+.toast{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--soft);border-radius:14px;padding:4px 6px 4px 16px;font-size:15px;animation:leave 0s 9s forwards}
+.toast button{min-height:44px;padding:0 14px;font-family:inherit;font-weight:600;font-size:15px;line-height:1;color:var(--go);background:none;border:0;cursor:pointer}.toast form{margin:0}
+@keyframes leave{to{visibility:hidden}}
+.error{color:var(--warn);font-weight:600}.muted{color:var(--muted);font-size:15px}
+.rest{margin:auto 0;text-align:center;padding:40px 0}.rest h1{margin:0 0 8px}
+h2{font-family:inherit;font-weight:650;font-size:17px;line-height:1.3;margin:28px 0 4px}
+.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ans{display:flex;gap:6px;font-size:16px;font-weight:600;line-height:1.35}.ans .i{color:var(--go)}.ans>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:15px;color:var(--muted);white-space:nowrap}.status .i{width:19px;height:19px}.status.building,.status.review,.status.answered{color:var(--go);font-weight:600}
+.proj{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:hsl(var(--h) 60% 32%)}.proj i{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 4px;border-radius:7px;font:700 12px/1 system-ui;color:#fff;background:hsl(var(--h) 60% 36%)}
+main:has(.from){touch-action:pan-y pinch-zoom}
+.from{margin:22px 0 -18px}.from .proj{font-size:17px}.from .proj i{min-width:30px;height:30px;font-size:14px;border-radius:9px}
+@media (prefers-color-scheme:dark){.proj{color:hsl(var(--h) 65% 74%)}}
+.right{display:flex;gap:18px;white-space:nowrap}nav .go{gap:6px;color:var(--go);font-weight:600}.nextq{margin-top:12px;min-height:50px;text-align:center;text-decoration:none}
+.wide main{max-width:1320px}.tabs{position:sticky;top:0;z-index:2;background:var(--bg);display:grid;grid-template-columns:repeat(var(--n),1fr);gap:6px;padding:8px 0;margin-bottom:6px}
+.tabs a{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;gap:0 6px;min-height:58px;border-radius:14px;font-size:14px;text-align:center}.tabs .i{width:20px;height:20px}.tabs b{font-size:17px;line-height:20px;color:var(--ink)}.tabs span{grid-column:1/-1}
+.tabs a.on{background:var(--soft);color:var(--go);font-weight:600}
+.lanes{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -20px;padding:0 20px 20px;scroll-padding:20px;scrollbar-width:none;align-items:flex-start;flex:1}
+.only{margin:4px 0 8px}.only label{display:flex;align-items:center;gap:10px}.only label span{color:var(--muted);font-size:15px}.only select{flex:1;max-width:280px;min-height:46px;font:600 16px system-ui;color:inherit;background:var(--soft);border:0;border-radius:12px;padding:0 12px}
+.older{border:0}.older[open]{display:grid;gap:10px}.older summary{justify-content:center;gap:8px}
+.strip h2{display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:600}.strip>div{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -20px;padding:6px 20px 12px;scroll-padding:20px}.strip .card{flex:0 0 78%;max-width:300px;scroll-snap-align:start;align-content:start}
+.lane{flex:0 0 100%;scroll-snap-align:start;display:grid;gap:10px}.lane h2{display:flex;align-items:center;gap:8px;margin:8px 0 2px}.lane.ask h2,.lane.working h2{color:var(--go)}
+.card{display:grid;gap:8px;padding:14px 16px;border-radius:14px;background:var(--soft);text-decoration:none;font-size:16px}.card strong{font-weight:600;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.card.review{background:none;border:2px solid var(--go)}.card .ans{font-weight:500}.card .ans>span{-webkit-line-clamp:1}
+@media (min-width:1000px){.lane{flex:1 1 0}.tabs{display:none}}
+form.talk{margin:4px 0 0}.clear{margin:12dvh 0 16px}.wide .talk{max-width:600px;margin-bottom:14px}.rest .talk{margin-top:28px;text-align:left}
+.chat main{padding-bottom:0}#log{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px 0}
+.msg{max-width:88%;border-radius:18px;padding:11px 16px;overflow-wrap:anywhere}.msg.you{align-self:flex-end;background:var(--go);color:var(--on-go)}.msg.agent{align-self:flex-start;background:var(--soft)}.msg.agent a{color:var(--go)}.msg>:last-child{margin-bottom:0}.msg ul,.msg ol{padding-left:20px;margin:0 0 12px}
+.ref{display:block;font-size:14px;opacity:.85;margin-bottom:4px}.line{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px;margin:0}.line.off{color:var(--warn)}
+.chat .talk{position:sticky;bottom:0;background:var(--bg);padding:10px 0 max(14px,env(safe-area-inset-bottom))}
+.said{background:var(--soft);border-left:5px solid var(--go);border-radius:6px 16px 16px 6px;padding:14px 18px;margin:4px 0 18px}.said p{display:flex;align-items:center;gap:8px;color:var(--go);font-weight:600;font-size:15px;margin:0 0 6px}.said strong{display:block;font-size:21px;line-height:1.35;font-weight:650}.said .long{font-size:17px;font-weight:500;line-height:1.5}.said div{margin-top:8px}
+.steps{display:flex;list-style:none;margin:0 0 22px;padding:0;font-size:15px;color:var(--muted)}.steps li{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative}.steps .i{width:28px;height:28px;background:var(--bg);position:relative;z-index:1}
+.steps li+li::before{content:"";position:absolute;top:13px;right:50%;width:100%;height:2px;background:var(--line)}.steps .past,.steps .here{color:var(--go)}.steps .here{font-weight:700}.steps li.past+li::before{background:var(--go)}
+@media (min-width:700px){form.answer{margin-top:8px}.from{margin-top:7dvh}}
+@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}.opt:active{transform:none}}
+`;
+const page = (title, body, { count = 0, empty = false, wide = false, chat = false } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#fbfcfb" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#121816" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Tasks"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-192.png"><title>${esc(title)}</title><style>${CSS}</style></head><body${chat ? "" : ` data-count="${count}"`}${wide ? ' class="wide"' : chat ? ' class="chat"' : ""}${empty ? ' data-empty="1"' : ""}><main>${body}</main><script src="/app.js" type="module"></script></body></html>`;
+
+function ago(ms) {
+  const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  return m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+}
+const TAG = /\s*\((?:recommended|suggested)\)\s*$/i; // older asks marked the pick in the option's own text
+const plain = (o) => String(o ?? "").replace(TAG, "");
+const pickOf = (i) => (Number.isInteger(i.pick) ? i.pick : i.options.findIndex((o) => TAG.test(o)));
+const said = (a) => [plain(a.choice), a.note].filter(Boolean).join(". ");
+
+// The setup buttons (install, notifications) show only where nothing is being asked.
+const nav = (left, vapid, setup = false) => `<nav>${left}<span class="right">${setup ? `<button id="install" type="button" hidden>Install app</button><button id="bell" type="button" hidden data-key="${esc(vapid)}">Notify me</button>` : `<span id="bell" hidden data-key="${esc(vapid)}"></span>`}<a href="/chat" class="go">${icon("chat")}Chat</a></span></nav><p class="say" id="bell-help" role="status" hidden></p>`;
+const toast = (i) => (i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
+const ICONS = {
+  chat: '<path d="M4 5h16v11H10l-4.5 4V16H4z"/>',
+  ask: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.4c-.8.3-1.1.8-1.1 1.6"/><path d="M12 16.6v.1"/>',
+  sent: '<path d="M20 4 10.5 13.5M20 4l-6 16-3.5-6.5L4 10z"/>',
+  working: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
+  next: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+  done: '<circle cx="12" cy="12" r="9" fill="currentColor"/><path d="m8 12.3 2.8 2.7L16 9.6" stroke="var(--bg)"/>',
+  tick: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  todo: '<circle cx="12" cy="12" r="9"/>',
+};
+const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+// Where an item stands, as an icon and one word.
+const STATUS = { review: ["ask", "Needs you"], answered: ["sent", "Sent"], building: ["working", "Working"], queued: ["next", "Up next"], done: ["done", "Done"] };
+const status = (i) => `<span class="status ${i.state}">${icon(STATUS[i.state][0])}${STATUS[i.state][1]}</span>`;
+
+const KIND = { now: "Now", proposed: "Proposed" };
+const shot = (i, s) => `<a class="shot view ${s.kind}" href="/t/${i.id}/see/${s.file}" data-kind="${s.kind}" data-label="${KIND[s.kind]}"><b>${KIND[s.kind]}</b>${media(i.id, s.file, KIND[s.kind])}</a>`;
+// The first "now" goes with the first "proposed", the second with the second, and so on.
+function pairsOf(i) {
+  const have = (i.shots ?? []).filter((s) => i.files.includes(s.file));
+  const now = have.filter((s) => s.kind === "now"), proposed = have.filter((s) => s.kind === "proposed");
+  return Array.from({ length: Math.max(now.length, proposed.length) }, (_, n) => [now[n], proposed[n]].filter(Boolean));
+}
+// One picture at full width, still labelled. Tapping it flips to the other one.
+export function picturePage(i, file) {
+  const pair = pairsOf(i).find((p) => p.some((s) => s.file === file)) ?? [];
+  const me = pair.find((s) => s.file === file), other = pair.find((s) => s.file !== file);
+  if (VIDEO.test(file)) return page(i.title || i.id, `<nav><a href="/t/${i.id}">Back to the question</a></nav><div class="shot see ${me?.kind ?? ""}">${me ? `<b>${KIND[me.kind]}</b>` : ""}<video src="/f/${i.id}/${file}" controls playsinline></video></div>`);
+  const img = media(i.id, file, me ? KIND[me.kind] : "");
+  const flip = other ? `<a href="/t/${i.id}/see/${other.file}">Show ${KIND[other.kind].toLowerCase()}</a>` : "";
+  return page(i.title || i.id, `<nav><a href="/t/${i.id}">Back to the question</a>${flip}</nav><a class="shot see ${me?.kind ?? ""}" href="${other ? `/t/${i.id}/see/${other.file}` : `/t/${i.id}`}">${me ? `<b>${KIND[me.kind]}</b>` : ""}${img}</a>`);
+}
+
+export const loginPage = (next, bad) => page("Sign in", `<h1>Sign in to Tasks</h1><p class="sum">Open your sign-in link on this device once, or paste the key.</p>${bad ? '<p class="error">That key is wrong.</p>' : ""}
+<form method="post" action="/login"><input type="hidden" name="next" value="${esc(next ?? "/")}"><label>Key<input type="password" name="key" autocomplete="current-password" required></label><p></p><button class="send">Sign in</button></form>`);
+
+// Each project keeps one colour, picked from its name, and a badge with its first letters.
+const hue = (name) => [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+const initials = (name) => name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+const project = (name, more = "") => (name ? `<span class="proj" style="--h:${hue(name)}"><i aria-hidden="true">${esc(initials(name))}</i>${esc(name)}${more}</span>` : "");
+
+// Side by side: swipe on a phone, all four at once on a wide screen.
+const card = (i) => `<a class="card ${i.state}" href="/t/${i.id}">${project(i.project)}<strong>${esc(i.title || i.id)}</strong>${i.answer && i.state !== "review" ? `<span class="ans">${icon("tick")}<span>${esc(said(i.answer))}</span></span>` : ""}</a>`;
+const SHOWN = 6;
+const LANES = {
+  ask: ["Needs you", "Nothing needs you.", (l) => l.filter((i) => i.state === "review").sort((a, b) => a.created - b.created)],
+  working: ["Working", "Nothing is being worked on.", (l) => l.filter((i) => i.state === "answered" || i.state === "building")],
+  next: ["Up next", "Nothing is waiting to start.", (l) => l.filter((i) => i.state === "queued")],
+  done: ["Done", "Nothing is finished yet.", (l) => l.filter((i) => i.state === "done").slice(0, 40)],
+};
+function lanes(all_, names, only) {
+  const count = {};
+  for (const i of all_) if (i.project && i.state !== "done") count[i.project] = (count[i.project] ?? 0) + 1;
+  const names_ = [...new Set(all_.map((i) => i.project).filter(Boolean))].sort((a, b) => (count[b] ?? 0) - (count[a] ?? 0) || a.localeCompare(b));
+  if (!names_.includes(only)) only = "";
+  const items = only ? all_.filter((i) => i.project === only) : all_;
+  const filter = names_.length > 1 ? `<form class="only" action="/all"><label><span>Project</span><select name="project"><option value="">All projects</option>${names_.map((n) => `<option${n === only ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label><noscript><button>Show</button></noscript></form>` : "";
+  const recent = items.toSorted((a, b) => b.updated - a.updated);
+  const all = names.map((k) => ({ k, name: LANES[k][0], none: LANES[k][1], list: LANES[k][2](recent) }));
+  return `${filter}<nav class="tabs" style="--n:${all.length}" aria-label="Lanes">${all.map((l, n) => `<a href="#lane${n}">${icon(l.k)}<b>${l.list.length}</b><span>${l.name}</span></a>`).join("")}</nav>
+<div class="lanes">${all.map((l, n) => `<section id="lane${n}" class="lane ${l.k}"><h2>${icon(l.k)}${l.name}</h2>${l.list.slice(0, SHOWN).map(card).join("") || `<p class="muted">${l.none}</p>`}${l.list.length > SHOWN ? `<details class="older"><summary>${l.list.length - SHOWN} more</summary>${l.list.slice(SHOWN).map(card).join("")}</details>` : ""}</section>`).join("")}</div>`;
+}
+export const allPage = (items, vapid, only) => page("Everything", nav('<a href="/">Back</a>', vapid, true) + lanes(items, ["ask", "working", "next", "done"], only), { count: items.filter((i) => i.state === "review").length, wide: true });
+// Shown when every question is answered: a box, and the last few finished things to swipe through.
+export function homePage(items, { sent, vapid }) {
+  const done = items.filter((i) => i.state === "done").sort((a, b) => b.updated - a.updated).slice(0, 6);
+  return page("Tasks", `${nav('<a href="/all">Everything</a>', vapid, true)}${toast(sent)}<h1 class="clear">Nothing needs you</h1>${chatBox("Ask for something")}${done.length ? `<section class="strip"><h2>${icon("done")}Just finished</h2><div>${done.map(card).join("")}</div></section>` : ""}`, { empty: true });
+}
+
+export function chatLog({ list, about, waiting, busy, awake }) {
+  return `<div id="log" data-waiting="${waiting ? 1 : ""}">${list.length ? "" : `<div class="rest"><h1>What do you need?</h1><p class="sum">Ask anything, or describe some work and I'll start a session for it.</p></div>`}${list.map((m) => `<div class="msg ${m.who}">${m.about && m.who === "you" ? `<a class="ref" href="/t/${m.about}">${esc(about[m.about])}</a>` : ""}${m.who === "you" ? esc(m.text).replaceAll("\n", "<br>") : markdown(m.text, "none")}</div>`).join("")}${
+    !awake ? `<p class="line off">${icon("next")}Your laptop is offline. ${waiting ? "It will answer when it's back." : "Messages wait until it's back."}</p>` : waiting ? `<p class="line">${icon("working")}${esc(busy || "Got it")}</p>` : ""}</div>`;
+}
+const chatBox = (placeholder, about = "") => `<form class="talk" method="post" action="/chat">${about ? `<input type="hidden" name="about" value="${about}">` : ""}<div class="own"><textarea name="text" rows="1" maxlength="10000" required aria-label="${placeholder}" placeholder="${placeholder}"></textarea><button class="send">Send</button></div></form>`;
+export const chatPage = (chat, vapid) => page("Chat", `${nav('<a href="/">Back</a>', vapid)}${chatLog(chat)}${chatBox("Message Claude")}`, { chat: true });
+
+// Your answer, then how far it has got.
+function answerCard(i) {
+  const at = { answered: 0, queued: 1, building: 1, done: 2 }[i.state] ?? 0;
+  const steps = [["sent", "Sent"], i.state === "queued" ? ["next", "Up next"] : ["working", "Working"], ["done", "Done"]];
+  const choice = plain(i.answer.choice), note = i.answer.note;
+  return `<div class="said"><p>${icon("tick")}You said, ${ago(i.answer.at)}</p><strong${(choice || note).length > 110 ? ' class="long"' : ""}>${esc(choice || note).replaceAll("\n", "<br>")}</strong>${choice && note ? `<div>${esc(note).replaceAll("\n", "<br>")}</div>` : ""}</div>
+<ol class="steps">${steps.map(([name, word], n) => `<li class="${n < at || at === 2 ? "past" : n === at ? "here" : ""}"${n === at ? ' aria-current="step"' : ""}>${icon(n > at ? "todo" : n < at ? "done" : name)}${word}</li>`).join("")}</ol>`;
+}
+
+export function itemPage(i, { open = [], all = [], sent = null, vapid = "", error = "", note = "" } = {}) {
+  const asking = i.state === "review";
+  const at = open.findIndex((o) => o.id === i.id);
+  // A swipe moves to the neighbour in the same lane, in the order the lane shows.
+  const lane = Object.values(LANES).map((l) => l[2](all)).find((l) => l.some((o) => o.id === i.id)) ?? [];
+  const here = lane.findIndex((o) => o.id === i.id);
+  const near = [["prev", lane[here - 1]], ["next", lane[here + 1]]].map(([k, o]) => (o && here >= 0 ? ` data-${k}="/t/${o.id}"` : "")).join("");
+  const pick = pickOf(i);
+  const order = i.options.map((_, n) => n).sort((a, b) => (b === pick) - (a === pick)); // the pick goes first
+  const buttons = order.map((n) => `<button class="opt${n === pick ? " pick" : ""}" name="choice" value="${n}">${esc(plain(i.options[n]))}${n === pick ? `<small>${esc(i.why ? `Suggested: ${i.why}` : "Suggested")}</small>` : ""}</button>`).join("");
+  const form = asking ? `<form class="answer" method="post" action="/t/${i.id}/answer"><input type="hidden" name="version" value="${i.version}">${buttons}
+<div class="own"><textarea name="note" rows="1" maxlength="5000" aria-label="Your own answer or a note" placeholder="${i.options.length ? "Say something else" : "Your answer"}">${esc(note)}</textarea><button class="send" name="choice" value="">Send</button></div></form>` : "";
+  const later = asking && open.length > 1 ? `<a href="/?after=${i.id}">Later</a>` : "";
+  const answered = i.answer ? answerCard(i) : asking ? "" : `<p>${status(i)}</p>`;
+  const talk = asking ? "" : chatBox(i.state === "done" ? "Say something about this" : "Add something to this", i.id);
+  const next = !asking && open.length ? `<a class="opt nextq" href="/">Next question</a>` : "";
+  const pairs = pairsOf(i);
+  const shots = pairs.length ? `<div class="pair${pairs[0].some((s) => s.wide) ? " wide" : ""}">${pairs[0].map((s) => shot(i, s)).join("")}</div>${pairs.length > 1 ? `<a class="more" href="/t/${i.id}/see/${pairs[1][0].file}">More pictures</a><template id="rest">${pairs.slice(1).flat().map((s) => shot(i, s)).join("")}</template>` : ""}` : i.files.length && asking ? `<div class="shots">${i.files.map((f) => `<a class="view" href="/t/${i.id}/see/${f}">${media(i.id, f, f.replace(/\.\w+$/, "").replaceAll("-", " "))}</a>`).join("")}</div>` : "";
+  const chat = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/.test(i.chat) ? ` <a href="${esc(i.chat)}">Chat with it</a>` : "";
+  const fold = (name, body, isOpen) => (body ? `<details${isOpen ? " open" : ""}><summary>${name}</summary><div class="body">${body}</div></details>` : "");
+  const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
+  const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
+  return page(i.title || i.id, `${nav(asking ? `<a href="/all">${at < 0 || open.length < 2 ? "Everything" : `${open.length} left`}</a>` : '<a href="/">Back</a>', vapid)}${toast(sent)}
+<div class="from"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${talk}${next}${form}
+<div class="folds">${fold(asking ? "Tell me more" : "Details", (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later ? `<nav>${later}</nav>` : ""}</div>`, { count: open.length });
+}
+
+export const downPage = (answering, note, at) => page("Board is paused", `<h1>The board is paused until ${at}</h1>
+${answering ? '<p class="error">Your answer was not saved.</p>' : ""}
+<p>Cloudflare's free daily storage limit for this account is used up. It resets at ${at}. Your tasks and earlier answers are still stored.</p>
+<p>Until then, send your answer in the Claude chat you got this link from.</p>
+${note ? `<p>Your note, so you can copy it:</p><pre>${esc(note)}</pre>` : ""}`);

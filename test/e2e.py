@@ -1,0 +1,174 @@
+"""End-to-end check of the board. Usage: BASE=http://localhost:8799 python3 test/e2e.py"""
+import json, os, re, subprocess, tempfile, time, urllib.error, urllib.parse, urllib.request
+from pathlib import Path
+
+BASE = os.environ.get("BASE", "http://localhost:8799")
+CONF = Path.home() / ".config/review-board"
+VIEW, PUB = (CONF / "view.key").read_text().strip(), (CONF / "publish.key").read_text().strip()
+CLI = str(Path(__file__).resolve().parent.parent / "bin/review")
+ID = f"e2e-check-{os.getpid()}"
+fails = 0
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a): return None
+
+
+opener = urllib.request.build_opener(NoRedirect)
+
+
+def http(method, path, data=None, **headers):
+    body = urllib.parse.urlencode(data).encode() if isinstance(data, dict) else data
+    req = urllib.request.Request(BASE + path, data=body, method=method, headers={"User-Agent": "review-e2e", **{k.replace("_", "-"): v for k, v in headers.items()}})
+    for attempt in range(4):
+        try:
+            r = opener.open(req, timeout=25)
+            break
+        except urllib.error.HTTPError as e:
+            r = e
+            break
+        except urllib.error.URLError as e:  # only a handshake that never finished: the request was not sent
+            if "handshake" not in str(e) or attempt == 3:
+                raise
+    return r.status, r.read(), r.headers
+
+
+def check(name, ok):
+    global fails
+    fails += not ok
+    print("ok  " if ok else "FAIL", name)
+
+
+def cli(*a, stdin=None):
+    return subprocess.run([CLI, *a], input=stdin, capture_output=True, text=True, env={**os.environ, "REVIEW_BOARD_URL": BASE})
+
+
+check("board is locked", http("GET", "/")[0] == 401)
+check("item is locked", http("GET", f"/t/{ID}")[0] == 401)
+check("wrong key refused", http("GET", "/login/nope")[0] == 401)
+check("wrong cookie refused", http("GET", "/", Cookie="board=abc")[0] == 401)
+s, b, h = http("GET", "/api/items")
+check(f"api without key refused ({s} {b[:120] if s != 401 else ''})", s == 401)
+check("view key cannot publish", http("GET", "/api/items", Authorization="Bearer " + VIEW)[0] == 401)
+s, _, h = http("GET", "/login/" + VIEW)
+cookie = h["set-cookie"].split(";")[0]
+check("sign-in link works", s == 303 and "HttpOnly" in h["set-cookie"] and "Secure" in h["set-cookie"])
+
+try:
+    png = Path(tempfile.mkdtemp()) / "shot.png"
+    png.write_bytes(bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cfc000000301010018dd8db00000000049454e44ae426082"))
+    md = "## Look\n\n<script>alert(1)</script>\n\n[bad](javascript:alert(1)) [good](https://example.com)\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n![pic](shot.png)\n"
+    research = png.with_name("research.md")
+    research.write_text("Checked [the docs](https://example.com). " + "Evidence line. " * 30)
+    ask = ("ask", ID, "--title", "Check <b>me</b>", "--summary", "S", "--project", "Board test", "--body-file", "-", "--option", "No", "--option", "Yes", "--pick", "2", "--why", "It is <i>safe</i>", "--research-file", str(research), "--image", str(png))
+    lazy = cli("ask", ID, "--title", "Do it?", "--option", "Yes", "--option", "No")
+    check("ask without a pick and research is refused", lazy.returncode != 0 and "--pick" in lazy.stderr and "--research-file" in lazy.stderr)
+    r = cli(*ask, stdin=md)
+    check("ask prints the link", r.stdout.strip() == f"{BASE}/t/{ID}")
+    print("     ", r.stderr.strip())
+    item = json.loads(http("GET", f"/api/items/{ID}", Authorization="Bearer " + PUB)[1])
+    if item["session"]: check("session is recorded", True)
+    else: print("skip session is recorded: run this from inside a Claude session to check it")
+    s, b, h = http("GET", f"/t/{ID}", Cookie=cookie)
+    b = b.decode()
+    check("item page renders", s == 200 and "<table>" in b and f'src="/f/{ID}/shot.png"' in b and f'href="/f/' not in b and 'href="https://example.com"' in b)
+    check("the project asking is named", re.search(r'class="from".*?Board test asks.*?<h1>', b, re.S) is not None)
+    check("html and js links are inert", "<script>alert" not in b and "<i>safe" not in b and "javascript:" not in b and "<b>me" not in b)
+    check("suggested answer comes first, with its reason", b.index('class="opt pick"') < b.index('class="opt"') and b.index("Suggested: It is") < b.index(">No<") and "What was checked" in b)
+    one, two = png.with_name("a.png"), png.with_name("b.png")
+    one.write_bytes(png.read_bytes()); two.write_bytes(png.read_bytes())
+    base = [x for x in ask[:-2]]
+    check("a comparison needs both sides", "one --proposed" in cli(*base, "--now", str(one), stdin=md).stderr)
+    one.with_name("today.png").write_bytes(png.read_bytes())
+    check("an unlabelled comparison is refused", "--now or --proposed" in cli(*base, "--image", str(one.with_name("today.png")), stdin=md).stderr)
+    cli(*base, "--now", str(one), "--proposed", str(two), stdin=md)
+    c = http("GET", f"/t/{ID}", Cookie=cookie)[1].decode()
+    check("pictures are labelled Now and Proposed", re.search(r'see/a\.png"[^>]*><b>Now</b>.*see/b\.png"[^>]*><b>Proposed</b>', c, re.S) is not None)
+    c = http("GET", f"/t/{ID}/see/b.png", Cookie=cookie)[1].decode()
+    check("the full picture keeps its label and flips", "<b>Proposed</b>" in c and "Show now" in c and f"/t/{ID}/see/a.png" in c)
+    big = os.urandom(4_300_000)
+    check("a long video uploads", http("PUT", f"/api/items/{ID}/files/clip.mp4", big, Authorization="Bearer " + PUB)[0] == 200)
+    s, f, h = http("GET", f"/f/{ID}/clip.mp4", Cookie=cookie)
+    check("it comes back whole", s == 200 and f == big and h["content-type"] == "video/mp4")
+    s, f, h = http("GET", f"/f/{ID}/clip.mp4", Cookie=cookie, Range="bytes=1899990-3800010")
+    check("a player can read a range across parts", s == 206 and f == big[1899990:3800011] and h["content-range"] == f"bytes 1899990-3800010/{len(big)}")
+    s, f, h = http("GET", f"/f/{ID}/clip.mp4", Cookie=cookie, Range="bytes=0-1")
+    check("the iPhone probe gets two bytes", s == 206 and f == big[:2])
+    check("past the end is refused", http("GET", f"/f/{ID}/clip.mp4", Cookie=cookie, Range="bytes=9999999-")[0] == 416)
+    check("video is locked", http("GET", f"/f/{ID}/clip.mp4")[0] == 401)
+    item = json.loads(http("GET", f"/api/items/{ID}", Authorization="Bearer " + PUB)[1])
+    s, f, h = http("GET", f"/f/{ID}/shot.png", Cookie=cookie)
+    check("image serves", s == 200 and f == png.read_bytes() and h["content-type"] == "image/png")
+    check("image is locked", http("GET", f"/f/{ID}/shot.png")[0] == 401)
+    check("secrets are refused", "key, token" in cli("task", ID, "--project", "Board test", "--title", "x", "--state", "queued", "--summary", "ghp_" + "a" * 36).stderr)
+    form = {"version": item["version"], "choice": "1", "note": "go <i>on</i>"}
+    path = f"/t/{ID}/answer"
+    check("publish key cannot answer", http("POST", path, form, Origin=BASE, Authorization="Bearer " + PUB)[0] == 401)
+    check("api cannot set answered", http("PUT", f"/api/items/{ID}", b'{"state":"answered"}', Authorization="Bearer " + PUB)[0] == 400)
+    check("other sites cannot answer", http("POST", path, form, Origin="https://evil.example", Cookie=cookie)[0] == 403)
+    check("empty answer refused", http("POST", path, {"version": item["version"], "note": ""}, Origin=BASE, Cookie=cookie)[0] == 400)
+    s, b, _ = http("POST", path, {**form, "version": 0}, Origin=BASE, Cookie=cookie)
+    check("stale answer refused, note kept", s == 409 and b"go &lt;i&gt;on" in b)
+    check("wait times out without an answer", cli("wait", ID, "--timeout", "0").returncode == 3)
+    api = lambda: json.loads(http("GET", f"/api/items/{ID}", Authorization="Bearer " + PUB)[1])
+    s, _, h = http("POST", path, form, Origin=BASE, Cookie=cookie)
+    check("answer moves on to the next one", s == 303 and h["location"].startswith(f"/?sent={ID}"))
+    check("a double tap is harmless", http("POST", path, form, Origin=BASE, Cookie=cookie)[0] == 303)
+    check("undo is offered", f'action="/t/{ID}/undo"'.encode() in http("GET", h["location"], Cookie=cookie)[1])
+    check("sessions cannot see it during the undo time", api()["state"] == "review" and api()["answer"] is None)
+    check("other sites cannot undo", http("POST", f"/t/{ID}/undo", {"a": "1"}, Origin="https://evil.example", Cookie=cookie)[0] == 403)
+    check("undo reopens it", http("POST", f"/t/{ID}/undo", {"a": "1"}, Origin=BASE, Cookie=cookie)[0] == 303 and http("GET", f"/t/{ID}", Cookie=cookie)[1].count(b'class="opt') == 2)
+    form["version"] = api()["version"]
+    w = subprocess.Popen([CLI, "wait", ID, "--every", "1", "--timeout", "30"], stdout=subprocess.PIPE, text=True, env={**os.environ, "REVIEW_BOARD_URL": BASE})
+    time.sleep(1.5)
+    check("answer saves", http("POST", path, form, Origin=BASE, Cookie=cookie)[0] == 303)
+    out = json.loads(w.communicate(timeout=30)[0])
+    check("waiting session gets the answer", out["choice"] == "Yes" and out["note"] == "go <i>on</i>")
+    t = http("GET", f"/t/{ID}", Cookie=cookie)[1].decode()
+    check("picked up shows on the page", 'aria-current="step"' in t and t.index("You said") < t.index("go &lt;i&gt;on") and re.search(r'aria-current="step">.*?</svg>Working', t) is not None)
+    t = http("GET", "/all?project=Board%20test", Cookie=cookie)[1].decode()
+    check("the list can show one project", t.count('class="card ') == 1 and f'/t/{ID}"' in t)
+    t = http("GET", "/all", Cookie=cookie)[1].decode()
+    check("the list shows my answer and where it stands", "Yes. go &lt;i&gt;on" in t and t.index('id="lane1"') < t.index(f'/t/{ID}"') < t.index('id="lane2"'))
+    check("too late to undo once picked up", http("POST", f"/t/{ID}/undo", {"a": "1"}, Origin=BASE, Cookie=cookie)[0] == 409)
+    cli(*ask, stdin=md)
+    again = json.loads(http("GET", f"/api/items/{ID}", Authorization="Bearer " + PUB)[1])
+    check("asking again reopens and keeps history", again["state"] == "review" and again["answer"] is None and len(again["history"]) == 1)
+    check("board lists it", f'/t/{ID}"'.encode() in http("GET", "/all", Cookie=cookie)[1])
+    cli(*[f"{ID}-b" if x == ID else x for x in ask], stdin=md)
+    near = lambda i: dict(re.findall(r' data-(prev|next)="/t/([a-z0-9-]+)"', http("GET", f"/t/{i}", Cookie=cookie)[1].decode()))
+    first, last = near(ID).get("next"), near(f"{ID}-b").get("prev")  # another session may ask something in between
+    check("a swipe leads to the neighbouring question", (first, last) == (f"{ID}-b", ID) or (first and last and near(first).get("prev") == ID and near(last).get("next") == f"{ID}-b"))
+    cli("rm", f"{ID}-b")
+    if "localhost" in BASE:  # live, the real assistant would act on it
+        auth = {"Authorization": "Bearer " + PUB}
+        check("chat is locked", http("GET", "/chat")[0] == 401 and http("POST", "/chat", {"text": "x"}, Origin=BASE)[0] == 401 and http("GET", "/api/messages")[0] == 401)
+        check("other sites cannot write to the assistant", http("POST", "/chat", {"text": "x"}, Origin="https://evil.example", Cookie=cookie)[0] == 403)
+        check("chat says when the laptop is offline", b"laptop is offline" in http("GET", "/chat", Cookie=cookie)[1])
+        check("a message sends", http("POST", "/chat", {"text": "do <b>it</b>", "about": ID}, Origin=BASE, Cookie=cookie)[0] == 303)
+        got_ = json.loads(http("GET", "/api/messages?after=0", **auth)[1])
+        check("the laptop gets it, with the item it is about", got_[-1]["text"] == "do <b>it</b>" and got_[-1]["about"]["id"] == ID)
+        http("POST", "/api/agent", b'{"busy": "Reading files"}', **auth)
+        c = http("GET", "/chat", Cookie=cookie)[1].decode()
+        check("chat shows what it is doing", "Reading files" in c and "do &lt;b&gt;it" in c and "offline" not in c)
+        http("POST", "/api/messages", json.dumps({"text": "Done. **See** <script>x</script>", "upto": got_[-1]["id"]}).encode(), **auth)
+        n = json.loads(http("GET", "/push/next", Cookie=cookie)[1])
+        check("a reply can notify", n["title"] == "Claude replied" and n["url"] == "/chat")
+        c = http("GET", "/chat/log", Cookie=cookie)[1].decode()
+        check("the reply shows, html stays text", "<strong>See</strong>" in c and 'data-waiting=""' in c and "<script>x" not in c)
+        check("agents cannot write as the person", len(json.loads(http("GET", "/api/messages?after=0", **auth)[1])) == len(got_))
+    sub = lambda e, **h: http("POST", "/push/subscribe", json.dumps({"endpoint": e}).encode(), Origin=BASE, **h)[0]
+    check("notifications need sign-in", sub("https://fcm.googleapis.com/fcm/send/x") == 401 and http("GET", "/push/next")[0] == 401)
+    check("only real push services are accepted", [sub(e, Cookie=cookie) for e in ("http://fcm.googleapis.com/x", "https://evil.example/x", "https://fcm.googleapis.com.evil.example/x")] == [400] * 3)
+    top = json.loads(http("GET", "/push/next", Cookie=cookie)[1])
+    check("notification shows the newest question", top["url"] == f"/t/{ID}" and top["title"] == "Board test: Check <b>me</b>")
+    check("manifest is locked", http("GET", "/manifest.webmanifest")[0] == 401)
+    start = json.loads(http("GET", "/manifest.webmanifest", Cookie=cookie, User_Agent="iPhone Safari")[1])["start_url"]
+    first, second = http("GET", start), http("GET", start)
+    check("iPhone app signs in once with its ticket", "set-cookie" in first[2] and "set-cookie" not in second[2])
+    check("scripts and icons serve", all(http("GET", f)[0] == 200 for f in ("/app.js", "/sw.js", "/icon-192.png")))
+finally:
+    cli("rm", ID); cli("rm", f"{ID}-b")
+check("removed", http("GET", f"/t/{ID}", Cookie=cookie)[0] == 404)
+print("FAILED" if fails else "ALL PASS", fails)
+raise SystemExit(bool(fails))

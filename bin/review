@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""review: put things for {OWNER} on {BASE} and collect the answers.
+
+  review ask ID --title Q --summary S --option A --option B --pick 1 --why W --research-file R.md
+             [--body-file F.md] [--image P ...]
+        A question for {OWNER}. Sends a notification and prints the link. They see one question at a time and
+        answer with one tap, so write it to be answered in ten seconds:
+          --title    the question, plain words, 80 characters at most
+          --summary  what changes for them, one sentence, 160 at most
+          --option   2 to 4 answers, 60 characters each, worded as the thing that will happen
+          --pick     number of the option you suggest (1 is the first). Always suggest one.
+          --why      the reason for the pick, 160 at most. Shown inside the button.
+          --research-file  what you checked before suggesting it: the evidence (files, numbers, tests), how two
+                     or three good products handle the same thing if it is a product choice, the cost and risk of each option, and what
+                     would change your mind. Link public sources. Say what you could not check. 300 characters or more.
+          --now P --proposed P   for any visual change: today's picture and the new one, same size and same data. The page
+                     labels them "Now" and "Proposed" and puts them together. Repeat both for a second pair (phone, desktop).
+                     One screen per picture: never paste two screens into one image. Show 2 pairs at most.
+          --image    other pictures, when nothing is being compared.
+                     All three also take a short video (mp4, mov, webm; 25 MB at most). Use one when movement is the point.
+        --body-file is folded under Details. Show an image inside it with ![caption](name.png).
+  review wait ID [ID ...] [--timeout SECONDS]
+        Block until one of them is answered, print the answer as JSON and mark it picked up.
+        Run it in the background so the answer wakes your session. Exit 3 means timed out.
+        Every session runs this same command: never stop waits with pkill. Stop only your own, by task id. Two waits on
+        one ID are harmless, so an old one can also be left running.
+  review task ID --title T --state building|queued|done [--summary S] [--body-file F.md]
+        A board row that needs nothing from {OWNER}.
+  review done ID        Close an item.
+  review list           Every open item and its state.
+  review rm ID          Delete an item.
+
+Every ask and task shows its project. Give --project "Name" once and it is remembered for your session: the product the
+work is for, in the words {OWNER} uses, never a folder or branch name.
+Use an existing name when one fits: `review projects` lists them.
+
+IDs are lowercase letters, digits and dashes. Asking again with the same ID updates the item
+and asks for a new answer. Never put secrets or customer personal data on the board.
+"""
+import argparse, json, os, re, subprocess, sys, time, urllib.error, urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True
+from board import ACCOUNTS, BASE, CONF, H, OWNER
+
+SECRET = re.compile(r"sk-ant-|sk-proj-|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30}|github_pat_|xox[abprs]-|-----BEGIN [A-Z ]*PRIVATE KEY|postgres(?:ql)?://[^\s:]+:[^\s@]+@|eyJ[\w-]{15,}\.eyJ")
+
+
+def call(method, path, data=None, raw=None):
+    body = raw if raw is not None else (json.dumps(data).encode() if data is not None else None)
+    req = urllib.request.Request(f"{BASE}/api/{'items' + path if method != 'POST' else path}", data=body, method=method, headers={
+        "Authorization": "Bearer " + (CONF / "publish.key").read_text().strip(),
+        "User-Agent": "review-board-cli", "Content-Type": "application/octet-stream" if raw is not None else "application/json"})
+    for attempt in range(4):  # all but POST are safe to repeat
+        try:
+            with urllib.request.urlopen(req, timeout=60 if raw else 12) as r:
+                return json.load(r)
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            if attempt == 3 or method == "POST" or (isinstance(e, urllib.error.HTTPError) and (e.code < 500 or e.code == 503)):
+                raise
+            time.sleep(1 + attempt)
+
+
+def session():
+    """Name and remote chat link of the Claude session running this command, found from the parent processes."""
+    pid = os.getpid()
+    for _ in range(12):
+        for home in (*ACCOUNTS.values(), H / ".claude"):
+            f = home / "sessions" / f"{pid}.json"
+            if f.exists():
+                d = json.loads(f.read_text())
+                bridge = d.get("bridgeSessionId") or ""
+                return {"session": d.get("name") or "", "project": Path(d.get("cwd") or "").name,
+                        "chat": f"https://claude.ai/code/{bridge}" if bridge.startswith("session_") else ""}
+        out = subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+        if not out or int(out) <= 1:
+            break
+        pid = int(out)
+    return {}
+
+
+def wide(p):
+    """Wider than tall, so the pair is stacked and not side by side."""
+    if p.suffix.lower() in (".mp4", ".m4v", ".mov", ".webm"):
+        try:
+            w, h = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", str(p)], capture_output=True, text=True).stdout.strip().split("x")[:2]
+            return int(w) > int(h)
+        except (OSError, ValueError):
+            return False
+    b = p.read_bytes()[:24]
+    return b[:4] == b"\x89PNG" and int.from_bytes(b[16:20], "big") > int.from_bytes(b[20:24], "big")
+
+
+def project(a, who):
+    """The name given now, or the one this session gave before."""
+    f = CONF / "projects.json"
+    try:
+        known = json.loads(f.read_text())
+    except (OSError, ValueError):
+        known = {}
+    name = (a.project or known.get(who) or "").strip()
+    if not 2 <= len(name) <= 24:
+        sys.exit('review: not sent. Add --project "Name", 24 characters at most: the product this is for. In use: '
+                 + (", ".join(sorted(set(known.values()))) or "none yet"))
+    if who and not known.get(who):
+        known[who] = name
+        tmp = f.with_suffix(f".{os.getpid()}")
+        tmp.write_text(json.dumps(known, indent=1))
+        tmp.replace(f)
+    return name
+
+
+def check_ask(a):
+    """An ask that makes the person do the thinking is sent back to the session."""
+    bad = []
+    if len(a.title) > 80: bad.append(f"--title is {len(a.title)} characters, 80 at most")
+    if not a.summary or len(a.summary) > 160: bad.append("--summary is needed, 160 characters at most")
+    if not 2 <= len(a.option or []) <= 4: bad.append("give 2 to 4 --option")
+    bad += [f"option is {len(o)} characters, 60 at most: {o}" for o in a.option or [] if len(o) > 60]
+    if not a.pick or not 1 <= a.pick <= len(a.option or []): bad.append("--pick is needed: the number of the option you suggest")
+    if not a.why or len(a.why) > 160: bad.append("--why is needed: the reason for your pick, 160 characters at most")
+    if not a.research_file or len(Path(a.research_file).read_text().strip()) < 300: bad.append("--research-file is needed: what you checked, 300 characters or more")
+    now, new = a.now or [], a.proposed or []
+    if len(now) != len(new): bad.append("give one --proposed for each --now, so the two can be compared")
+    if len({Path(p).name for p in now + new}) != len(now + new): bad.append("each picture needs its own file name")
+    bad += [f"use --now or --proposed for {Path(p).name}: it looks like one side of a comparison"
+            for p in a.image or [] if re.search(r"current|today|before|after|propos|compare|\bold\b|\bnew\b", Path(p).stem.replace("_", "-"), re.I)]
+    if bad:
+        sys.exit("review: not sent. Make it easier to answer (see review --help):\n  " + "\n  ".join(bad))
+
+
+def publish(a, state):
+    if state == "review":
+        check_ask(a)
+    data = {"title": a.title, "state": state, **session()}
+    data["project"] = project(a, data.get("session", ""))
+    if a.summary is not None:
+        data["summary"] = a.summary
+    if state == "review":
+        data.update(pick=a.pick - 1, why=a.why, research=Path(a.research_file).read_text())
+        data.setdefault("body", "")
+    if a.body_file:
+        data["body"] = sys.stdin.read() if a.body_file == "-" else Path(a.body_file).read_text()
+    if getattr(a, "option", None):
+        data["options"] = a.option
+    if SECRET.search(json.dumps(data)):
+        sys.exit("review: this looks like it holds a key, token or password. Not published.")
+    shots = [(k, Path(p)) for k in ("now", "proposed") for p in getattr(a, k, None) or []]
+    if state == "review":
+        data["shots"] = [{"file": p.name, "kind": k, "wide": wide(p)} for k, p in shots]
+    images = [p for _, p in shots] + [Path(p) for p in getattr(a, "image", None) or []]
+    for p in images:
+        if p.stat().st_size > 25_000_000:
+            sys.exit(f"review: {p} is over 25 MB. Shrink it first. Nothing published.")
+    call("PUT", f"/{a.id}", data)
+    for p in images:
+        call("PUT", f"/{a.id}/files/{p.name}", raw=p.read_bytes())
+    print(f"{BASE}/t/{a.id}")
+
+
+def wait(a):
+    end = time.time() + a.timeout
+    while True:
+        for i in a.id:
+            try:
+                item = call("GET", f"/{i}")
+            except urllib.error.HTTPError as e:
+                if e.code < 500:
+                    raise
+                continue
+            except (urllib.error.URLError, TimeoutError):
+                continue
+            if item["state"] == "answered":
+                print(json.dumps({"id": i, "title": item["title"], **item["answer"]}, indent=1), flush=True)
+                call("PUT", f"/{i}", {"state": "building"})
+                return
+        if time.time() > end:
+            print("review: no answer yet", file=sys.stderr)
+            sys.exit(3)
+        time.sleep(a.every)
+
+
+def main():
+    p = argparse.ArgumentParser(prog="review", description=__doc__.replace("{OWNER}", OWNER).replace("{BASE}", BASE), formatter_class=argparse.RawDescriptionHelpFormatter)
+    s = p.add_subparsers(dest="cmd", required=True)
+    for name in ("ask", "task"):
+        c = s.add_parser(name)
+        c.add_argument("id"); c.add_argument("--title", required=True); c.add_argument("--summary"); c.add_argument("--body-file"); c.add_argument("--project")
+        if name == "ask":
+            c.add_argument("--option", action="append"); c.add_argument("--image", action="append")
+            c.add_argument("--now", action="append"); c.add_argument("--proposed", action="append")
+            c.add_argument("--pick", type=int); c.add_argument("--why"); c.add_argument("--research-file")
+        else:
+            c.add_argument("--state", required=True, choices=["building", "queued", "done"])
+    c = s.add_parser("wait"); c.add_argument("id", nargs="+"); c.add_argument("--timeout", type=float, default=43200); c.add_argument("--every", type=float, default=15)
+    for name in ("done", "rm"):
+        s.add_parser(name).add_argument("id")
+    s.add_parser("list"); s.add_parser("projects")
+    c = s.add_parser("say", help=f"answer something {OWNER} typed in the Chat box; notifies their phone"); c.add_argument("text")
+    a = p.parse_args()
+    try:
+        if a.cmd == "ask": publish(a, "review")
+        elif a.cmd == "task": publish(a, a.state)
+        elif a.cmd == "wait": wait(a)
+        elif a.cmd == "done": call("PUT", f"/{a.id}", {"state": "done"})
+        elif a.cmd == "say": call("POST", "messages", {"text": a.text}); print("sent to Chat")
+        elif a.cmd == "projects": print("\n".join(sorted({i["project"] for i in call("GET", "") if i.get("project")})))
+        elif a.cmd == "rm": call("DELETE", f"/{a.id}")
+        else:
+            for i in call("GET", ""):
+                if i["state"] != "done":
+                    print(f"{i['state']:9} {i['id']:40} {i['title']}")
+    except urllib.error.HTTPError as e:
+        sys.exit(f"review: {e.code} {e.read().decode()[:300]}")
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        sys.exit(f"review: could not reach {BASE}: {e}")
+
+
+main()

@@ -1,0 +1,14 @@
+{
+  // Shared settings, also used for local runs. setup.py writes wrangler.local.jsonc with your board's name and address.
+  "name": "tasks-board",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-20",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "public" },
+  "durable_objects": { "bindings": [{ "name": "BOARD", "class_name": "Board" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Board"] }],
+  "vars": { "TIMEZONE": "UTC" },
+  // Off on purpose: request logs would hold the sign-in link.
+  "observability": { "enabled": false }
+}

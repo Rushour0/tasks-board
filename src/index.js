@@ -1,0 +1,363 @@
+import { DurableObject } from "cloudflare:workers";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage } from "./pages.js";
+import { notify, publicKey, validEndpoint } from "./push.js";
+
+const waitingIn = (list) => list.filter((i) => i.state === "review").sort((a, b) => a.created - b.created);
+const ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+const STATES = ["review", "answered", "building", "queued", "done"];
+const TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif",
+  mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
+const PART = 1_900_000; // Durable Object rows stop at 2 MB, so a longer file is kept in parts
+const MAX_FILE = 25_000_000;
+const YEAR = 31536000;
+const UNDO_MS = 8000; // sessions see an answer only after this, so a wrong tap can be taken back
+const DAY = 86400_000;
+
+export class Board extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, state TEXT NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL, updated INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS files (item TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, body BLOB NOT NULL, PRIMARY KEY (item, name));
+      CREATE TABLE IF NOT EXISTS parts (item TEXT NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY (item, name, n));
+      CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT NOT NULL, text TEXT NOT NULL, about TEXT, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS seen (one INTEGER PRIMARY KEY CHECK (one = 1), message INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS subs (endpoint TEXT PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);`);
+  }
+  get(id) {
+    const row = this.sql.exec("SELECT * FROM items WHERE id = ?", id).toArray()[0];
+    if (!row) return null;
+    const files = this.sql.exec("SELECT name FROM files WHERE item = ? ORDER BY name", id).toArray().map((f) => f.name);
+    return { ...JSON.parse(row.data), id, state: row.state, version: row.version, updated: row.updated, files };
+  }
+  list() {
+    return this.sql.exec("SELECT id FROM items ORDER BY updated DESC LIMIT 300").toArray().map((r) => this.get(r.id));
+  }
+  waiting() {
+    return waitingIn(this.list());
+  }
+  // Chat with the always-on assistant. who is "you" (only the signed-in page) or "agent".
+  say(who, text, about = null) {
+    this.sql.exec("INSERT INTO messages (who, text, about, at) VALUES (?, ?, ?, ?)", who, text, about, Date.now());
+    if (who === "agent") this.busy = "";
+  }
+  // The laptop asks this every few seconds, which also tells us it is awake. Kept in memory: no storage used.
+  inbox(after) {
+    this.alive = Date.now();
+    return this.sql.exec("SELECT id, text, about FROM messages WHERE id > ? AND who = 'you' ORDER BY id LIMIT 20", after).toArray()
+      .map((m) => ({ id: m.id, text: m.text, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
+  }
+  setBusy(text) { this.alive = Date.now(); this.busy = text; }
+  chat(read) {
+    const list = this.sql.exec("SELECT * FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse();
+    const last = list.at(-1);
+    if (read && last && last.id > this.lastSeen()) this.sql.exec("INSERT OR REPLACE INTO seen (one, message) VALUES (1, ?)", last.id);
+    const about = Object.fromEntries(list.filter((m) => m.about && m.who === "you").map((m) => [m.about, this.get(m.about)?.title ?? m.about]));
+    // A reply's "about" is the last message it had read, so a message sent meanwhile still counts as waiting.
+    const read_ = Math.max(0, ...list.filter((m) => m.who === "agent").map((m) => Number(m.about) || 0));
+    const waiting = list.some((m) => m.who === "you" && m.id > read_);
+    return { list, about, waiting, busy: this.busy ?? "", awake: !!this.alive && Date.now() - this.alive < 90_000 };
+  }
+  lastSeen() { return this.sql.exec("SELECT message FROM seen").toArray()[0]?.message ?? 0; }
+  unread() { return this.sql.exec("SELECT id, text, at FROM messages WHERE id > ? AND who = 'agent' ORDER BY id DESC LIMIT 1", this.lastSeen()).toArray()[0] ?? null; }
+  subscriptions() { return this.sql.exec("SELECT endpoint FROM subs").toArray().map((r) => r.endpoint); }
+  subscribe(endpoint) {
+    this.sql.exec("INSERT OR IGNORE INTO subs (endpoint) VALUES (?)", endpoint);
+    this.sql.exec("DELETE FROM subs WHERE rowid NOT IN (SELECT rowid FROM subs ORDER BY rowid DESC LIMIT 10)");
+  }
+  unsubscribe(endpoint) { this.sql.exec("DELETE FROM subs WHERE endpoint = ?", endpoint); }
+  // A ticket signs in once. The iPhone home-screen app starts without Safari's cookies, so it opens with one.
+  ticket() {
+    const id = crypto.randomUUID() + crypto.randomUUID();
+    this.sql.exec("DELETE FROM tickets WHERE expires < ?", Date.now());
+    this.sql.exec("INSERT INTO tickets (id, expires) VALUES (?, ?)", id, Date.now() + DAY);
+    return id;
+  }
+  useTicket(id) {
+    return this.sql.exec("DELETE FROM tickets WHERE id = ? AND expires > ? RETURNING id", id, Date.now()).toArray().length === 1;
+  }
+  save(id, state, data, at = Date.now()) {
+    this.sql.exec(`INSERT INTO items (id, state, data, version, updated) VALUES (?, ?, ?, 1, ?)
+      ON CONFLICT(id) DO UPDATE SET state = excluded.state, data = excluded.data, version = version + 1, updated = excluded.updated`,
+      id, state, JSON.stringify(data), at);
+    return this.get(id);
+  }
+  // Fields the caller leaves out keep their old value. Answers can only come from answer().
+  put(id, input) {
+    const old = this.get(id);
+    const data = { history: old?.history ?? [], answer: old?.answer ?? null, created: old?.created ?? Date.now() };
+    for (const k of ["title", "summary", "body", "project", "session", "chat", "why", "research"]) data[k] = String(input[k] ?? old?.[k] ?? "");
+    data.options = (input.options ?? old?.options ?? []).map(String).slice(0, 6);
+    const pick = input.pick === undefined && !input.options ? old?.pick : input.pick;
+    data.pick = Number.isInteger(pick) && pick >= 0 && pick < data.options.length ? pick : null;
+    if (input.state === "review" && data.answer) {
+      data.history = [...data.history, data.answer];
+      data.answer = null;
+    }
+    // Pictures of a change: which one is today's and which is the proposal.
+    data.shots = (Array.isArray(input.shots) ? input.shots : old?.shots ?? []).slice(0, 12)
+      .filter((s) => FILE.test(s?.file ?? "") && ["now", "proposed"].includes(s.kind)).map((s) => ({ file: s.file, kind: s.kind, wide: s.wide === true }));
+    const state = input.state ?? old?.state ?? "review";
+    // "quiet" is for relabelling: the item keeps its place in the lists.
+    return { item: this.save(id, state, data, input.quiet === true && old ? old.updated : undefined), asked: state === "review" && old?.state !== "review" };
+  }
+  answer(id, version, choice, note) {
+    const old = this.get(id);
+    if (!old) return { error: 404 };
+    if (old.version !== version || old.state !== "review") return { error: 409 };
+    const { id: _i, state: _s, version: _v, updated: _u, files: _f, ...data } = old;
+    data.answer = { choice, note, at: Date.now() };
+    return { item: this.save(id, "answered", data) };
+  }
+  undo(id) {
+    const old = this.get(id);
+    if (old?.state !== "answered") return false;
+    const { id: _i, state: _s, version: _v, updated: _u, files: _f, ...data } = old;
+    this.save(id, "review", { ...data, answer: null });
+    return true;
+  }
+  remove(id) {
+    this.sql.exec("DELETE FROM files WHERE item = ?", id);
+    this.sql.exec("DELETE FROM parts WHERE item = ?", id);
+    this.sql.exec("DELETE FROM items WHERE id = ?", id);
+  }
+  // A file's row holds its first part; the rest are in "parts".
+  putFile(item, name, type, body) {
+    if (!this.get(item)) return false;
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("DELETE FROM parts WHERE item = ? AND name = ?", item, name);
+      this.sql.exec("INSERT OR REPLACE INTO files (item, name, type, body) VALUES (?, ?, ?, ?)", item, name, type, body.slice(0, PART));
+      for (let n = 1; n * PART < body.byteLength; n++) this.sql.exec("INSERT INTO parts (item, name, n, body) VALUES (?, ?, ?, ?)", item, name, n, body.slice(n * PART, (n + 1) * PART));
+    });
+    return true;
+  }
+  fileInfo(item, name) {
+    return this.sql.exec(`SELECT type, length(body) + coalesce((SELECT sum(length(body)) FROM parts WHERE item = files.item AND name = files.name), 0) AS size
+      FROM files WHERE item = ? AND name = ?`, item, name).toArray()[0] ?? null;
+  }
+  filePart(item, name, n) {
+    const q = n ? this.sql.exec("SELECT body FROM parts WHERE item = ? AND name = ? AND n = ?", item, name, n) : this.sql.exec("SELECT body FROM files WHERE item = ? AND name = ?", item, name);
+    return q.toArray()[0]?.body ?? null;
+  }
+}
+
+const enc = new TextEncoder();
+const sha = (s) => crypto.subtle.digest("SHA-256", enc.encode(s));
+async function same(a, b) {
+  if (!a || !b) return false;
+  return crypto.subtle.timingSafeEqual(await sha(a), await sha(b));
+}
+async function cookieValue(env) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(env.VIEW_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode("tasks-board-session-v1"));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const SECURE = {
+  "content-security-policy": "default-src 'none'; script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "referrer-policy": "same-origin", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow", "cache-control": "no-store, no-transform",
+};
+const html = (body, status = 200, extra = {}) => new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8", ...SECURE, ...extra } });
+const json = (body, status = 200) => Response.json(body, { status, headers: SECURE });
+const go = (to, extra = {}) => new Response(null, { status: 303, headers: { location: to, ...SECURE, ...extra } });
+const safeNext = (p) => (/^\/(all|chat|t\/[a-z0-9-]+)?$/.test(p ?? "") ? p : "/");
+
+// iPhones play a video only if the server answers byte ranges.
+async function sendFile(request, board, item, name) {
+  const info = await board.fileInfo(item, name);
+  if (!info) return html("Not found", 404);
+  const headers = { ...SECURE, "content-type": info.type, "accept-ranges": "bytes", "cache-control": "private, max-age=300, no-transform" };
+  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "");
+  const partial = !!range && !!(range[1] || range[2]);
+  let from = 0, to = info.size - 1;
+  if (partial) {
+    from = range[1] ? Number(range[1]) : Math.max(0, info.size - Number(range[2]));
+    if (range[1] && range[2]) to = Math.min(to, Number(range[2]));
+    if (from > to) return new Response(null, { status: 416, headers: { ...headers, "content-range": `bytes */${info.size}` } });
+  }
+  let at = from;
+  const body = new ReadableStream({ async pull(c) {
+    if (at > to) return c.close();
+    const n = Math.floor(at / PART), end = Math.min(to + 1, (n + 1) * PART);
+    const part = await board.filePart(item, name, n);
+    if (!part) return c.error(new Error("file changed"));
+    c.enqueue(new Uint8Array(part, at - n * PART, end - at));
+    at = end;
+  } });
+  if (partial) headers["content-range"] = `bytes ${from}-${to}/${info.size}`;
+  return new Response(body.pipeThrough(new FixedLengthStream(to - from + 1)), { status: partial ? 206 : 200, headers });
+}
+
+async function signIn(env, key, next) {
+  if (!(await same(key, env.VIEW_KEY))) return html(loginPage(next, true), 401);
+  return welcome(env, next);
+}
+async function welcome(env, next) {
+  return go(safeNext(next), { "set-cookie": `board=${await cookieValue(env)}; Path=/; Max-Age=${YEAR}; HttpOnly; Secure; SameSite=Lax` });
+}
+
+// Until the undo time is over, a session still sees the question as open.
+const held = (i) => (i.state === "answered" && Date.now() - i.answer.at < UNDO_MS ? { ...i, state: "review", answer: null } : i);
+
+async function api(request, env, ctx, board, parts) {
+  const bearer = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
+  if (!(await same(bearer, env.PUBLISH_KEY))) return json({ error: "bad key" }, 401);
+  const [, , id, sub, name] = parts;
+  if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(new URL(request.url).searchParams.get("after")) || 0));
+  if ((parts[1] === "messages" || parts[1] === "agent") && request.method === "POST") {
+    const input = await request.json().catch(() => ({}));
+    if (parts[1] === "agent") { await board.setBusy(String(input.busy ?? "").slice(0, 120)); return json({ ok: true }); }
+    const text = String(input.text ?? "").trim().slice(0, 20000);
+    if (!text) return json({ error: "empty" }, 400);
+    await board.say("agent", text, String(Number(input.upto) || 0));
+    ctx.waitUntil(notify(env, board, new URL(request.url).origin));
+    return json({ ok: true });
+  }
+  if (parts[1] !== "items") return json({ error: "not found" }, 404);
+  if (!id) return request.method === "GET" ? json((await board.list()).map(held)) : json({ error: "method" }, 405);
+  if (!ID.test(id)) return json({ error: "id must be lowercase letters, digits and dashes" }, 400);
+  if (sub === "files" && request.method === "PUT") {
+    const type = TYPES[(name ?? "").split(".").pop().toLowerCase()];
+    if (!FILE.test(name ?? "") || !type) return json({ error: "png, jpg, webp, gif, mp4, mov or webm only" }, 400);
+    if (Number(request.headers.get("content-length") ?? 0) > MAX_FILE) return json({ error: "file over 25 MB" }, 413);
+    const body = await request.arrayBuffer();
+    if (body.byteLength > MAX_FILE) return json({ error: "file over 25 MB" }, 413);
+    return (await board.putFile(id, name, type, body)) ? json({ ok: true }) : json({ error: "no such item" }, 404);
+  }
+  if (sub) return json({ error: "not found" }, 404);
+  if (request.method === "GET") {
+    const item = await board.get(id);
+    return item ? json(held(item)) : json({ error: "no such item" }, 404);
+  }
+  if (request.method === "DELETE") { await board.remove(id); return json({ ok: true }); }
+  if (request.method !== "PUT") return json({ error: "method" }, 405);
+  const text = await request.text();
+  if (text.length > 400_000) return json({ error: "too long" }, 413);
+  let input;
+  try { input = JSON.parse(text); } catch { return json({ error: "bad json" }, 400); }
+  if (input.state && (!STATES.includes(input.state) || input.state === "answered")) return json({ error: "bad state" }, 400);
+  if (input.options && !Array.isArray(input.options)) return json({ error: "options must be a list" }, 400);
+  const { item, asked } = await board.put(id, input);
+  if (asked) ctx.waitUntil(notify(env, board, new URL(request.url).origin));
+  return json(item);
+}
+
+// When Cloudflare's daily limit resets (00:00 UTC), on the person's own clock.
+const resetAt = (env) => new Date(0).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: env.TIMEZONE || "UTC" });
+const LIMIT = /free tier/i; // Cloudflare's daily storage limit, shared by every Worker on the account
+
+export default {
+  async fetch(request, env, ctx) {
+    const note = request.method === "POST" ? request.clone().formData().then((f) => String(f.get("note") ?? ""), () => "") : "";
+    try {
+      return await handle(request, env, ctx);
+    } catch (e) {
+      if (!LIMIT.test(String(e?.message))) throw e;
+      if (new URL(request.url).pathname.startsWith("/api")) {
+        await scheduler.wait(8000); // slows the waiting sessions down, so they do not use up the daily requests too
+        return json({ error: `Cloudflare's free daily storage limit is used up. The board is back at ${resetAt(env)} (${env.TIMEZONE || "UTC"}). Nothing was saved.` }, 503);
+      }
+      return html(downPage(request.method === "POST", (await note).slice(0, 5000), resetAt(env)), 503);
+    }
+  },
+};
+
+async function handle(request, env, ctx) {
+    const url = new URL(request.url);
+    const parts = url.pathname.slice(1).split("/");
+    const board = env.BOARD.get(env.BOARD.idFromName("main"));
+    if (parts[0] === "api") return api(request, env, ctx, board, parts);
+    if (parts[0] === "login") {
+      if (request.method === "POST") {
+        const form = await request.formData();
+        return signIn(env, String(form.get("key") ?? "").trim(), String(form.get("next") ?? "/"));
+      }
+      return parts[1] ? signIn(env, parts[1], url.searchParams.get("next")) : html(loginPage("/"));
+    }
+    const cookie = /(?:^|;\s*)board=([^;]+)/.exec(request.headers.get("cookie") ?? "")?.[1];
+    const signedIn = await same(cookie, await cookieValue(env));
+    if (parts[0] === "start") return signedIn || !(await board.useTicket(parts[1] ?? "")) ? go("/") : welcome(env, "/");
+    if (!signedIn) return html(loginPage(safeNext(url.pathname)), 401);
+    if (request.method === "POST" && request.headers.get("origin") !== url.origin) return html("Blocked", 403);
+
+    const vapid = publicKey(env);
+    if (url.pathname === "/manifest.webmanifest") {
+      const ua = request.headers.get("user-agent") ?? "";
+      const iphone = /iPhone|iPad|Macintosh/.test(ua) && !/Chrome|Firefox/.test(ua); // an iPad calls itself a Mac
+      return Response.json({
+        id: "/", name: "Tasks", short_name: "Tasks", scope: "/", display: "standalone", background_color: "#fbfcfb", theme_color: "#fbfcfb",
+        start_url: iphone ? `/start/${await board.ticket()}` : "/",
+        description: "Questions from your Claude sessions, and a chat to start new work.",
+        icons: ["any", "maskable"].flatMap((purpose) => [192, 512].map((n) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose }))),
+        shortcuts: [{ name: "Chat", url: "/chat" }, { name: "Everything", url: "/all" }].map((s) => ({ ...s, icons: [{ src: "/icon-192.png", sizes: "192x192" }] })),
+      }, { headers: { ...SECURE, "content-type": "application/manifest+json" } });
+    }
+    if (parts[0] === "push") {
+      if (parts[1] === "next") {
+        const open = await board.waiting();
+        const reply = await board.unread();
+        if (reply && !open.some((i) => i.updated > reply.at)) return json({ title: "Claude replied", body: reply.text.replace(/[*_`#]|\]\([^)]*\)|\[/g, "").slice(0, 160), url: "/chat", count: open.length });
+        const top = open.toSorted((a, b) => b.updated - a.updated)[0];
+        if (!top) return json({ title: "Notifications work", body: "Nothing needs you right now.", url: "/", count: 0 });
+        return json({ title: (top.project ? top.project + ": " : "") + (top.title || top.id), body: open.length > 1 ? `${open.length} things need you.` : top.summary || "Open to answer.", url: "/t/" + top.id, count: open.length });
+      }
+      if (request.method !== "POST") return html("Not found", 404);
+      if (parts[1] === "test") return json({ sent: await notify(env, board, new URL(request.url).origin) });
+      const { endpoint } = await request.json().catch(() => ({}));
+      if (parts[1] !== "subscribe" || !validEndpoint(endpoint)) return json({ error: "bad subscription" }, 400);
+      await board.subscribe(endpoint);
+      return json({ ok: true });
+    }
+    if (parts[0] === "chat") {
+      if (request.method === "POST") {
+        const form = await request.formData();
+        const text = String(form.get("text") ?? "").trim().slice(0, 10000);
+        const about = String(form.get("about") ?? "");
+        if (text) await board.say("you", text, ID.test(about) && (await board.get(about)) ? about : null);
+        return go("/chat");
+      }
+      if (parts[1] === "log") return html(chatLog(await board.chat(true)));
+      return html(chatPage(await board.chat(true), vapid));
+    }
+    if (url.pathname === "/all") return html(allPage(await board.list(), vapid, url.searchParams.get("project")));
+    if (url.pathname === "/") {
+      const sent = ID.test(url.searchParams.get("sent") ?? "") ? await board.get(url.searchParams.get("sent")) : null;
+      const all = await board.list(), open = waitingIn(all);
+      const after = open.findIndex((i) => i.id === url.searchParams.get("after"));
+      const at = after < 0 ? Number(url.searchParams.get("at")) || 0 : after + 1; // "at" is where the answered one stood
+      const item = open[at % open.length];
+      return html(item ? itemPage(item, { open, all, sent, vapid }) : homePage(all, { sent, vapid }));
+    }
+    if (parts[0] === "f" && parts.length === 3) {
+      return sendFile(request, board, parts[1], parts[2]);
+    }
+    if (parts[0] === "t" && ID.test(parts[1] ?? "")) {
+      const item = await board.get(parts[1]);
+      if (!item) return html("No such item", 404);
+      const show = async (more, status) => {
+        const all = await board.list();
+        return html(itemPage(await board.get(item.id), { open: waitingIn(all), all, vapid, ...more }), status);
+      };
+      if (parts[2] === "undo" && request.method === "POST") {
+        return (await board.undo(item.id)) ? go("/t/" + item.id) : show({ error: "Too late to undo: the session already has this answer. Tell it in its chat." }, 409);
+      }
+      if (parts[2] === "answer" && request.method === "POST") {
+        const form = await request.formData();
+        const pick = String(form.get("choice") ?? "");
+        const choice = pick === "" ? "" : item.options[Number(pick)];
+        const note = String(form.get("note") ?? "").trim().slice(0, 5000);
+        if (choice === undefined || (!choice && !note)) return show({ error: "Pick an answer or write one first." }, 400);
+        const at = Math.max(0, (await board.waiting()).findIndex((i) => i.id === item.id));
+        const done = go(`/?sent=${item.id}&at=${at}`);
+        if (item.answer && item.answer.choice === choice && item.answer.note === note) return done; // a double tap
+        const res = await board.answer(item.id, Number(form.get("version")), choice, note);
+        if (res.error) return show({ error: "This changed while you had it open, so nothing was sent. Read it again, then answer.", note }, 409);
+        return done;
+      }
+      if (parts.length === 2) return show({});
+      if (parts[2] === "see" && parts.length === 4 && item.files.includes(parts[3])) return html(picturePage(item, parts[3]));
+    }
+    return html("Not found", 404);
+}
