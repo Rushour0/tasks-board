@@ -1,11 +1,12 @@
 """The Chat assistant stays in touch: during a long silent turn, and through a run of dropped connections.
-Usage: python3 test/agent.py   (about 40 seconds; starts its own pretend board and pretend Claude)"""
+Usage: python3 test/agent.py   (about 50 seconds; starts its own pretend board and pretend Claude)"""
 import json, os, socket, struct, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 seen, replies, drops, opened, fails = [], [], [0], [0], 0
+answers, claims, lose = {}, [], [0]  # id -> {session, age, taken}; every claim asked for; claims whose reply gets lost
 
 
 class Board(BaseHTTPRequestHandler):
@@ -26,10 +27,19 @@ class Board(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.dropped(): return
         seen.append((time.time(), "poll"))
+        if self.path == "/api/answers":
+            return self.answer([{"id": i, "session": a["session"], "age": a["age"]} for i, a in answers.items() if not a.get("taken")])
         self.answer([{"id": 1, "text": "hi", "about": None}] if ask[0] and self.path.endswith("after=0") else [])
     def do_POST(self):
         d = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.dropped(): return
+        if self.path == "/api/claim":
+            claims.append(d["id"]); a = answers[d["id"]]
+            if a.get("taken") not in (None, d["by"]):
+                self.send_response(409); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b"{}"); return
+            a["taken"] = d["by"]
+            if lose[0]: lose[0] -= 1; drops[0] = 1; self.dropped(); return
+            return self.answer({"id": d["id"], "title": "Pick a colour", "session": a["session"], "options": ["Green", "Blue"], "answer": {"choice": "Green", "note": "push it"}})
         seen.append((time.time(), d.get("busy") or "reply"))
         if self.path == "/api/messages": replies.append(d["text"])
         self.answer({"ok": True})
@@ -47,22 +57,33 @@ def gap(a, b):
 
 
 ask = [False]
-home = Path(tempfile.mkdtemp())
+home = Path(tempfile.mkdtemp()); (home / "slow").write_text("12")
+prompts = lambda: [json.loads(x) for x in (home / "prompts").read_text().splitlines()] if (home / "prompts").exists() else []
+
+
+def until(ok, most=20):
+    end = time.time() + most
+    while not ok() and time.time() < end: time.sleep(.1)
+    return ok()
+
+
 conf = home / ".config/review-board"; conf.mkdir(parents=True); (conf / "publish.key").write_text("k")
 claude = home / "claude"
 claude.write_text(f"""#!{sys.executable}
 import json, sys, time
-sys.stdin.read()
+open({str(home / "prompts")!r}, "a").write(json.dumps(sys.stdin.read()) + "\\n")
 print(json.dumps({{"type": "assistant", "session_id": "s", "message": {{"content": [{{"type": "tool_use", "input": {{"description": "One long command"}}}}]}}}}), flush=True)
-time.sleep(12)
+import os
+time.sleep(float(open({str(home / "slow")!r}).read()))
 print(json.dumps({{"type": "result", "result": "Done", "session_id": "s"}}), flush=True)
 """); claude.chmod(0o755)
 web = ThreadingHTTPServer(("127.0.0.1", 0), Board); web.daemon_threads = True
 threading.Thread(target=web.serve_forever, daemon=True).start()
-env = {**os.environ, "HOME": str(home), "REVIEW_BOARD_URL": f"http://127.0.0.1:{web.server_port}", "AGENT_CLAUDE": str(claude), "AGENT_EVERY": "1", "AGENT_BEAT": "3"}
+env = {**os.environ, "HOME": str(home), "REVIEW_BOARD_URL": f"http://127.0.0.1:{web.server_port}", "AGENT_CLAUDE": str(claude), "AGENT_EVERY": "1", "AGENT_BEAT": "3", "AGENT_LOOK": "1", "AGENT_GRACE": "5"}
 src = (HERE / "agent/agent.py").read_text()
 check("real gaps are far under the page's 90 seconds", '"AGENT_BEAT", 20), 15, 12' in src.replace(")), 15", "), 15") and "90_000" in (HERE / "src/index.js").read_text())
-p = subprocess.Popen([sys.executable, str(HERE / "agent/agent.py")], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+start_agent = lambda: subprocess.Popen([sys.executable, str(HERE / "agent/agent.py")], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+p = start_agent()
 try:
     time.sleep(5)
     check("one connection serves many polls", len(seen) >= 4 and opened[0] == 1, f"({len(seen)} polls, {opened[0]} connection)")
@@ -76,6 +97,34 @@ try:
     while drops[0] and time.time() - start < 40: time.sleep(.2)
     time.sleep(8)
     check("it comes back after a run of dropped connections", seen[-1][0] > time.time() - 2 and p.poll() is None, f"(longest gap {gap(start, time.time()):.1f} s)")
+    (home / "slow").write_text("1"); ask[0] = False
+    n = len(prompts()); answers["mine"] = {"session": "Tasks chat", "age": 0}
+    check("an answer to its own question starts a turn", until(lambda: len(prompts()) == n + 1))
+    t = prompts()[-1]
+    check("with the answer, marked as no typed yes", 'They picked "Green"' in t and 'They wrote: "push it"' in t and "did not type this in Chat" in t and "no yes to a push" in t)
+    until(lambda: json.loads((conf / "agent.json").read_text())["working"] is False)
+    answers["young"] = {"session": "Other", "age": 1000}; time.sleep(4)
+    check("a live session gets the chance to take its own", len(prompts()) == n + 1 and "young" not in claims)
+    answers["young"]["age"] = 6000
+    check("an answer nobody took comes here", until(lambda: len(prompts()) == n + 2) and 'asked by session "Other"' in prompts()[-1])
+    until(lambda: json.loads((conf / "agent.json").read_text())["working"] is False)
+    answers["theirs"] = {"session": "Other", "age": 9000}; real = answers["theirs"]; real["taken"] = None
+    class Late(dict):  # listed as free, taken by the time it asks
+        def get(self, k, d=None): return None if k == "taken" and "theirs" not in claims else dict.get(self, k, d)
+    answers["theirs"] = Late(session="Other", age=9000, taken="wait-1"); until(lambda: "theirs" in claims); time.sleep(3)
+    check("an answer someone else just took starts nothing", len(prompts()) == n + 2)
+    lose[0] = 1; answers["lost"] = {"session": "Tasks chat", "age": 0}
+    check("a lost reply does not lose the answer", until(lambda: len(prompts()) == n + 3)); time.sleep(4)
+    check("or run it twice", len(prompts()) == n + 3 and claims.count("lost") >= 2)
+    until(lambda: json.loads((conf / "agent.json").read_text())["working"] is False)
+    p.terminate(); p.wait(); st = json.loads((conf / "agent.json").read_text())
+    answers["held"] = {"session": "Tasks chat", "age": 0, "taken": "tasks-agent"}; (conf / "agent.json").write_text(json.dumps({**st, "taking": "held"}))
+    p = start_agent()
+    check("stopped before starting: it starts after the restart", until(lambda: len(prompts()) == n + 4))
+    until(lambda: json.loads((conf / "agent.json").read_text())["working"] is False)
+    (home / "slow").write_text("8"); answers["cut"] = {"session": "Tasks chat", "age": 0}; until(lambda: len(prompts()) == n + 5); p.kill(); p.wait(); (home / "slow").write_text("1")
+    r = len(replies); p = start_agent(); until(lambda: len(replies) > r); time.sleep(3)
+    check("stopped halfway: it says so and does not repeat it", len(prompts()) == n + 5 and "Pick a colour" in replies[r])
 finally:
     p.terminate()
 print(p.communicate()[0])

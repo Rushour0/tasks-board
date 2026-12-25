@@ -22,6 +22,7 @@ export class Board extends DurableObject {
     this.born = Date.now(); // after a restart nobody has called yet, which does not mean the laptop is off
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, state TEXT NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL, updated INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS items_state ON items (state);
       CREATE TABLE IF NOT EXISTS files (item TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, body BLOB NOT NULL, PRIMARY KEY (item, name));
       CREATE TABLE IF NOT EXISTS parts (item TEXT NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY (item, name, n));
       CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT NOT NULL, text TEXT NOT NULL, about TEXT, at INTEGER NOT NULL);
@@ -153,6 +154,21 @@ export class Board extends DurableObject {
     data.answer = { choice, note, at: Date.now() };
     return { item: this.save(id, "answered", data) };
   }
+  // Answers nobody has taken yet, past the undo time. Asked every few seconds, so it reads only the answered rows.
+  untaken() {
+    return this.sql.exec("SELECT id, data FROM items WHERE state = 'answered' LIMIT 20").toArray()
+      .map((r) => ({ id: r.id, ...JSON.parse(r.data) })).filter((i) => i.answer && Date.now() - i.answer.at >= UNDO_MS)
+      .map((i) => ({ id: i.id, session: i.session, age: Date.now() - i.answer.at }));
+  }
+  // One taker per answer. The same taker may ask again (a lost reply, a restart) and gets the same answer.
+  claim(id, by) {
+    const old = this.get(id);
+    if (!old?.answer) return null;
+    if (old.state === "building" && old.claimed === by) return old;
+    if (old.state !== "answered" || Date.now() - old.answer.at < UNDO_MS) return null;
+    const { id: _i, state: _s, version: _v, updated: _u, files: _f, ...data } = old;
+    return this.save(id, "building", { ...data, claimed: by });
+  }
   undo(id) {
     const old = this.get(id);
     if (old?.state !== "answered") return false;
@@ -249,6 +265,12 @@ async function api(request, env, ctx, board, parts) {
   if (!(await same(bearer, env.PUBLISH_KEY))) return json({ error: "bad key" }, 401);
   const [, , id, sub, name] = parts;
   if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(new URL(request.url).searchParams.get("after")) || 0));
+  if (parts[1] === "answers" && request.method === "GET") return json(await board.untaken());
+  if (parts[1] === "claim" && request.method === "POST") {
+    const { id: want, by } = await request.json().catch(() => ({}));
+    const item = ID.test(want ?? "") && by ? await board.claim(want, String(by).slice(0, 80)) : null;
+    return item ? json(item) : json({ error: "taken, or not answered" }, 409);
+  }
   if (parts[1] === "push" && request.method === "GET") return json(await board.pushStatus());
   if ((parts[1] === "messages" || parts[1] === "agent") && request.method === "POST") {
     const input = await request.json().catch(() => ({}));

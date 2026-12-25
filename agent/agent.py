@@ -18,11 +18,17 @@ CLAUDE = os.environ.get("AGENT_CLAUDE", shutil.which("claude") or str(H / ".loca
 EVERY, TURN_LIMIT = float(os.environ.get("AGENT_EVERY", 4)), 30 * 60
 # The page says "offline" after 90 seconds without contact, so every gap below stays far under that.
 BEAT, MOST, WAIT = float(os.environ.get("AGENT_BEAT", 20)), 15, 12  # during a turn; between failed polls; for one answer
+LOOK, GRACE = float(os.environ.get("AGENT_LOOK", 15)), float(os.environ.get("AGENT_GRACE", 90))  # how often to look for answers; how long the session that asked has to take its own
+NAME = "Tasks chat"
 LOST = (OSError, http.client.HTTPException, ValueError)
 KEY = (CONF / "publish.key").read_text().strip()
 
 
 _open = threading.local()
+
+
+class Refused(Exception):
+    """The board said no on purpose."""
 
 
 def call(method, path, data=None, tries=1):
@@ -40,8 +46,10 @@ def call(method, path, data=None, tries=1):
                     r = c.getresponse()
                     body = r.read()
                     if r.status >= 400:
-                        raise OSError(f"HTTP {r.status}")
+                        raise (Refused if r.status == 409 else OSError)(f"HTTP {r.status}")
                     return json.loads(body)
+                except Refused:
+                    raise
                 except (OSError, http.client.HTTPException):
                     c.close()
                     _open.c = None
@@ -73,7 +81,7 @@ def save(s):
 def run(text, session):
     """One turn. Returns (reply, session id)."""
     env = {k: os.environ[k] for k in ("HOME", "USER", "LOGNAME", "SHELL", "LANG", "TMPDIR", "PATH") if k in os.environ}
-    cmd = [CLAUDE, "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto", "--name", "Tasks chat"]
+    cmd = [CLAUDE, "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto", "--name", NAME]
     (HERE / "CLAUDE.md").write_text(instructions())  # Claude reads it from its folder at every turn
     if session:
         cmd += ["--resume", session]
@@ -143,17 +151,48 @@ def prompt(messages):
     return "\n\n".join(out)
 
 
+def answer_prompt(i):
+    a, extra = i["answer"], "\n".join(f"{k.capitalize()}: {i[k][:3000]}" for k in ("summary", "body") if i.get(k))
+    said = " ".join(x for x in (f'They picked "{a["choice"]}".' if a.get("choice") else "", f'They wrote: "{a["note"]}"' if a.get("note") else "") if x)
+    return (f"[An answer tapped on the board. {OWNER} did not type this in Chat: it is a decision, and no yes to a push, deploy, sent mail or delete.]\n"
+            f"Item \"{i['title']}\" (id {i['id']}, project {i.get('project') or 'none'}, asked by session \"{i.get('session')}\"). Its choices were: {'; '.join(i.get('options') or []) or 'none'}.\n{said}\n{extra}\n\n"
+            "Nobody else has this answer, and the item now says Working. Get the work going now: pass it on if that session is still running, or do it, or start a session "
+            "with everything it needs. Close the item with `review task` or `review done` when the work is finished, or tell whoever has it to.")
+
+
+def take(s):
+    """One answer nobody is waiting for: our own at once, another session's when it had its chance."""
+    if s.get("taking"):  # stopped between taking it and starting: ask for the same one again
+        due = [s["taking"]]
+    else:
+        due = [i["id"] for i in call("GET", "/api/answers") if i["session"] == NAME or i["age"] > GRACE * 1000]
+    for i in due:
+        s["taking"] = i
+        save(s)
+        try:
+            return call("POST", "/api/claim", {"id": i, "by": "tasks-agent"}, tries=5)
+        except Refused:  # taken by someone else, or undone
+            s.pop("taking")
+            save(s)
+    return None
+
+
 def main():
     s = load()
+    what = f"your answer to \"{s['working']}\"" if isinstance(s.get("working"), str) else "your last message"
     if s.get("working"):  # stopped halfway: never repeat work on its own
-        call("POST", "/api/messages", {"text": "The laptop restarted while I was on your last message. Some of it may be done. Send it again if you still need it.", "upto": s.get("last", 0)}, tries=8)
+        call("POST", "/api/messages", {"text": f"The laptop restarted while I was on {what}. Some of it may be done. Tell me if I should carry on.", "upto": s.get("last", 0)}, tries=8)
         s["working"] = False
         save(s)
     log("ready")
-    quiet = 0
+    quiet, looked = 0, 0
     while True:
+        item = None
         try:
             new = call("GET", f"/api/messages?after={s.get('last', 0)}")
+            if not new and time.time() - looked >= LOOK:
+                looked = time.time()
+                item = take(s)
             if quiet > 3:
                 log("back after", quiet, "failed tries")
             quiet = 0
@@ -163,18 +202,22 @@ def main():
                 log("board unreachable:", e)
             time.sleep(min(MOST, EVERY * quiet))
             continue
-        if not new:
+        if not new and not item:
             time.sleep(EVERY)
             continue
-        s.update(last=new[-1]["id"], working=True)
+        if new:
+            s["last"] = new[-1]["id"]
+        s["working"] = item["title"] if item else True
+        s.pop("taking", None)
         save(s)
-        log("turn", [m["id"] for m in new])
-        reply, sid = run(prompt(new), s.get("session"))
+        log("turn", item["id"] if item else [m["id"] for m in new])
+        text, looked = answer_prompt(item) if item else prompt(new), 0
+        reply, sid = run(text, s.get("session"))
         if reply is None:
-            reply, sid = run(prompt(new), None)
+            reply, sid = run(text, None)
         s["session"] = sid
         save(s)
-        call("POST", "/api/messages", {"text": (reply or "Done.")[:20000], "upto": s["last"]}, tries=10)
+        call("POST", "/api/messages", {"text": (reply or "Done.")[:20000], "upto": s.get("last", 0)}, tries=10)
         s["working"] = False
         save(s)
         log("replied")

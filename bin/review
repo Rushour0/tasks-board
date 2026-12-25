@@ -161,7 +161,24 @@ def publish(a, state):
     print(f"{BASE}/t/{a.id}")
 
 
+def claim(i, me):
+    """Take an answer, so that nobody else acts on it too. Safe to repeat: the same taker gets the same answer."""
+    for n in range(6):
+        try:
+            return call("POST", "claim", {"id": i, "by": me})
+        except urllib.error.HTTPError as e:
+            if e.code == 409:
+                return None
+            if e.code < 500:
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            pass
+        time.sleep(1 + n)
+    return None
+
+
 def wait(a):
+    me = f"wait-{os.getpid()}-{int(time.time())}"
     end = time.time() + a.timeout
     while True:
         for i in a.id:
@@ -174,8 +191,10 @@ def wait(a):
             except (urllib.error.URLError, TimeoutError):
                 continue
             if item["state"] == "answered":
+                item = claim(i, me)
+                if not item:
+                    continue  # someone else took it first
                 print(json.dumps({"id": i, "title": item["title"], **item["answer"]}, indent=1), flush=True)
-                call("PUT", f"/{i}", {"state": "building"})
                 return
         if time.time() > end:
             print("review: no answer yet", file=sys.stderr)

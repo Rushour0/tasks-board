@@ -123,6 +123,9 @@ try:
     time.sleep(1.5)
     check("answer saves", http("POST", path, form, Origin=BASE, Cookie=cookie)[0] == 303)
     out = json.loads(w.communicate(timeout=30)[0])
+    claim = lambda by: http("POST", "/api/claim", json.dumps({"id": ID, "by": by}).encode(), Authorization="Bearer " + PUB)[0]
+    check("an answer is taken once", claim("someone-else") == 409 and api()["state"] == "building")
+    check("taking needs the key", http("POST", "/api/claim", b"{}")[0] == 401 and http("GET", "/api/answers")[0] == 401)
     check("waiting session gets the answer", out["choice"] == "Yes" and out["note"] == "go <i>on</i>")
     t = http("GET", f"/t/{ID}", Cookie=cookie)[1].decode()
     check("picked up shows on the page", 'aria-current="step"' in t and t.index("You said") < t.index("go &lt;i&gt;on") and re.search(r'aria-current="step">.*?</svg>Working', t) is not None)
