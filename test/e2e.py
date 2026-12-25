@@ -27,8 +27,8 @@ def http(method, path, data=None, **headers):
         except urllib.error.HTTPError as e:
             r = e
             break
-        except urllib.error.URLError as e:  # only a handshake that never finished: the request was not sent
-            if "handshake" not in str(e) or attempt == 3:
+        except urllib.error.URLError as e:  # a dropped connection: repeat what is safe to repeat
+            if attempt == 3 or not ("handshake" in str(e) or method in ("GET", "PUT", "DELETE")):
                 raise
     return r.status, r.read(), r.headers
 
@@ -170,6 +170,8 @@ try:
     check("push status is for sessions only, with no addresses in it", http("GET", "/api/push")[0] == 401 and b"https://" not in http("GET", "/api/push", Authorization="Bearer " + PUB)[1])
     check("a device reports what it showed", http("POST", "/push/shown", b'{"titles": ["x"]}', Origin=BASE)[0] == 401)
     check("question pages offer notifications", b'id="bell"' in http("GET", f"/t/{ID}", Cookie=cookie)[1])
+    slid = http("GET", "/?arrived=1", Cookie=cookie)[1]
+    check("a question that opened by itself holds its answers for a moment", b'class="answer hold"' in slid and b'class="answer hold"' not in http("GET", f"/t/{ID}", Cookie=cookie)[1])
     check("manifest is locked", http("GET", "/manifest.webmanifest")[0] == 401)
     start = json.loads(http("GET", "/manifest.webmanifest", Cookie=cookie, User_Agent="iPhone Safari")[1])["start_url"]
     first, second = http("GET", start), http("GET", start)

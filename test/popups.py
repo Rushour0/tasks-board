@@ -28,7 +28,7 @@ try:
         exe = os.environ.get("CHROME_BIN") or next(iter(sorted(glob.glob(os.path.expanduser("~/Library/Caches/ms-playwright/chromium-*/chrome-mac*/*.app/Contents/MacOS/*")), reverse=True)), None)  # needs a full browser, not the headless shell
         b = p.chromium.launch(executable_path=exe, headless=False, args=["--headless=new"])
         ck = {"name": "board", "value": COOKIE, "url": BASE}
-        c = b.new_context(viewport={"width": 390, "height": 844}, permissions=["notifications"], user_agent="Mozilla/5.0 (Linux; Android 15) Chrome/140 Mobile"); c.add_cookies([ck])
+        c = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, permissions=["notifications"], user_agent="Mozilla/5.0 (Linux; Android 15) Chrome/140 Mobile"); c.add_cookies([ck])
         g = c.new_page(); g.goto(BASE + "/all"); g.evaluate("navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready)")
         s = c.new_cdp_session(g); s.send("ServiceWorker.enable"); regs = []
         s.on("ServiceWorker.workerRegistrationUpdated", lambda e: regs.extend(e["registrations"])); s.send("ServiceWorker.disable"); s.send("ServiceWorker.enable"); g.wait_for_timeout(500)
@@ -53,6 +53,41 @@ try:
         for i in used[3:]: ask(i)
         n = push()
         check("a burst becomes one popup", ["many", "7 questions need you", "/"] in n, n)
+        # The empty home page opens a new question by itself.
+        made = [0]
+        def new():  # a name the phone has not seen, or its popup counts as a repeat
+            made[0] += 1; i = f"new{made[0]}"; used.append(i); ask(i); return i
+        def empty():
+            for i in used: api("DELETE", "items/" + i)
+            clear(); g.goto(BASE + "/"); g.wait_for_timeout(400)
+        t = c.new_cdp_session(g); touch = lambda k, *at: t.send("Input.dispatchTouchEvent", {"type": k, "touchPoints": [{"x": at[0], "y": at[1]}] if at else []})
+        title = lambda: g.locator("h1").inner_text()
+        shown = lambda: g.evaluate("navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(l=>l.map(n=>n.tag))")
+        empty(); api("POST", "messages", {"text": "Hi"}); push(); g.wait_for_timeout(700)
+        check("a chat reply does not move the home page", title() == "Nothing needs you", title())
+        check("which was a real popup", "chat" in shown(), shown())
+        empty(); g.fill(".talk textarea", "half a thou"); q = new(); push(); g.wait_for_timeout(700)
+        check("the popup still comes", "q-" + q in shown(), shown())
+        check("nor does a question while typing", title() == "Nothing needs you", title())
+        empty(); g.evaluate("Object.defineProperty(document,'visibilityState',{get:()=>'hidden'})"); q = new(); push(); g.wait_for_timeout(700)
+        check("nor when the page is hidden", title() == "Nothing needs you", title())
+        for path in ("/all", "/chat"):
+            empty(); g.goto(BASE + path); q = new(); push(); g.wait_for_timeout(700)
+            check(f"{path} stays where it is", g.url == BASE + path, g.url)
+        empty(); q = new(); q2 = new(); push(); g.wait_for_timeout(900)
+        check("the idle home page opens the first of two", title() == "Question " + q, title())
+        check("its own popup is cleared, the other stays", "q-" + q not in shown() and "q-" + q2 in shown(), shown())
+        g.goto(BASE + "/t/" + q2); g.wait_for_timeout(300); new(); push(); g.wait_for_timeout(700)
+        check("a question page never moves", g.url == BASE + "/t/" + q2, g.url)
+        for held, after, say in ((40, 0, "a quick tap"), (900, 0, "a finger resting there and lifted later")):
+            empty(); q = new(); g.goto(BASE + "/?arrived=1", wait_until="commit"); g.wait_for_selector(".opt.pick")
+            r = g.locator(".opt.pick").bounding_box(); at = (r["x"] + 60, r["y"] + 20)
+            touch("touchStart", *at); g.wait_for_timeout(held); touch("touchEnd"); g.wait_for_timeout(600)
+            check(f"{say} does not answer it", api("GET", "items/" + q)["state"] == "review" and title() == "Question " + q)
+        g.wait_for_timeout(300); touch("touchStart", *at); g.wait_for_timeout(40); touch("touchEnd"); g.wait_for_timeout(900)
+        check("a tap after that does", title() != "Question " + q, title())
+        for i in used: api("DELETE", "items/" + i)
+        for i in used[:7]: ask(i)
         # Taps. A test cannot make a real one, so the worker gets the event and a pretend openWindow.
         w = c.service_workers[0]
         def tap(url, opens):

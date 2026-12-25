@@ -20,9 +20,37 @@ addEventListener("pageshow", tapped);
 
 if (document.body.dataset.empty) {
   const typing = () => [...document.querySelectorAll("textarea")].some((t) => t.value || t === document.activeElement);
-  const fresh = () => document.visibilityState === "visible" && !typing() && location.reload();
-  setInterval(fresh, 60_000);
+  const idle = () => document.visibilityState === "visible" && !typing();
+  // The home page shows the first open question, if there is one. "sent" keeps the Undo of the last answer.
+  const fresh = () => {
+    const sent = document.querySelector(".toast") && new URLSearchParams(location.search).get("sent");
+    if (idle()) location.replace("/?arrived=1" + (sent ? "&sent=" + encodeURIComponent(sent) : ""));
+  };
+  setInterval(fresh, 60_000); // for a push that never came
   document.addEventListener("visibilitychange", fresh);
+  navigator.serviceWorker?.addEventListener("message", (e) => {
+    if (e.data === "idle?") e.ports[0].postMessage(idle());
+    if (e.data === "question") fresh();
+  });
+}
+// The held answers (see .hold) also ignore a press that began before they could be pressed, however late the finger lifts.
+const held = document.querySelector("form.answer.hold");
+if (held) {
+  let began = false;
+  held.addEventListener("pointerdown", () => (began = true), true);
+  held.addEventListener("click", (e) => { if (e.detail && !began) { e.preventDefault(); e.stopPropagation(); } }, true);
+}
+// A question on screen needs no popup.
+const onScreen = document.querySelector("form.answer") && document.querySelector(".from")?.dataset.id;
+if (onScreen) {
+  const clear = async () => {
+    if (document.visibilityState !== "visible") return;
+    const reg = await navigator.serviceWorker?.getRegistration();
+    for (const n of (await reg?.getNotifications({ tag: "q-" + onScreen })) ?? []) n.close();
+  };
+  const soon = () => clear().catch(() => {});
+  soon();
+  document.addEventListener("visibilitychange", soon);
 }
 
 // Chat: fetch new messages while someone is looking. Often while an answer is due, rarely otherwise.

@@ -54,6 +54,8 @@ dialog{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding
 .track{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.track.zoomed{overflow:hidden}
 .slide{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;overflow:auto;display:flex;touch-action:pan-x pan-y pinch-zoom}
 .slide>*{margin:auto;max-width:100%;max-height:100%;object-fit:contain}.slide img{cursor:zoom-in}.zoomed .slide img{max-width:none;max-height:none;width:max(220vw,100%);cursor:zoom-out}
+/* A question that opened by itself may land under a finger: for a moment its answers cannot be pressed. */
+.hold{animation:hold .7s}@keyframes hold{0%,99%{pointer-events:none}}
 form.answer{margin-top:auto;display:grid;gap:10px}
 .opt{width:100%;min-height:56px;text-align:left;font-family:inherit;font-weight:600;font-size:17px;line-height:1.35;color:inherit;background:transparent;border:1.5px solid var(--line);border-radius:14px;padding:14px 18px;cursor:pointer}
 .opt.pick{background:var(--go);border-color:var(--go);color:var(--on-go);font-size:20px;padding:18px;border-radius:20px}
@@ -211,7 +213,7 @@ function answerCard(i) {
 <ol class="steps">${steps.map(([name, word], n) => `<li class="${n < at || at === 2 ? "past" : n === at ? "here" : ""}"${n === at ? ' aria-current="step"' : ""}>${icon(n > at ? "todo" : n < at ? "done" : name)}${word}</li>`).join("")}</ol>`;
 }
 
-export function itemPage(i, { open = [], all = [], sent = null, vapid = "", error = "", note = "" } = {}) {
+export function itemPage(i, { arrived = false, open = [], all = [], sent = null, vapid = "", error = "", note = "" } = {}) {
   const asking = i.state === "review";
   const at = open.findIndex((o) => o.id === i.id);
   // A swipe moves to the neighbour in the same lane, in the order the lane shows.
@@ -221,7 +223,7 @@ export function itemPage(i, { open = [], all = [], sent = null, vapid = "", erro
   const pick = pickOf(i);
   const order = i.options.map((_, n) => n).sort((a, b) => (b === pick) - (a === pick)); // the pick goes first
   const buttons = order.map((n) => `<button class="opt${n === pick ? " pick" : ""}" name="choice" value="${n}">${esc(plain(i.options[n]))}${n === pick ? `<small>${esc(i.why ? `Suggested: ${i.why}` : "Suggested")}</small>` : ""}</button>`).join("");
-  const form = asking ? `<form class="answer" method="post" action="/t/${i.id}/answer"><input type="hidden" name="version" value="${i.version}">${buttons}
+  const form = asking ? `<form class="answer${arrived ? " hold" : ""}" method="post" action="/t/${i.id}/answer"><input type="hidden" name="version" value="${i.version}">${buttons}
 <div class="own"><textarea name="note" rows="1" maxlength="5000" aria-label="Your own answer or a note" placeholder="${i.options.length ? "Say something else" : "Your answer"}">${esc(note)}</textarea><button class="send" name="choice" value="">Send</button></div></form>` : "";
   const later = asking && open.length > 1 ? `<a href="/?after=${i.id}">Later</a>` : "";
   const answered = i.answer ? answerCard(i) : asking ? "" : `<p>${status(i)}</p>`;
@@ -234,7 +236,7 @@ export function itemPage(i, { open = [], all = [], sent = null, vapid = "", erro
   const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
   return page(i.title || i.id, `${nav(asking ? `<a href="/all">${at < 0 || open.length < 2 ? "Everything" : `${open.length} left`}</a>` : '<a href="/">Back</a>', vapid)}${toast(sent)}
-<div class="from"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${talk}${next}${form}
+<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${talk}${next}${form}
 <div class="folds">${fold(asking ? "Tell me more" : "Details", (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later ? `<nav>${later}</nav>` : ""}</div>`, { count: open.length });
 }
 

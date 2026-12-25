@@ -19,6 +19,20 @@ async function remember(keys) {
   return old;
 }
 
+async function idlePage() {
+  for (const page of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) {
+    if (page.visibilityState !== "visible") continue;
+    const idle = await new Promise((done) => {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = (e) => done(e.data === true);
+      setTimeout(done, 500, false); // every page but the empty home stays silent
+      page.postMessage("idle?", [port2]);
+    });
+    if (idle) return page;
+  }
+  return null;
+}
+
 self.addEventListener("push", (event) => event.waitUntil((async () => {
   let n = { title: "Something needs you", body: "Open to answer.", url: "/", count: 0, tag: "board", show: [] };
   try {
@@ -27,10 +41,13 @@ self.addEventListener("push", (event) => event.waitUntil((async () => {
   } catch {}
   const old = await remember().catch(() => []);
   const list = n.show.filter((p) => !old.includes(p.key));
-  const pop = (p, loud) => self.registration.showNotification(p.title, { body: p.body, tag: p.tag, renotify: loud, icon: "/icon-192.png", data: { url: p.url } });
+  // Someone looking at an empty home page gets the question itself, and the popup makes no sound.
+  const home = list.some((p) => p.tag !== "chat") ? await idlePage() : null;
+  const pop = (p, loud) => self.registration.showNotification(p.title, { body: p.body, tag: p.tag, renotify: loud && !home, silent: !!home, icon: "/icon-192.png", data: { url: p.url } });
   if (list.length) for (const p of list) await pop(p, true);
   else await pop(n, n.show.length === 0); // everything was shown already: refresh the last one quietly
   await remember(list.map((p) => p.key)).catch(() => {});
+  home?.postMessage("question");
   if (n.count && self.navigator.setAppBadge) await self.navigator.setAppBadge(n.count).catch(() => {});
   await fetch("/push/shown", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ titles: (list.length ? list : [n]).map((p) => p.title) }) }).catch(() => {});
 })()));
