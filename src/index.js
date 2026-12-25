@@ -5,6 +5,7 @@ import { notify, publicKey, validEndpoint } from "./push.js";
 const device = (agent) => (/iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer");
 const waitingIn = (list) => list.filter((i) => i.state === "review").sort((a, b) => a.created - b.created);
 const ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const MACHINE = /^[a-z0-9]{6,32}$/;
 const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const STATES = ["review", "answered", "building", "queued", "done"];
 const TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif",
@@ -28,6 +29,7 @@ export class Board extends DurableObject {
       CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT NOT NULL, text TEXT NOT NULL, about TEXT, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS seen (one INTEGER PRIMARY KEY CHECK (one = 1), message INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS subs (endpoint TEXT PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS machines (id TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS reminded (item TEXT PRIMARY KEY, round INTEGER NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS pushlog (kind TEXT PRIMARY KEY, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);`);
@@ -50,8 +52,9 @@ export class Board extends DurableObject {
     if (who === "agent") this.busy = "";
   }
   // The laptop asks this every few seconds, which also tells us it is awake. Kept in memory: no storage used.
-  inbox(after) {
+  inbox(after, machine) {
     this.alive = Date.now();
+    if (machine) (this.seen ??= {})[machine] = this.alive;
     return this.sql.exec("SELECT id, text, about FROM messages WHERE id > ? AND who = 'you' ORDER BY id LIMIT 20", after).toArray()
       .map((m) => ({ id: m.id, text: m.text, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
   }
@@ -74,6 +77,26 @@ export class Board extends DurableObject {
     this.sql.exec("DELETE FROM subs WHERE rowid NOT IN (SELECT rowid FROM subs ORDER BY rowid DESC LIMIT 10)");
   }
   unsubscribe(endpoint) { this.sql.exec("DELETE FROM subs WHERE endpoint = ?", endpoint); }
+  // The Claude sessions open on each machine. One row per machine, so one never overwrites another's list.
+  putMachine({ machine, sessions, ended }) {
+    const text = (v, n) => String(v ?? "").slice(0, n), time = (v) => (Number.isFinite(v) ? v : 0), list = (v, n) => (Array.isArray(v) ? v : []).slice(0, n);
+    const data = {
+      name: text(machine.name, 30) || "Laptop",
+      sessions: list(sessions, 60).map((s) => ({ name: text(s.name, 80), project: text(s.project, 40), account: text(s.account, 20), background: s.background === true, busy: s.busy === true,
+        waiting: s.waiting === true, started: time(s.started), chat: /^session_[A-Za-z0-9]+$/.test(s.chat ?? "") ? s.chat : "", ours: s.ours === true })),
+      ended: list(ended, 10).map((s) => ({ name: text(s.name, 80), started: time(s.started), ended: time(s.ended) })),
+    };
+    this.sql.exec("INSERT OR REPLACE INTO machines (id, at, data) VALUES (?, ?, ?)", machine.id, Date.now(), JSON.stringify(data));
+    this.sql.exec("DELETE FROM machines WHERE at < ?", Date.now() - 30 * DAY);
+  }
+  machines() {
+    return this.sql.exec("SELECT * FROM machines ORDER BY id").toArray().map((r) => {
+      const seen = Math.max(r.at, this.seen?.[r.id] ?? 0);
+      // Right after a restart nobody has called yet: believe a list that is not old.
+      const online = Date.now() - seen < 90_000 || (Date.now() - this.born < 90_000 && Date.now() - seen < 15 * 60_000);
+      return { ...JSON.parse(r.data), seen, online };
+    }).sort((a, b) => b.online - a.online || b.seen - a.seen);
+  }
   // What a phone should pop up now: questions first, then a chat reply. It asks after every push, so nothing is lost when two
   // arrive together; the service worker skips what it already showed.
   popups() {
@@ -264,8 +287,14 @@ async function api(request, env, ctx, board, parts) {
   const bearer = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
   if (!(await same(bearer, env.PUBLISH_KEY))) return json({ error: "bad key" }, 401);
   const [, , id, sub, name] = parts;
-  if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(new URL(request.url).searchParams.get("after")) || 0));
+  if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(new URL(request.url).searchParams.get("after")) || 0, MACHINE.exec(new URL(request.url).searchParams.get("machine") ?? "")?.[0]));
   if (parts[1] === "answers" && request.method === "GET") return json(await board.untaken());
+  if (parts[1] === "sessions" && request.method === "POST") {
+    const input = await request.json().catch(() => ({}));
+    if (!MACHINE.test(input.machine?.id ?? "")) return json({ error: "machine id needed" }, 400);
+    await board.putMachine(input);
+    return json({ ok: true });
+  }
   if (parts[1] === "claim" && request.method === "POST") {
     const { id: want, by } = await request.json().catch(() => ({}));
     const item = ID.test(want ?? "") && by ? await board.claim(want, String(by).slice(0, 80)) : null;
@@ -401,7 +430,7 @@ async function handle(request, env, ctx) {
       if (parts[1] === "log") return html(chatLog(await board.chat(true)));
       return html(chatPage(await board.chat(true), vapid));
     }
-    if (url.pathname === "/all") return html(allPage(await board.list(), vapid, url.searchParams.get("project")));
+    if (url.pathname === "/all") return html(allPage(await board.list(), vapid, url.searchParams.get("project"), await board.machines()));
     if (url.pathname === "/") {
       const sent = ID.test(url.searchParams.get("sent") ?? "") ? await board.get(url.searchParams.get("sent")) : null;
       const all = await board.list(), open = waitingIn(all);

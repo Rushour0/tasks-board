@@ -9,6 +9,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "agent"))
+import sessions
 from board import BIN, H, OWNER, account_for
 
 
@@ -43,12 +45,15 @@ def main():
         sys.exit(f"new-session: claude said: {out[-500:]}")
     print(out)
     folder = Path(e.get("CLAUDE_CONFIG_DIR", H / ".claude")) / "sessions"
+    told = set()
     for _ in range(20):
         for f in folder.glob("*.json"):
             try:
                 s = json.loads(f.read_text())
             except (OSError, ValueError):
                 continue
+            if s.get("name") == a.name and s.get("sessionId") and s["sessionId"] not in told:
+                told.add(s["sessionId"]); sessions.remember(s["sessionId"], a.name)
             if s.get("name") == a.name and str(s.get("bridgeSessionId") or "").startswith("session_"):
                 return print("chat link: https://claude.ai/code/" + s["bridgeSessionId"])
         time.sleep(1)

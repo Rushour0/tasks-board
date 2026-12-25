@@ -99,11 +99,11 @@ def project(a, who):
         known = json.loads(f.read_text())
     except (OSError, ValueError):
         known = {}
-    name = (a.project or known.get(who) or "").strip()
+    name = (a.project or (known.get(who) if who != "Tasks chat" else "") or "").strip()
     if not 2 <= len(name) <= 24:
         sys.exit('review: not sent. Add --project "Name", 24 characters at most: the product this is for. In use: '
                  + (", ".join(sorted(set(known.values()))) or "none yet"))
-    if who and not known.get(who):
+    if who and who != "Tasks chat" and not known.get(who):  # Chat works on every project
         known[who] = name
         tmp = f.with_suffix(f".{os.getpid()}")
         tmp.write_text(json.dumps(known, indent=1))
@@ -217,7 +217,7 @@ def main():
     c = s.add_parser("wait"); c.add_argument("id", nargs="+"); c.add_argument("--timeout", type=float, default=43200); c.add_argument("--every", type=float, default=15)
     for name in ("done", "rm"):
         s.add_parser(name).add_argument("id")
-    s.add_parser("list"); s.add_parser("projects"); s.add_parser("phones", help="which devices get popups, and what they last showed")
+    s.add_parser("list"); s.add_parser("projects"); c = s.add_parser("machine", help="the name this machine has on the board"); c.add_argument("name"); s.add_parser("phones", help="which devices get popups, and what they last showed")
     c = s.add_parser("say", help=f"answer something {OWNER} typed in the Chat box; notifies their phone"); c.add_argument("text")
     a = p.parse_args()
     try:
@@ -232,6 +232,11 @@ def main():
             with open(CONF / "said.jsonl", "a") as f:  # so the Stop hook knows this news has been told
                 f.write(json.dumps({"at": time.time(), "text": a.text[:2000]}) + "\n")
             print("sent to Chat")
+        elif a.cmd == "machine":
+            sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "agent"))
+            import sessions
+            sessions.write(CONF / "machine.json", {**sessions.machine(), "name": a.name.strip()[:30] or "Laptop"})
+            print("The board shows it within ten minutes, or at the next change.")
         elif a.cmd == "phones": print(json.dumps(call("GET", "", path_="push"), indent=1))
         elif a.cmd == "projects": print("\n".join(sorted({i["project"] for i in call("GET", "") if i.get("project")})))
         elif a.cmd == "rm": call("DELETE", f"/{a.id}")

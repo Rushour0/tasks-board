@@ -29,7 +29,7 @@ class Board(BaseHTTPRequestHandler):
         seen.append((time.time(), "poll"))
         if self.path == "/api/answers":
             return self.answer([{"id": i, "session": a["session"], "age": a["age"]} for i, a in answers.items() if not a.get("taken")])
-        self.answer([{"id": 1, "text": "hi", "about": None}] if ask[0] and self.path.endswith("after=0") else [])
+        self.answer([{"id": 1, "text": "hi", "about": None}] if ask[0] and "after=0&" in self.path else [])
     def do_POST(self):
         d = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.dropped(): return
@@ -40,6 +40,7 @@ class Board(BaseHTTPRequestHandler):
             a["taken"] = d["by"]
             if lose[0]: lose[0] -= 1; drops[0] = 1; self.dropped(); return
             return self.answer({"id": d["id"], "title": "Pick a colour", "session": a["session"], "options": ["Green", "Blue"], "answer": {"choice": "Green", "note": "push it"}})
+        if self.path == "/api/sessions": return self.answer({"ok": True})
         seen.append((time.time(), d.get("busy") or "reply"))
         if self.path == "/api/messages": replies.append(d["text"])
         self.answer({"ok": True})
@@ -86,7 +87,7 @@ start_agent = lambda: subprocess.Popen([sys.executable, str(HERE / "agent/agent.
 p = start_agent()
 try:
     time.sleep(5)
-    check("one connection serves many polls", len(seen) >= 4 and opened[0] == 1, f"({len(seen)} polls, {opened[0]} connection)")
+    check("one connection serves many polls (and one the sessions list)", len(seen) >= 4 and opened[0] <= 2, f"({len(seen)} polls, {opened[0]} connection)")
     ask[0], start = True, time.time()
     while not replies and time.time() - start < 25: time.sleep(.2)
     end = time.time()
@@ -118,7 +119,7 @@ try:
     check("or run it twice", len(prompts()) == n + 3 and claims.count("lost") >= 2)
     until(lambda: json.loads((conf / "agent.json").read_text())["working"] is False)
     p.terminate(); p.wait(); st = json.loads((conf / "agent.json").read_text())
-    answers["held"] = {"session": "Tasks chat", "age": 0, "taken": "tasks-agent"}; (conf / "agent.json").write_text(json.dumps({**st, "taking": "held"}))
+    answers["held"] = {"session": "Tasks chat", "age": 0, "taken": "tasks-agent-" + json.loads((conf / "machine.json").read_text())["id"]}; (conf / "agent.json").write_text(json.dumps({**st, "taking": "held"}))
     p = start_agent()
     check("stopped before starting: it starts after the restart", until(lambda: len(prompts()) == n + 4))
     until(lambda: json.loads((conf / "agent.json").read_text())["working"] is False)

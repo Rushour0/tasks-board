@@ -10,6 +10,8 @@ from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
 sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sessions
 from board import BASE, BIN, CONF, H, OWNER
 
 HERE = Path(__file__).resolve().parent
@@ -20,6 +22,7 @@ EVERY, TURN_LIMIT = float(os.environ.get("AGENT_EVERY", 4)), 30 * 60
 BEAT, MOST, WAIT = float(os.environ.get("AGENT_BEAT", 20)), 15, 12  # during a turn; between failed polls; for one answer
 LOOK, GRACE = float(os.environ.get("AGENT_LOOK", 15)), float(os.environ.get("AGENT_GRACE", 90))  # how often to look for answers; how long the session that asked has to take its own
 NAME = "Tasks chat"
+SESSIONS = float(os.environ.get("AGENT_SESSIONS", 20))
 LOST = (OSError, http.client.HTTPException, ValueError)
 KEY = (CONF / "publish.key").read_text().strip()
 
@@ -170,7 +173,7 @@ def take(s):
         s["taking"] = i
         save(s)
         try:
-            return call("POST", "/api/claim", {"id": i, "by": "tasks-agent"}, tries=5)
+            return call("POST", "/api/claim", {"id": i, "by": "tasks-agent-" + sessions.machine()["id"]}, tries=5)
         except Refused:  # taken by someone else, or undone
             s.pop("taking")
             save(s)
@@ -184,12 +187,26 @@ def main():
         call("POST", "/api/messages", {"text": f"The laptop restarted while I was on {what}. Some of it may be done. Tell me if I should carry on.", "upto": s.get("last", 0)}, tries=8)
         s["working"] = False
         save(s)
+    me = sessions.machine()["id"]
+    reporter = sessions.Reporter(call)
+
+    def report():  # beside the turns, so a long one does not freeze the list
+        while True:
+            try:
+                reporter.look()
+            except LOST:
+                pass
+            except Exception as e:
+                log("sessions list:", type(e).__name__, e)
+            time.sleep(SESSIONS)
+
+    threading.Thread(target=report, daemon=True).start()
     log("ready")
     quiet, looked = 0, 0
     while True:
         item = None
         try:
-            new = call("GET", f"/api/messages?after={s.get('last', 0)}")
+            new = call("GET", f"/api/messages?after={s.get('last', 0)}&machine={me}")
             if not new and time.time() - looked >= LOOK:
                 looked = time.time()
                 item = take(s)

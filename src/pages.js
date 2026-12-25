@@ -86,6 +86,9 @@ h2{font-family:inherit;font-weight:650;font-size:17px;line-height:1.3;margin:28p
 main:has(.from){touch-action:pan-y pinch-zoom}
 .from{margin:22px 0 -18px}.from .proj{font-size:17px}.from .proj i{min-width:30px;height:30px;font-size:14px;border-radius:9px}
 @media (prefers-color-scheme:dark){.proj{color:hsl(var(--h) 65% 74%)}}
+.machines{margin-top:18px}.machines .n{margin-left:auto;margin-right:10px;font-size:15px}.machines h2{display:grid;margin:14px 0 6px}.machines small,.machines li span:not(.proj){color:var(--muted);font-size:14px;font-weight:400}.machines h3{font-size:15px;color:var(--muted);margin:14px 0 4px}
+.machines ul{list-style:none;margin:0;padding:0}.machines li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid var(--line)}.machines li div{display:grid;justify-items:start;gap:2px;min-width:0}.machines li strong{font-weight:600}.machines li a{flex:none;text-decoration:none;display:flex;align-items:center;min-height:44px;color:var(--go);font-weight:600;font-size:15px}.asleep li{opacity:.6}
+@media (min-width:1000px){.machines ul{display:grid;grid-template-columns:repeat(3,1fr);gap:0 24px}}
 .right{display:flex;gap:18px;white-space:nowrap}nav .go{gap:6px;color:var(--go);font-weight:600}.nextq{margin-top:12px;min-height:50px;text-align:center;text-decoration:none}
 .wide main{max-width:1320px}.tabs{position:sticky;top:0;z-index:2;background:var(--bg);display:grid;grid-template-columns:repeat(var(--n),1fr);gap:6px;padding:8px 0;margin-bottom:6px}
 .tabs a{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;gap:0 6px;min-height:58px;border-radius:14px;font-size:14px;text-align:center}.tabs .i{width:20px;height:20px}.tabs b{font-size:17px;line-height:20px;color:var(--ink)}.tabs span{grid-column:1/-1}
@@ -190,7 +193,20 @@ function lanes(all_, names, only) {
   return `${filter}<nav class="tabs" style="--n:${all.length}" aria-label="Lanes">${all.map((l, n) => `<a href="#lane${n}">${icon(l.k)}<b>${l.list.length}</b><span>${l.name}</span></a>`).join("")}</nav>
 <div class="lanes">${all.map((l, n) => `<section id="lane${n}" class="lane ${l.k}"><h2>${icon(l.k)}${l.name}</h2>${l.list.slice(0, SHOWN).map(card).join("") || `<p class="muted">${l.none}</p>`}${l.list.length > SHOWN ? `<details class="older"><summary>${l.list.length - SHOWN} more</summary>${l.list.slice(SHOWN).map(card).join("")}</details>` : ""}</section>`).join("")}</div>`;
 }
-export const allPage = (items, vapid, only) => page("Everything", nav('<a href="/">Back</a>', vapid, true) + lanes(items, ["ask", "working", "next", "done"], only), { count: items.filter((i) => i.state === "review").length, wide: true });
+// The open Claude sessions, machine by machine. Only to look at.
+function machinesFold(machines, items) {
+  if (!machines.length) return "";
+  const task = (name) => items.find((i) => i.state === "building" && i.session === name)?.title;
+  const row = (s, m) => {
+    const state = !m.online ? "" : s.busy ? "Busy" : s.waiting ? "Waiting" : "Idle";
+    const facts = [state, s.background ? "in the background" : "open terminal", s.account, s.ours && "started from Chat"].filter(Boolean).join(", ");
+    return `<li><div>${project(s.project)}<strong>${esc(s.name)}</strong>${m.online && s.busy && task(s.name) ? `<span>On: ${esc(task(s.name))}</span>` : ""}<span>${esc(facts[0].toUpperCase() + facts.slice(1))}. Opened ${ago(s.started)}.${s.chat ? "" : " Only on the machine itself."}</span></div>${s.chat ? `<a href="https://claude.ai/code/${s.chat}">Open chat</a>` : ""}</li>`;
+  };
+  const open = machines.filter((m) => m.online).reduce((n, m) => n + m.sessions.length, 0);
+  return `<details class="machines"><summary><span>Sessions</span><span class="n">${open} open</span></summary>${machines.map((m) => `<section${m.online ? "" : ' class="asleep"'}><h2>${esc(m.name)}<small>${m.online ? `Online, updated ${ago(m.seen)}` : `Asleep or offline. This is from ${ago(m.seen)}.`}</small></h2>
+${m.sessions.length ? `<ul>${m.sessions.toSorted((a, b) => b.busy - a.busy || b.started - a.started).map((s) => row(s, m)).join("")}</ul>` : `<p class="muted">No open sessions.</p>`}${m.ended.length ? `<h3>Started from Chat, now closed</h3><ul>${m.ended.map((s) => `<li><div><strong>${esc(s.name)}</strong><span>Closed ${ago(s.ended)}</span></div></li>`).join("")}</ul>` : ""}</section>`).join("")}</details>`;
+}
+export const allPage = (items, vapid, only, machines = []) => page("Everything", nav('<a href="/">Back</a>', vapid, true) + lanes(items, ["ask", "working", "next", "done"], only) + machinesFold(machines, items), { count: items.filter((i) => i.state === "review").length, wide: true });
 // Shown when every question is answered: a box, and the last few finished things to swipe through.
 export function homePage(items, { sent, vapid }) {
   const done = items.filter((i) => i.state === "done").sort((a, b) => b.updated - a.updated).slice(0, 6);
