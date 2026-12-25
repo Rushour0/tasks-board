@@ -35,13 +35,17 @@ self.addEventListener("push", (event) => event.waitUntil((async () => {
   await fetch("/push/shown", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ titles: (list.length ? list : [n]).map((p) => p.title) }) }).catch(() => {});
 })()));
 
+// A tap must end on its own page. A phone allows one window action per tap and may refuse any of them, so the target is also
+// left where the page itself looks as soon as it is on screen (app.js).
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = new URL(event.notification.data?.url ?? "/", self.location.origin).href;
   event.waitUntil((async () => {
-    const [open] = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    if (!open) return self.clients.openWindow(url);
-    await open.focus();
-    return open.navigate(url).catch(() => self.clients.openWindow(url));
+    await caches.open("popups").then((box) => box.put("/go", new Response(JSON.stringify({ url, at: Date.now() })))).catch(() => {});
+    const pages = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const tell = () => pages.forEach((p) => p.postMessage("go"));
+    const seen = pages.find((p) => p.visibilityState === "visible");
+    if (seen) { tell(); return seen.focus().catch(() => {}); }
+    try { await self.clients.openWindow(url); } catch { tell(); await pages[0]?.focus().catch(() => {}); }
   })());
 });

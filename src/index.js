@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage } from "./pages.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 
+const device = (agent) => (/iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer");
 const waitingIn = (list) => list.filter((i) => i.state === "review").sort((a, b) => a.created - b.created);
 const ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
@@ -86,15 +87,14 @@ export class Board extends DurableObject {
     this.log("sent", { at: Date.now(), results });
     this.log("origin", origin);
   }
-  shown(agent, titles) {
-    const phone = /iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer";
-    this.log("shown " + phone, { at: Date.now(), titles });
-  }
+  shown(agent, titles) { this.log("shown " + device(agent), { at: Date.now(), titles }); }
+  opened(agent) { this.log("opened " + device(agent), { at: Date.now() }); }
   pushStatus() {
     const by = {};
     for (const e of this.subscriptions()) { const h = new URL(e).hostname; const k = h.includes("apple") ? "Apple" : h.includes("google") ? "Chrome or Android" : h.includes("mozilla") ? "Firefox" : "Windows"; by[k] = (by[k] ?? 0) + 1; }
     const log = Object.fromEntries(this.sql.exec("SELECT * FROM pushlog").toArray().map((r) => [r.kind, JSON.parse(r.data)]));
-    return { devices: by, sent: log.sent ?? null, shown: Object.fromEntries(Object.entries(log).filter(([k]) => k.startsWith("shown ")).map(([k, v]) => [k.slice(6), v])) };
+    const named = (p) => Object.fromEntries(Object.entries(log).filter(([k]) => k.startsWith(p)).map(([k, v]) => [k.slice(p.length), v]));
+    return { devices: by, sent: log.sent ?? null, shown: named("shown "), opened: named("opened ") };
   }
   // One reminder for a question still open after an hour, never between 22:00 and 08:00 on the person's clock.
   async alarm() {
@@ -365,6 +365,7 @@ async function handle(request, env, ctx) {
       const { endpoint } = await request.json().catch(() => ({}));
       if (parts[1] !== "subscribe" || !validEndpoint(endpoint)) return json({ error: "bad subscription" }, 400);
       await board.subscribe(endpoint);
+      await board.opened(String(request.headers.get("user-agent") ?? ""));
       return json({ ok: true });
     }
     if (parts[0] === "chat") {

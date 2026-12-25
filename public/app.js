@@ -5,6 +5,19 @@ const say = (t) => { help.textContent = t; help.hidden = !t; };
 const count = Number(document.body.dataset.count ?? 0);
 if (navigator.setAppBadge && "count" in document.body.dataset) (count ? navigator.setAppBadge(count) : navigator.clearAppBadge()).catch(() => {});
 
+// A tapped popup leaves its page here (sw.js). Whichever page comes to the front goes there, once.
+async function follow() {
+  if (document.visibilityState !== "visible" || !window.caches) return;
+  const box = await caches.open("popups");
+  const go = await (await box.match("/go"))?.json();
+  if (!go || !(await box.delete("/go")) || Date.now() - go.at > 60_000) return; // only one page gets to delete it
+  if (new URL(go.url).origin === location.origin && go.url !== location.href) location.assign(go.url);
+}
+const tapped = () => follow().catch(() => {});
+navigator.serviceWorker?.addEventListener("message", (e) => e.data === "go" && tapped());
+document.addEventListener("visibilitychange", tapped);
+addEventListener("pageshow", tapped);
+
 if (document.body.dataset.empty) {
   const typing = () => [...document.querySelectorAll("textarea")].some((t) => t.value || t === document.activeElement);
   const fresh = () => document.visibilityState === "visible" && !typing() && location.reload();

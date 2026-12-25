@@ -33,7 +33,12 @@ try:
         s = c.new_cdp_session(g); s.send("ServiceWorker.enable"); regs = []
         s.on("ServiceWorker.workerRegistrationUpdated", lambda e: regs.extend(e["registrations"])); s.send("ServiceWorker.disable"); s.send("ServiceWorker.enable"); g.wait_for_timeout(500)
         def push():
-            s.send("ServiceWorker.deliverPushMessage", {"origin": BASE, "registrationId": regs[-1]["registrationId"], "data": ""}); g.wait_for_timeout(900)
+            last = lambda: max([d["at"] for d in api("GET", "push")["shown"].values()], default=0)
+            before = last()
+            s.send("ServiceWorker.deliverPushMessage", {"origin": BASE, "registrationId": regs[-1]["registrationId"], "data": ""})
+            for _ in range(40):  # until the worker reports it
+                if last() > before: break
+                g.wait_for_timeout(200)
             return g.evaluate("navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(l=>l.map(n=>[n.tag,n.title,n.data.url]))")
         clear = lambda: g.evaluate("navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(l=>l.forEach(n=>n.close()))")
         ask("one"); n = push()
@@ -48,6 +53,28 @@ try:
         for i in used[3:]: ask(i)
         n = push()
         check("a burst becomes one popup", ["many", "7 questions need you", "/"] in n, n)
+        # Taps. A test cannot make a real one, so the worker gets the event and a pretend openWindow.
+        w = c.service_workers[0]
+        def tap(url, opens):
+            w.evaluate("""async ([url, opens]) => { self.opened = []; self.clients.openWindow = async (u) => { if (!opens) throw new Error('refused'); self.opened.push(u); };
+              await self.registration.showNotification('t', { tag: 'tap', data: { url } });
+              const [n] = await self.registration.getNotifications({ tag: 'tap' });
+              self.dispatchEvent(new NotificationEvent('notificationclick', { notification: n })); }""", [url, opens])
+            g.wait_for_timeout(1200)
+            return w.evaluate("self.opened")
+        g.goto(BASE + "/all"); g.wait_for_timeout(300)
+        tap("/t/two", True); check("a tap moves the page on screen to the task", g.url == BASE + "/t/two", g.url)
+        g.goto(BASE + "/chat"); g.wait_for_timeout(300)
+        tap("/t/three", False); check("also when the phone refuses a new window", g.url == BASE + "/t/three", g.url)
+        hide = """() => { Object.defineProperty(document, 'visibilityState', { get: () => window.vis ?? 'hidden', configurable: true }); }"""
+        g.goto(BASE + "/all"); g.evaluate(hide); g.wait_for_timeout(200)
+        w.evaluate("async () => { const all = self.clients.matchAll.bind(self.clients); self.clients.matchAll = async (o) => (await all(o)).map((p) => ({ visibilityState: 'hidden', postMessage: (m) => p.postMessage(m), focus: async () => { throw new Error('refused'); } })); }")
+        n = tap("/t/one", True); check("in the background, the tap opens the task", n == [BASE + "/t/one"] and g.url == BASE + "/all", (n, g.url))
+        tap("/t/two", False); check("refused in the background, the page waits", g.url == BASE + "/all", g.url)
+        g.evaluate("window.vis = 'visible'; document.dispatchEvent(new Event('visibilitychange'))"); g.wait_for_timeout(900)
+        check("and goes there when it comes back on screen", g.url == BASE + "/t/two", g.url)
+        g.goto(BASE + "/all"); g.wait_for_timeout(900)
+        check("a tap is followed once, not again later", g.url == BASE + "/all", g.url)
         d = b.new_context(viewport={"width": 390, "height": 844}); d.add_cookies([ck]); q = d.new_page()
         q.add_init_script("Object.defineProperty(Notification,'permission',{get:()=>'default'})")
         q.goto(BASE + "/t/one"); q.wait_for_timeout(600)
