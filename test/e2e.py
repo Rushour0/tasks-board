@@ -161,7 +161,8 @@ try:
     check("notifications need sign-in", sub("https://fcm.googleapis.com/fcm/send/x") == 401 and http("GET", "/push/next")[0] == 401)
     check("only real push services are accepted", [sub(e, Cookie=cookie) for e in ("http://fcm.googleapis.com/x", "https://evil.example/x", "https://fcm.googleapis.com.evil.example/x")] == [400] * 3)
     top = json.loads(http("GET", "/push/next", Cookie=cookie)[1])
-    check("notification shows the newest question", top["url"] == f"/t/{ID}" and top["title"] == "Board test: Check <b>me</b>")
+    mine = [p for p in top["show"] if p["tag"] == "q-" + ID]  # a live board can have other new questions, or enough of them for one shared popup
+    check("notification shows the question", [(p["url"], p["title"]) for p in mine] == [(f"/t/{ID}", "Board test: Check <b>me</b>")] or top["show"][0]["tag"] == "many")
     check("popups open their own question", any(p["url"] == f"/t/{ID}" and p["tag"] == "q-" + ID for p in top["show"]) or top["show"][0]["tag"] == "many")
     check("push status is for sessions only, with no addresses in it", http("GET", "/api/push")[0] == 401 and b"https://" not in http("GET", "/api/push", Authorization="Bearer " + PUB)[1])
     check("a device reports what it showed", http("POST", "/push/shown", b'{"titles": ["x"]}', Origin=BASE)[0] == 401)
