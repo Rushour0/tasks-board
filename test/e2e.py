@@ -20,15 +20,15 @@ opener = urllib.request.build_opener(NoRedirect)
 def http(method, path, data=None, **headers):
     body = urllib.parse.urlencode(data).encode() if isinstance(data, dict) else data
     req = urllib.request.Request(BASE + path, data=body, method=method, headers={"User-Agent": "review-e2e", **{k.replace("_", "-"): v for k, v in headers.items()}})
-    for attempt in range(4):
+    for attempt in range(6):
         try:
-            r = opener.open(req, timeout=25)
+            r = opener.open(req, timeout=8 if len(body or b"") < 100_000 else 40)
             break
         except urllib.error.HTTPError as e:
             r = e
             break
-        except urllib.error.URLError as e:  # a dropped connection: repeat what is safe to repeat
-            if attempt == 3 or not ("handshake" in str(e) or method in ("GET", "PUT", "DELETE")):
+        except (urllib.error.URLError, TimeoutError) as e:  # a dropped connection: repeat what is safe to repeat
+            if attempt == 5 or not ("handshake" in str(e) or method in ("GET", "PUT", "DELETE")):
                 raise
     return r.status, r.read(), r.headers
 
