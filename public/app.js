@@ -100,6 +100,13 @@ document.addEventListener("keydown", (e) => {
 
 document.querySelector(".only select")?.addEventListener("change", (e) => e.target.form.submit());
 
+// The sessions row: a tap anywhere else closes it, and does nothing more.
+const sessions = document.querySelector(".machines");
+if (sessions) {
+  document.addEventListener("click", (e) => { if (sessions.open && !sessions.contains(e.target)) { e.preventDefault(); e.stopPropagation(); sessions.open = false; } }, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") sessions.open = false; });
+}
+
 // The lanes' tabs follow the swipe.
 const lanes = document.querySelector(".lanes");
 if (lanes) {
