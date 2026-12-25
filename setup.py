@@ -139,6 +139,17 @@ def deploy(name, domain, timezone):
     return f"https://{domain}" if domain else found.group()
 
 
+def link(url):
+    """The sign-in link as text and as a code to scan. Only for a person's own terminal, never for a log or a chat."""
+    if not sys.stdout.isatty():
+        return say(f"Your sign-in link is private, so it is not shown here. In your own terminal, run:\n\n  python3 {HERE}/setup.py --link")
+    secret = f"{url}/login/{(CONF / 'view.key').read_text().strip()}"
+    if (HERE / "node_modules/qrcode-terminal").exists():
+        js = "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>require('qrcode-terminal').generate(s,{small:true}))"
+        run("node", "-e", js, input=secret)
+    say(f"Scan it with your phone's camera, or open this there. Anyone who has it can sign in as you:\n\n  {secret}\n")
+
+
 def reachable(url):
     for _ in range(20):  # a new address takes a moment
         try:
@@ -158,8 +169,13 @@ def main():
     p.add_argument("--timezone"); p.add_argument("--name", help="the Worker's name on Cloudflare")
     p.add_argument("--chat", choices=["yes", "no"], help="the always-on assistant behind the Chat box")
     p.add_argument("--no-deploy", metavar="URL", help="write everything for a board that already runs at URL")
+    p.add_argument("--link", action="store_true", help="show your private sign-in link again")
     p.add_argument("--uninstall", action="store_true")
     a = p.parse_args()
+    if a.link:
+        if not (CONF / "config.json").exists():
+            sys.exit("Run the setup first: python3 setup.py")
+        return link(json.loads((CONF / "config.json").read_text())["url"])
     if a.uninstall:
         agent(False); hook(False); rules("")
         return say(f"Removed from this laptop's Claude. Your board and its tasks are still online, and your keys are in {CONF}.\n"
@@ -193,8 +209,9 @@ def main():
     agent(chat, old.get("awake_on_battery", False))
     if not reachable(url):
         say(f"\n{url} does not answer yet. A new address can take a few minutes.")
-    say(f"\nYour board is ready. Open this on your phone once to sign in. Keep it private:\n\n  {url}/login/{(CONF / 'view.key').read_text().strip()}\n\n"
-        "Then add it to your home screen, open it from there, and tap Notify me.\nClaude sessions you start from now on will use it.")
+    say("\nYour board is ready.\n")
+    link(url)
+    say("\nOnce it is open on your phone, add it to your home screen, open it from there, and tap Notify me.\nClaude sessions you start from now on will use it.")
 
 
 main()

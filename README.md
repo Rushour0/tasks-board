@@ -1,12 +1,50 @@
 # Task board for Claude Code
 
-One quiet page on your phone where every Claude session on your laptop puts what needs you.
-You see one question at a time, with a suggested answer. You tap, and the session carries on.
+Your Claude sessions stop and ask you things while you're away from the laptop. This puts every question on one quiet page
+on your phone, so you can answer with a tap and the work carries on.
 
-## Set up (about 10 minutes)
+<img src="docs/demo.gif" width="320" alt="A question arrives, one tap answers it, a swipe moves to the next one, and a chat message starts new work">
+
+*Made-up tasks.*
+
+## What it helps you with
+
+- **Stop checking on Claude.** Your phone buzzes when a session needs you.
+- **Decide in seconds.** One question at a time, with a suggested answer and the reason. The details are there if you want them.
+- **See everything in one place.** What needs you, what's being worked on, what's next and what's done, for all your projects.
+- **Start work from anywhere.** Type in Chat and Claude on your laptop picks it up. This is off until you turn it on.
+
+| One question | Everything | Chat |
+|---|---|---|
+| <img src="docs/question.png" width="240" alt="A question with a suggested answer"> | <img src="docs/board.png" width="240" alt="Lists of what needs you, what is being worked on, what is next and what is done"> | <img src="docs/chat.png" width="240" alt="A chat message that started new work"> |
+
+## Install
 
 You need a Mac or Linux laptop with [Claude Code](https://code.claude.com), Node 22 or newer and Python 3.9 or newer, and a free
-[Cloudflare](https://dash.cloudflare.com/sign-up) account.
+[Cloudflare](https://dash.cloudflare.com/sign-up) account with its email confirmed.
+
+### Let Claude do it
+
+Open Claude Code in any folder and paste this:
+
+```text
+Set up my own task board from https://github.com/Rushour0/tasks-board
+
+1. Clone it to ~/tasks-board, then read README.md and setup.py. Tell me in a few plain lines what it changes in my Claude
+   settings, which keys it makes, and what it puts online. Ask for my first name, and wait for my OK.
+2. Leave Chat off unless I say yes. If I ask, explain that it lets my phone start work on this laptop, and that anyone with my
+   sign-in link could do the same.
+3. Run: python3 setup.py --owner "<my name>" --chat no
+   It can take a few minutes. If Cloudflare opens in my browser, I will sign in myself.
+4. Never open, print or send the files in ~/.config/review-board, and never show my sign-in link. When the setup is done, tell me
+   to run this in my own terminal and scan the code with my phone:
+   python3 ~/tasks-board/setup.py --link
+5. Put one short test question on my board with ~/tasks-board/bin/review ask, so I can see it work.
+
+If a step fails, show me the error and look in "If something goes wrong" in the README. Don't work around it.
+```
+
+### Or do it yourself
 
 1. Download it to a place where it can stay, and start the setup:
 
@@ -16,9 +54,11 @@ You need a Mac or Linux laptop with [Claude Code](https://code.claude.com), Node
    ```
 
 2. Answer the questions. Pressing Enter takes the suggested answer. Cloudflare's sign-in opens in your browser.
-3. Open the sign-in link it prints on your phone, add the page to your home screen, then tap **Notify me**.
+3. Scan the code it shows with your phone. Add the page to your home screen, open it from there, then tap **Notify me**.
 
-Try it: in any Claude session, say "ask me something on my task board".
+Your sign-in link is private: anyone who has it can answer as you. To see it again, run `python3 setup.py --link`.
+
+Try it: start a new Claude session and say "ask me something on my task board".
 
 ### If something goes wrong
 
@@ -52,7 +92,7 @@ cd ~/tasks-board && git pull && python3 setup.py
 
 ## Rules it keeps
 
-- Sessions post with one key and you answer with another. A session can never answer for you.
+- Sessions post with one key and you answer with another. The command sessions use has no way to answer for you.
 - An answer waits 8 seconds before a session sees it, so a wrong tap can be undone.
 - Pushes, deploys, sent mail and deletes still need your yes in chat.
 - Never put secrets or customer data on the board. The command blocks common key formats, and nothing catches everything.
@@ -80,7 +120,8 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 ## Test a change
 
 Run `npm install` once. Then `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
-`uv run --with playwright==1.58.0 python test/swipe.py` in another.
+`uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py` checks the Chat assistant by itself.
+`test/demo.py` makes the pictures above again.
 
 ## Remove it
 
