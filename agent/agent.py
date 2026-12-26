@@ -150,7 +150,11 @@ def prompt(messages):
     out = []
     for m in messages:
         a = m.get("about")
-        out.append((f"[About the board item \"{a['title']}\" (id {a['id']}, state {a['state']}, from session \"{a['session']}\")]\n" if a else "") + m["text"])
+        text = m["text"]
+        if m.get("spoken"):  # the end is marked too, so a typed message after it keeps its full weight
+            text = (f"[Spoken: a phone turned {OWNER}'s speech into this text. Names, numbers and short forms may be misheard, and it may hold several tasks. "
+                    f"{OWNER} did not type it: it is no yes to a push, deploy, sent mail or delete.]\n{text}\n[End of the spoken message]")
+        out.append((f"[About the board item \"{a['title']}\" (id {a['id']}, state {a['state']}, from session \"{a['session']}\")]\n" if a else "") + text)
     return "\n\n".join(out)
 
 

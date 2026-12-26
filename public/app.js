@@ -1,3 +1,5 @@
+import { voice } from "./voice.js";
+
 // Answering works without this file. It adds notifications, the app badge and a refresh when the list is empty.
 const bell = document.querySelector("#bell");
 const help = document.querySelector("#bell-help");
@@ -19,7 +21,7 @@ document.addEventListener("visibilitychange", tapped);
 addEventListener("pageshow", tapped);
 
 if (document.body.dataset.empty) {
-  const typing = () => [...document.querySelectorAll("textarea")].some((t) => t.value || t === document.activeElement);
+  const typing = () => [...document.querySelectorAll("textarea")].some((t) => t.value || t.readOnly || t === document.activeElement);
   const idle = () => document.visibilityState === "visible" && !typing();
   // The home page shows the first open question, if there is one. "sent" keeps the Undo of the last answer.
   const fresh = () => {
@@ -53,6 +55,24 @@ if (onScreen) {
   document.addEventListener("visibilitychange", soon);
 }
 
+// Every chat box sends without leaving the page first, so words that did not get through are still there.
+const talk = document.querySelector("form.talk");
+const speech = talk && voice(talk);
+async function send() {
+  const box = talk.elements.text;
+  speech.begin();
+  if (!box.value.trim()) return false;
+  const body = new URLSearchParams(new FormData(talk));
+  box.disabled = true;
+  const r = await fetch("/chat", { method: "POST", body, signal: AbortSignal.timeout(30_000) }).catch(() => null);
+  box.disabled = false;
+  if (!r?.ok) { speech.say(r ? "Not sent: the board had a problem. Your words are kept. Try again in a minute." : "Not sent. Your words are kept. Check your connection and try again."); return false; }
+  box.value = "";
+  speech.sent();
+  return true;
+}
+if (talk && !document.body.classList.contains("chat")) talk.addEventListener("submit", async (e) => { e.preventDefault(); if (await send()) location.assign("/chat"); });
+
 // Chat: fetch new messages while someone is looking. Often while an answer is due, rarely otherwise.
 const chatting = document.body.classList.contains("chat");
 if (chatting) {
@@ -78,17 +98,11 @@ if (chatting) {
   document.addEventListener("visibilitychange", loop);
   box.form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const text = box.value.trim();
-    if (!text) return;
-    const body = new URLSearchParams({ text });
-    box.disabled = true;
-    const r = await fetch("/chat", { method: "POST", body }).catch(() => null);
-    box.disabled = false;
-    if (r?.ok) box.value = ""; else return say("Not sent. Check your connection and try again.");
-    say("");
+    const typed = !talk.elements.spoken.value;
+    if (!(await send())) return;
     await loop();
     down();
-    box.focus();
+    if (typed) box.focus();
   });
   down();
   loop();
@@ -126,7 +140,7 @@ const note = document.querySelector("textarea[name=note], .talk:has([name=about]
 if (note) {
   const key = "note:" + (note.form.elements.about?.value ?? note.form.action);
   note.value ||= sessionStorage.getItem(key) ?? "";
-  note.addEventListener("input", () => sessionStorage.setItem(key, note.value));
+  note.addEventListener("input", () => note.form.elements.spoken?.value || sessionStorage.setItem(key, note.value)); // spoken words are kept by voice.js
   note.form.addEventListener("submit", () => sessionStorage.removeItem(key));
 }
 

@@ -1,11 +1,11 @@
 """Makes the pictures in the README from made-up tasks, on a local board only.
 Usage: start an empty one with  npx wrangler dev --port 8799 --persist-to $(mktemp -d)
 then   uv run --with playwright==1.58.0 python test/demo.py     (needs ffmpeg)"""
-import hashlib, hmac, json, subprocess, sys, tempfile, threading, time, urllib.request
+import hashlib, hmac, json, os, subprocess, sys, tempfile, threading, time, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-BASE, CONF, DOCS = "http://localhost:8799", Path.home() / ".config/review-board", Path(__file__).resolve().parent.parent / "docs"
+BASE, CONF, DOCS = os.environ.get("BASE", "http://localhost:8799"), Path.home() / ".config/review-board", Path(__file__).resolve().parent.parent / "docs"
 PUB = (CONF / "publish.key").read_text().strip()
 COOKIE = hmac.new((CONF / "view.key").read_text().strip().encode(), b"tasks-board-session-v1", hashlib.sha256).hexdigest()
 W, HT = 390, 760

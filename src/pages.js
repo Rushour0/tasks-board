@@ -64,8 +64,14 @@ form.answer{margin-top:auto;display:grid;gap:10px}
 .own{display:flex;gap:8px;align-items:flex-end}
 textarea,input[type=password]{flex:1;width:100%;min-height:52px;font:inherit;color:inherit;background:var(--soft);border:1.5px solid transparent;border-radius:14px;padding:12px 16px;field-sizing:content;max-height:40dvh;resize:none}
 textarea::placeholder{color:var(--muted);opacity:1}
-.send{min-height:52px;font-family:inherit;font-weight:600;font-size:16px;line-height:1;color:var(--on-go);background:var(--go);border:0;border-radius:14px;padding:0 18px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.send,.mic{min-height:52px;font-family:inherit;font-weight:600;font-size:16px;line-height:1;color:var(--on-go);background:var(--go);border:0;border-radius:14px;padding:0 18px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 textarea:placeholder-shown+.send{display:none}
+/* Speaking. An empty box has the mic where Send will be; a spoken message gets the full width with its buttons below. */
+.talk .own:has(textarea:placeholder-shown) .send,.toss,.live .send{display:none}.mic{gap:8px;min-width:52px;padding:0 14px}.mic b{font:inherit}.mic b:empty,.live .mic .i{display:none}
+.own:not(.spoken):has(textarea:not(:placeholder-shown)) .mic{display:none}
+.spoken{flex-wrap:wrap}.spoken textarea{flex:1 0 100%}.spoken .toss{display:inline-flex;align-items:center;min-height:52px;margin-right:auto;padding:0 8px 0 0;border:0;background:none;color:var(--muted);font:600 16px system-ui;cursor:pointer}
+.spoken:not(.live) .mic{background:var(--soft);color:var(--go)}.live textarea{border-color:var(--go)}.live .mic{padding:0 22px}.live .mic::before{content:"";width:12px;height:12px;border-radius:2px;background:currentColor;animation:live 1.2s ease-in-out infinite alternate}@keyframes live{to{opacity:.35}}
+.talk .say{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}.talk .say button{min-height:44px;margin:-10px 0;border:0;background:none;color:var(--go);font:600 15px system-ui;cursor:pointer}
 .folds{margin-top:18px}
 details{border-top:1px solid var(--line)}summary{min-height:50px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;color:var(--muted);list-style:none}summary::-webkit-details-marker{display:none}
 summary::after{content:"+";font-size:22px;font-weight:300}details[open]>summary::after{content:"−"}
@@ -105,16 +111,16 @@ main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:0;z-index:
 .card{display:grid;gap:8px;padding:14px 16px;border-radius:14px;background:var(--soft);text-decoration:none;font-size:16px}.card strong{font-weight:600;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .card.review{background:none;border:2px solid var(--go)}.card .ans{font-weight:500}.card .ans>span{-webkit-line-clamp:1}
 @media (min-width:1000px){.lane{flex:1 1 0}.tabs{display:none}}
-form.talk{margin:4px 0 0}.clear{margin:12dvh 0 16px}.wide .talk{max-width:600px;margin-bottom:14px}.rest .talk{margin-top:28px;text-align:left}
-.chat main{padding-bottom:0}#log{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px 0}
+form.talk{margin:4px 0 0}.clear{margin:12dvh 0 16px}[data-empty] .talk{margin-top:auto}.wide .talk{max-width:600px;margin-bottom:14px}.rest .talk{margin-top:28px;text-align:left}
+:is(.chat,[data-empty]) main{padding-bottom:0}#log{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px 0}
 .msg{max-width:88%;border-radius:18px;padding:11px 16px;overflow-wrap:anywhere}.msg.you{align-self:flex-end;background:var(--go);color:var(--on-go)}.msg.agent{align-self:flex-start;background:var(--soft)}.msg.agent a{color:var(--go)}.msg>:last-child{margin-bottom:0}.msg ul,.msg ol{padding-left:20px;margin:0 0 12px}
-.ref{display:block;font-size:14px;opacity:.85;margin-bottom:4px}.line{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px;margin:0}.line.off{color:var(--warn)}
-.chat .talk{position:sticky;bottom:0;background:var(--bg);padding:10px 0 max(14px,env(safe-area-inset-bottom))}
+.ref{display:block;font-size:14px;opacity:.85;margin-bottom:4px}span.ref{display:flex;align-items:center;gap:4px}.ref .i{width:16px;height:16px}.line{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px;margin:0}.line.off{color:var(--warn)}
+:is(.chat,[data-empty]) .talk{position:sticky;bottom:0;background:var(--bg);padding:10px 0 max(14px,env(safe-area-inset-bottom))}
 .said{background:var(--soft);border-left:5px solid var(--go);border-radius:6px 16px 16px 6px;padding:14px 18px;margin:4px 0 18px}.said p{display:flex;align-items:center;gap:8px;color:var(--go);font-weight:600;font-size:15px;margin:0 0 6px}.said strong{display:block;font-size:21px;line-height:1.35;font-weight:650}.said .long{font-size:17px;font-weight:500;line-height:1.5}.said div{margin-top:8px}
 .steps{display:flex;list-style:none;margin:0 0 22px;padding:0;font-size:15px;color:var(--muted)}.steps li{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative}.steps .i{width:28px;height:28px;background:var(--bg);position:relative;z-index:1}
 .steps li+li::before{content:"";position:absolute;top:13px;right:50%;width:100%;height:2px;background:var(--line)}.steps .past,.steps .here{color:var(--go)}.steps .here{font-weight:700}.steps li.past+li::before{background:var(--go)}
 @media (min-width:700px){form.answer{margin-top:8px}.from{margin-top:7dvh}}
-@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}.opt:active{transform:none}}
+@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}.opt:active{transform:none}.live .mic::before{animation:none}}
 `;
 const page = (title, body, { count = 0, empty = false, wide = false, chat = false } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#fbfcfb" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#121816" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Tasks"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-192.png"><title>${esc(title)}</title><style>${CSS}</style></head><body${chat ? "" : ` data-count="${count}"`}${wide ? ' class="wide"' : chat ? ' class="chat"' : ""}${empty ? ' data-empty="1"' : ""}><main>${body}</main><script src="/app.js" type="module"></script></body></html>`;
 
@@ -136,6 +142,7 @@ const nav = (left, vapid, setup = false) => {
 };
 const toast = (i) => (i?.back ? `<div class="toast" role="status"><span>Back ${esc(i.back)}</span><form method="post" action="/t/${i.id}/later"><button name="in" value="now">Undo</button></form></div>` : i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
 const ICONS = {
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
   chat: '<path d="M4 5h16v11H10l-4.5 4V16H4z"/>',
   ask: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.4c-.8.3-1.1.8-1.1 1.6"/><path d="M12 16.6v.1"/>',
   sent: '<path d="M20 4 10.5 13.5M20 4l-6 16-3.5-6.5L4 10z"/>',
@@ -214,14 +221,14 @@ export const allPage = (items, vapid, only, machines = []) => page("Everything",
 // Shown when every question is answered: a box, and the last few finished things to swipe through.
 export function homePage(items, { sent, vapid }) {
   const done = items.filter((i) => i.state === "done").sort((a, b) => b.updated - a.updated).slice(0, 6);
-  return page("Tasks", `${nav('<a href="/all">Everything</a>', vapid, true)}${toast(sent)}<h1 class="clear">Nothing needs you</h1>${chatBox("Ask for something")}${done.length ? `<section class="strip"><h2>${icon("done")}Just finished</h2><div>${done.map(card).join("")}</div></section>` : ""}`, { empty: true });
+  return page("Tasks", `${nav('<a href="/all">Everything</a>', vapid, true)}${toast(sent)}<h1 class="clear">Nothing needs you</h1>${done.length ? `<section class="strip"><h2>${icon("done")}Just finished</h2><div>${done.map(card).join("")}</div></section>` : ""}${chatBox("Ask for something")}`, { empty: true });
 }
 
 export function chatLog({ list, about, waiting, busy, awake }) {
-  return `<div id="log" data-waiting="${waiting ? 1 : ""}">${list.length ? "" : `<div class="rest"><h1>What do you need?</h1><p class="sum">Ask anything, or describe some work and I'll start a session for it.</p></div>`}${list.map((m) => `<div class="msg ${m.who}">${m.about && m.who === "you" ? `<a class="ref" href="/t/${m.about}">${esc(about[m.about])}</a>` : ""}${m.who === "you" ? esc(m.text).replaceAll("\n", "<br>") : markdown(m.text, "none")}</div>`).join("")}${
+  return `<div id="log" data-waiting="${waiting ? 1 : ""}">${list.length ? "" : `<div class="rest"><h1>What do you need?</h1><p class="sum">Ask anything, or describe some work and I'll start a session for it.</p></div>`}${list.map((m) => `<div class="msg ${m.who}">${m.about && m.who === "you" ? `<a class="ref" href="/t/${m.about}">${esc(about[m.about])}</a>` : ""}${m.spoken ? `<span class="ref">${icon("mic")}Spoken</span>` : ""}${m.who === "you" ? esc(m.text).replaceAll("\n", "<br>") : markdown(m.text, "none")}</div>`).join("")}${
     !awake ? `<p class="line off">${icon("next")}Your laptop is offline. ${waiting ? "It will answer when it's back." : "Messages wait until it's back."}</p>` : waiting ? `<p class="line">${icon("working")}${esc(busy || "Got it")}</p>` : ""}</div>`;
 }
-const chatBox = (placeholder, about = "") => `<form class="talk" method="post" action="/chat">${about ? `<input type="hidden" name="about" value="${about}">` : ""}<div class="own"><textarea name="text" rows="1" maxlength="10000" required aria-label="${placeholder}" placeholder="${placeholder}"></textarea><button class="send">Send</button></div></form>`;
+const chatBox = (placeholder, about = "") => `<form class="talk" method="post" action="/chat">${about ? `<input type="hidden" name="about" value="${about}">` : ""}<input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="own"><textarea name="text" rows="1" maxlength="10000" required aria-label="${placeholder}" placeholder="${placeholder}"></textarea><button class="toss" type="button">Throw away</button><button class="mic" type="button" aria-label="Speak" hidden>${icon("mic")}<b></b></button><button class="send">Send</button></div></form>`;
 export const chatPage = (chat, vapid) => page("Chat", `${nav('<a href="/">Back</a>', vapid)}${chatLog(chat)}${chatBox("Message Claude")}`, { chat: true });
 
 // Your answer, then how far it has got.

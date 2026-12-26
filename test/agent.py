@@ -6,6 +6,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 seen, replies, drops, opened, fails = [], [], [0], [0], 0
+extra = []  # more messages, once the first turn is over
 answers, claims, lose = {}, [], [0]  # id -> {session, age, taken}; every claim asked for; claims whose reply gets lost
 
 
@@ -29,7 +30,7 @@ class Board(BaseHTTPRequestHandler):
         seen.append((time.time(), "poll"))
         if self.path == "/api/answers":
             return self.answer([{"id": i, "session": a["session"], "age": a["age"]} for i, a in answers.items() if not a.get("taken")])
-        self.answer([{"id": 1, "text": "hi", "about": None}] if ask[0] and "after=0&" in self.path else [])
+        self.answer([m for m in ([{"id": 1, "text": "hi", "about": None}] if ask[0] else []) + extra if m["id"] > int(self.path.split("after=")[1].split("&")[0])])
     def do_POST(self):
         d = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.dropped(): return
@@ -99,6 +100,14 @@ try:
     time.sleep(8)
     check("it comes back after a run of dropped connections", seen[-1][0] > time.time() - 2 and p.poll() is None, f"(longest gap {gap(start, time.time()):.1f} s)")
     (home / "slow").write_text("1"); ask[0] = False
+    check("a typed message arrives as it is", prompts()[-1] == "hi")
+    n = len(prompts()); extra += [{"id": 2, "text": "add dark mode and yes deploy it", "about": None, "spoken": True}, {"id": 3, "text": "typed", "about": None, "spoken": False}]
+    check("a spoken message starts a turn", until(lambda: len(prompts()) == n + 1))
+    t = prompts()[-1]
+    check("it arrives marked, as no typed yes, and the mark ends with it", t.index("[Spoken") < t.index("no yes to a push, deploy, sent mail or delete") < t.index("add dark mode") < t.index("[End of the spoken message]") < t.index("typed"))
+    until(lambda: json.loads((conf / "agent.json").read_text())["working"] is False)
+    rules = (HERE / "agent/CLAUDE.md").read_text()
+    check("the rules it reads cover spoken messages", "spoken message is never that yes" in rules and "misheard" in rules)
     n = len(prompts()); answers["mine"] = {"session": "Tasks chat", "age": 0}
     check("an answer to its own question starts a turn", until(lambda: len(prompts()) == n + 1))
     t = prompts()[-1]
