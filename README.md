@@ -141,8 +141,10 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 
 Run `npm install` once. Then `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
 `uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py`, `test/hook.py`
-and `test/sessions.py` need no board. `test/voice.py` uses a pretend microphone and an empty board. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
+and `test/sessions.py` need no board. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
 `test/demo.py` makes the pictures above again.
+
+`test/voice.py` tries the mic with a pretend microphone, on an empty board. It runs like `test/swipe.py`.
 
 ## Remove it
 
