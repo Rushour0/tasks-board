@@ -68,7 +68,7 @@ try:
             def swipe(dx, y=None):
                 y = y or h * .6; x = w / 2 - dx / 2
                 t.send("Input.synthesizeScrollGesture", {"x": x, "y": y, "xDistance": dx, "yDistance": 0, "speed": 1600, "gestureSourceType": "touch"}); g.wait_for_timeout(500)
-            view = lambda: g.evaluate("(()=>{const v=document.querySelector('.views');return v.children[Math.round(v.scrollLeft/v.clientWidth)].className})()")
+            view = lambda: g.evaluate("(()=>{const v=document.querySelector('.views');return v.children[Math.round(v.scrollLeft/v.clientWidth)].id})()")
             on = lambda: g.evaluate("[...document.querySelectorAll('.dots a')].findIndex(a=>a.getAttribute('aria-current')==='true')")
             text = lambda s: g.locator(s).inner_text()
             g.goto(BASE + "/"); g.wait_for_timeout(300)

@@ -201,13 +201,52 @@ if (views) {
     dots.forEach((d, k) => (k === n ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current")));
     if (n !== keep.view) { keep.view = n; save(); }
   };
+  // Whatever does not fit is left out whole, the least needed first, and counted in "N more".
+  const roomy = (e) => e.scrollHeight <= e.clientHeight + 1;
+  const count = (view) => view.querySelectorAll("[data-more]").forEach((m) => {
+    const n = Number(m.dataset.more) + view.querySelectorAll("[data-row][hidden]").length;
+    m.textContent = `${n} more`; m.hidden = !n;
+  });
+  const fit = () => {
+    for (const view of views.children) {
+      const drops = [...view.querySelectorAll("[data-drop]")].filter((d) => !d.closest(".circles")).sort((a, b) => a.dataset.drop - b.dataset.drop);
+      drops.forEach((d) => (d.hidden = false));
+      count(view);
+      for (const d of drops) {
+        if (roomy(view)) break;
+        if (!d.offsetParent) continue; // in a project that is not on show
+        d.hidden = true; count(view);
+      }
+      for (const d of drops.reverse()) { // dropping a big one can make room for a small one again
+        if (!d.hidden) continue;
+        d.hidden = false; count(view);
+        if (!roomy(view)) { d.hidden = true; count(view); }
+      }
+      view.classList.toggle("fits", roomy(view));
+    }
+  };
+  // The circles stay on one line. The project on show keeps its circle.
+  const circles = document.querySelector(".circles");
+  const line = () => {
+    if (!circles) return;
+    const all = [...circles.querySelectorAll("label")], rest = circles.lastElementChild;
+    all.forEach((l) => (l.hidden = false)); rest.hidden = true;
+    for (const l of all.reverse()) {
+      if (circles.scrollWidth <= circles.clientWidth) break;
+      if (l.control.checked) continue;
+      l.hidden = true; rest.hidden = false;
+    }
+  };
+  const arrange = () => { line(); fit(); };
   const pick = picks.find((p) => p.value === keep.project);
   if (pick) pick.checked = true;
-  picks.forEach((p) => p.addEventListener("change", () => { keep.project = p.value; save(); }));
+  picks.forEach((p) => p.addEventListener("change", () => { keep.project = p.value; save(); fit(); }));
+  arrange();
   if (keep.view) to(keep.view, "instant");
   dots.forEach((d, n) => d.addEventListener("click", (e) => { e.preventDefault(); to(n, matchMedia("(prefers-reduced-motion:reduce)").matches ? "instant" : "smooth"); }));
   views.addEventListener("scroll", mark, { passive: true });
-  addEventListener("resize", () => to(keep.view ?? 0, "instant"));
+  let width = views.clientWidth;
+  new ResizeObserver(() => { arrange(); if (views.clientWidth !== width) { width = views.clientWidth; to(keep.view ?? 0, "instant"); } }).observe(views);
   mark();
 }
 
