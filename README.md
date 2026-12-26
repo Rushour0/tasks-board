@@ -17,7 +17,8 @@ on your phone, so you can answer with a tap and the work carries on.
   the session that asked has ended. This is off until you turn it on.
 - **Say it.** Tap the mic on the empty home page or in Chat and talk, also about several things at once. You see the words, can change
   them, and send them with one tap. Chat has to be on for Claude to pick them up.
-- **Know what is running.** At the bottom of Everything is a list of the open Claude sessions on your laptop (with Chat on).
+- **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
+  project at a time, or for every session with its latest note. At the bottom of Everything is a list of the open Claude sessions on your laptop (with Chat on).
 
 | One question | Everything | Chat |
 |---|---|---|
@@ -145,6 +146,7 @@ and `test/sessions.py` need no board. `test/popups.py` needs a full Chrome (`CHR
 `test/demo.py` makes the pictures above again.
 
 `test/voice.py` tries the mic with a pretend microphone, on an empty board. It runs like `test/swipe.py`.
+`test/home.py` checks the home page and its three views, also on an empty board.
 
 ## Remove it
 

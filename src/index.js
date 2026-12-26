@@ -493,7 +493,7 @@ async function handle(request, env, ctx) {
       const after = open.findIndex((i) => i.id === url.searchParams.get("after"));
       const at = after < 0 ? Number(url.searchParams.get("at")) || 0 : after + 1; // "at" is where the answered one stood
       const item = open[at % open.length];
-      return html(item ? itemPage(item, { open, all, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid }));
+      return html(item ? itemPage(item, { open, all, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines: await board.machines(), midnight: dayAt(0, 0, env) }));
     }
     if (parts[0] === "f" && parts.length === 3) {
       return sendFile(request, board, parts[1], parts[2]);

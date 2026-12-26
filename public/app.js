@@ -135,6 +135,28 @@ if (lanes) {
   mark();
 }
 
+// The home page's views: the dots follow the swipe. The page refreshes itself, so this tab remembers the view and the project.
+const views = document.querySelector(".views");
+if (views) {
+  const dots = [...document.querySelectorAll(".dots a")], picks = [...document.querySelectorAll(".projects>input")];
+  const keep = JSON.parse(sessionStorage.getItem("home") ?? "{}");
+  const to = (n, behavior) => views.scrollTo({ left: n * views.clientWidth, behavior });
+  const save = () => sessionStorage.setItem("home", JSON.stringify(keep));
+  const mark = () => {
+    const n = Math.round(views.scrollLeft / views.clientWidth);
+    dots.forEach((d, k) => (k === n ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current")));
+    if (n !== keep.view) { keep.view = n; save(); }
+  };
+  const pick = picks.find((p) => p.value === keep.project);
+  if (pick) pick.checked = true;
+  picks.forEach((p) => p.addEventListener("change", () => { keep.project = p.value; save(); }));
+  if (keep.view) to(keep.view, "instant");
+  dots.forEach((d, n) => d.addEventListener("click", (e) => { e.preventDefault(); to(n, matchMedia("(prefers-reduced-motion:reduce)").matches ? "instant" : "smooth"); }));
+  views.addEventListener("scroll", mark, { passive: true });
+  addEventListener("resize", () => to(keep.view ?? 0, "instant"));
+  mark();
+}
+
 // Leaving with a half-typed note would lose it.
 const note = document.querySelector("textarea[name=note], .talk:has([name=about]) textarea");
 if (note) {

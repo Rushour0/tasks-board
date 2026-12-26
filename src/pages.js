@@ -106,13 +106,26 @@ main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:0;z-index:
 .lanes{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -20px;padding:0 20px 20px;scroll-padding:20px;scrollbar-width:none;align-items:flex-start;flex:1}
 .only{margin:4px 0 8px}.only label{display:flex;align-items:center;gap:10px}.only label span{color:var(--muted);font-size:15px}.only select{flex:1;max-width:280px;min-height:46px;font:600 16px system-ui;color:inherit;background:var(--soft);border:0;border-radius:12px;padding:0 12px}
 .older{border:0}.older[open]{display:grid;gap:10px}.older summary{justify-content:center;gap:8px}
-.strip h2{display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:600}.strip>div{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -20px;padding:6px 20px 12px;scroll-padding:20px}.strip .card{flex:0 0 78%;max-width:300px;scroll-snap-align:start;align-content:start}
+.views{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -20px}.views>section{position:relative;flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden auto;padding:10px 20px 12px}.views a{text-decoration:none}.views h2{margin:0}
+.views time{flex:none;font-size:15px;color:var(--muted);white-space:nowrap}.views .i{color:var(--go)}.one,.two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;min-width:0}.two{-webkit-line-clamp:2}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tile{display:flex;flex-direction:column;min-width:0;min-height:112px;border-radius:22px;padding:15px 16px;background:var(--soft);line-height:1.3}.tile b{font:650 34px/1 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;margin-bottom:6px}.tile b.long{font-size:22px;line-height:1.15}.tile small{font-size:15px;color:var(--muted)}
+.work{grid-column:1/-1;background:var(--go);color:var(--on-go);min-height:0}.work h2{font:650 24px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}.work p{margin:4px 0 0}.work a{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}.work h2+a{margin-top:10px}.work time{color:inherit}
+.pic{grid-row:span 2;height:248px;padding:0;overflow:hidden}.pic img{flex:1;min-height:0;width:100%;object-fit:cover;object-position:top}.pic span{margin:10px 14px 13px;font-size:16px;font-weight:600}.pic+.fin:last-child{grid-row:span 2}.work+.fin:last-child{grid-column:1/-1}
+.projects{display:flex;flex-direction:column;gap:10px}.projects>input{position:absolute;opacity:0;pointer-events:none}.circles{flex:none;display:flex;gap:14px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -20px;padding:4px 20px}.circles label{flex:none;width:70px;display:grid;justify-items:center;align-content:start;gap:7px;font-size:13px;line-height:1.2;text-align:center;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.circles i{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;font:700 20px/1 system-ui;color:#fff;background:hsl(var(--h) 60% 36%);border:3px solid var(--bg);outline:3px solid var(--line)}.circles .busy i{outline-color:var(--go)}
+.panel{display:none;flex:1 0 auto;border-radius:22px;padding:18px 20px;background:hsl(var(--h) 45% 50%/.12)}.panel .now+.now{margin-top:16px}.now .status{margin-bottom:6px}.now h2{font:650 25px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;-webkit-line-clamp:3}.now p{margin:4px 0 0;color:var(--muted)}.panel img{display:block;width:100%;height:230px;object-fit:cover;object-position:top;border-radius:14px;margin-top:10px}
+${Array.from({ length: 8 }, (_, n) => `.projects:has(#p${n}:checked) #panel${n}{display:block}.projects:has(#p${n}:checked) [for=p${n}]{color:var(--ink);font-weight:650}.projects:has(#p${n}:focus-visible) [for=p${n}] i`).join("{outline-color:var(--ink)}\n")}{outline-color:var(--ink)}
+.fact{display:flex;align-items:center;gap:10px;min-height:46px}.fact .one{flex:1}.panel .now~.fact{border-top:1px solid hsl(var(--h) 30% 50%/.3)}.panel .now+.fact{margin-top:16px}
+.sessions h2{font:650 29px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;letter-spacing:-.01em;margin:8px 0}.row{display:grid;grid-template-columns:34px 1fr;gap:12px;padding:9px 0}.row>i{display:grid;place-items:center;height:34px;margin-top:2px;border-radius:10px;font:700 14px/1 system-ui;color:#fff;background:hsl(var(--h) 60% 36%)}.row>div{min-width:0}.row strong{font-weight:600;line-height:1.35}.row p{display:flex;justify-content:space-between;gap:12px;margin:1px 0 0;font-size:15px;line-height:1.4;color:var(--muted)}
+.hero{display:block;margin:10px 0 6px;border-radius:18px;overflow:hidden;background:var(--soft)}.hero img{display:block;width:100%;height:190px;object-fit:cover;object-position:top}.hero .fact{padding:4px 14px;font-weight:600}.sessions>.fact{padding:0 14px}.others{color:var(--go);font-weight:600}
+.dots{display:flex;justify-content:center;min-height:0}.dots a{display:grid;place-items:center;width:34px;min-height:36px}.dots a::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.4}.dots a[aria-current]::before{background:var(--go);opacity:1}
+.sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 .lane{flex:0 0 100%;scroll-snap-align:start;display:grid;gap:10px}.lane h2{display:flex;align-items:center;gap:8px;margin:8px 0 2px}.lane.ask h2,.lane.working h2{color:var(--go)}
 .card{display:grid;gap:8px;padding:14px 16px;border-radius:14px;background:var(--soft);text-decoration:none;font-size:16px}.card strong{font-weight:600;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .card.review{background:none;border:2px solid var(--go)}.card .ans{font-weight:500}.card .ans>span{-webkit-line-clamp:1}
 @media (min-width:1000px){.lane{flex:1 1 0}.tabs{display:none}}
-form.talk{margin:4px 0 0}.clear{margin:12dvh 0 16px}[data-empty] .talk{margin-top:auto}.wide .talk{max-width:600px;margin-bottom:14px}.rest .talk{margin-top:28px;text-align:left}
-:is(.chat,[data-empty]) main{padding-bottom:0}#log{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px 0}
+form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.wide .talk{max-width:600px;margin-bottom:14px}.rest .talk{margin-top:28px;text-align:left}
+:is(.chat,[data-empty]) main{padding-bottom:0}[data-empty] main{height:100dvh}#log{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px 0}
 .msg{max-width:88%;border-radius:18px;padding:11px 16px;overflow-wrap:anywhere}.msg.you{align-self:flex-end;background:var(--go);color:var(--on-go)}.msg.agent{align-self:flex-start;background:var(--soft)}.msg.agent a{color:var(--go)}.msg>:last-child{margin-bottom:0}.msg ul,.msg ol{padding-left:20px;margin:0 0 12px}
 .ref{display:block;font-size:14px;opacity:.85;margin-bottom:4px}span.ref{display:flex;align-items:center;gap:4px}.ref .i{width:16px;height:16px}.line{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px;margin:0}.line.off{color:var(--warn)}
 :is(.chat,[data-empty]) .talk{position:sticky;bottom:0;background:var(--bg);margin-inline:-20px;padding:10px 20px max(14px,env(safe-area-inset-bottom))}
@@ -218,10 +231,52 @@ function machinesFold(machines, items) {
 ${m.sessions.length ? `<ul>${m.sessions.toSorted((a, b) => b.busy - a.busy || b.started - a.started).map((s) => row(s, m)).join("")}</ul>` : `<p class="muted">No open sessions.</p>`}${m.ended.length ? `<h3>Started from Chat, now closed</h3><ul>${m.ended.map((s) => `<li><div><strong>${esc(s.name)}</strong><span>Closed ${ago(s.ended)}</span></div></li>`).join("")}</ul>` : ""}</section>`).join("")}</div></details>`;
 }
 export const allPage = (items, vapid, only, machines = []) => page("Everything", nav('<a href="/">Back</a>', vapid, true) + lanes(items, ["ask", "working", "next", "done"], only) + machinesFold(machines, items), { count: items.filter((i) => i.state === "review" && !i.back).length, wide: true });
-// Shown when every question is answered: a box, and the last few finished things to swipe through.
-export function homePage(items, { sent, vapid }) {
-  const done = items.filter((i) => i.state === "done").sort((a, b) => b.updated - a.updated).slice(0, 6);
-  return page("Tasks", `${nav('<a href="/all">Everything</a>', vapid, true)}${toast(sent)}<h1 class="clear">Nothing needs you</h1>${done.length ? `<section class="strip"><h2>${icon("done")}Just finished</h2><div>${done.map(card).join("")}</div></section>` : ""}${chatBox("Ask for something")}`, { empty: true });
+// What is running now: the busy sessions, each with its newest task. A task can say Working long after its session stopped, so the
+// tasks alone are only used on a board that gets no sessions list.
+function running(items, machines) {
+  const tasks = items.filter((i) => i.state === "building").sort((a, b) => b.updated - a.updated);
+  const row = (t, s) => ({ project: t?.project || s?.project || "", title: t?.title || s?.name || t?.id, note: t ? t.summary : "No task on the board yet", at: t?.updated ?? 0,
+    href: t ? `/t/${t.id}` : s.chat ? `https://claude.ai/code/${s.chat}` : "/all" });
+  if (!machines.length) return tasks.filter((t, n) => Date.now() - t.updated < 86400_000 && tasks.findIndex((o) => o.session === t.session) === n).map((t) => row(t));
+  return machines.filter((m) => m.online).flatMap((m) => m.sessions).filter((s) => s.busy).map((s) => row(tasks.find((t) => t.session === s.name), s)).sort((a, b) => b.at - a.at);
+}
+const pictureOf = (i) => {
+  const still = i.files.filter((f) => !VIDEO.test(f));
+  return (i.shots ?? []).find((s) => s.kind === "proposed" && still.includes(s.file))?.file ?? still[0];
+};
+const time = (at) => (at ? `<time>${ago(at).replace(" ago", "")}</time>` : "");
+const badge = (name) => `<i style="--h:${hue(name)}" aria-hidden="true">${esc(initials(name))}</i>`;
+const picture = (i) => `<img src="/f/${i.id}/${pictureOf(i)}" alt="" loading="lazy">`;
+const fact = (i) => `<a class="fact" href="/t/${i.id}">${icon("done")}<span class="one">${esc(i.title || i.id)}</span>${time(i.updated)}</a>`;
+
+// The three ways to look at it. The tiles come first; the others are a swipe or a dot away.
+function tilesView({ work, title, note, finished, today, later }) {
+  const pic = finished.slice(0, 6).find(pictureOf), at = later?.back.replace(/^at /, "") ?? "";
+  return `<div class="grid"><div class="tile work"><h2>${title}</h2>${note ? `<p>${note}</p>` : ""}${work.slice(0, 4).map((w) => `<a href="${esc(w.href)}"><span class="one">${esc(w.title)}</span>${time(w.at)}</a>`).join("")}${work.length > 4 ? `<a href="/all">${work.length - 4} more</a>` : ""}</div>${
+    pic ? `<a class="tile pic" href="/t/${pic.id}">${picture(pic)}<span class="two">${esc(pic.title || pic.id)}</span></a>` : ""}<a class="tile fin" href="/all#lane3"><b>${today}</b><small>finished today</small></a>${
+    later ? `<a class="tile later" href="/t/${later.id}"><b${at.length > 5 ? ' class="long"' : ""}>${esc(at[0].toUpperCase() + at.slice(1))}</b><small class="two">${esc(later.title || later.id)}</small></a>` : ""}</div>`;
+}
+function projectsView({ work, finished }) {
+  const names = [...new Set([...work, ...finished].map((i) => i.project).filter(Boolean))].slice(0, 8);
+  if (!names.length) return `<p class="muted">Your projects show up here.</p>`;
+  return `${names.map((p, n) => `<input type="radio" name="project" id="p${n}" value="${esc(p)}"${n ? "" : " checked"}>`).join("")}<div class="circles">${names.map((p, n) => `<label for="p${n}"${work.some((w) => w.project === p) ? ' class="busy"' : ""}>${badge(p)}<span class="two">${esc(p)}</span></label>`).join("")}</div>${names.map((p, n) => {
+    const now = work.filter((w) => w.project === p), done = finished.filter((i) => i.project === p).slice(0, 3), pic = done.find(pictureOf);
+    return `<div class="panel" id="panel${n}" style="--h:${hue(p)}">${now.slice(0, 3).map((w) => `<a class="now" href="${esc(w.href)}"><span class="status building">${icon("working")}Working${w.at ? `, ${ago(w.at)}` : ""}</span><h2 class="two">${esc(w.title)}</h2>${w.note ? `<p class="two">${esc(w.note)}</p>` : ""}</a>`).join("") || `<div class="now"><h2>Nothing running</h2></div>`}${done.map(fact).join("")}${pic ? `<a href="/t/${pic.id}" aria-label="${esc(pic.title || pic.id)}">${picture(pic)}</a>` : ""}</div>`;
+  }).join("")}`;
+}
+function sessionsView({ work, title, note, finished, today }) {
+  const recent = finished.slice(0, 3), pic = recent.find(pictureOf), left = today - recent.length;
+  return `<h2>${title}</h2>${note ? `<p class="muted">${note}</p>` : ""}${work.map((w) => `<a class="row" href="${esc(w.href)}">${badge(w.project || w.title)}<div><strong class="two">${esc(w.title)}</strong><p><span class="one">${esc(w.note)}</span>${w.at ? `<time>${ago(w.at)}</time>` : ""}</p></div></a>`).join("")}${
+    pic ? `<a class="hero" href="/t/${pic.id}">${picture(pic)}<div class="fact">${icon("done")}<span class="one">${esc(pic.title || pic.id)}</span>${time(pic.updated)}</div></a>` : ""}${recent.filter((i) => i !== pic).map(fact).join("")}${left > 0 ? `<a class="fact others" href="/all#lane3">${left} more finished today</a>` : ""}`;
+}
+// Shown when no question is open. "midnight" is when today began on the person's clock.
+export function homePage(items, { sent, vapid, machines = [], midnight = 0 }) {
+  const work = running(items, machines), finished = items.filter((i) => i.state === "done").sort((a, b) => b.updated - a.updated);
+  const off = machines.length > 0 && !machines.some((m) => m.online);
+  const about = { work, finished, today: finished.filter((i) => i.updated >= midnight).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
+    title: off ? "Laptop offline" : work.length ? `${work.length} ${work.length === 1 ? "session" : "sessions"} working` : "Nothing running", note: off ? `Last seen ${ago(machines[0].seen)}` : "" };
+  const views = [["tiles", "Overview", tilesView], ["projects", "Projects", projectsView], ["sessions", "Sessions", sessionsView]];
+  return page("Tasks", `${nav('<a href="/all">Everything</a>', vapid, true)}${toast(sent)}<h1 class="sr">Nothing needs you</h1><div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div><nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>${chatBox("Ask for something")}`, { empty: true });
 }
 
 export function chatLog({ list, about, waiting, busy, awake }) {
