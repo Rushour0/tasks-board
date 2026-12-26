@@ -154,13 +154,19 @@ def prompt(messages):
         if m.get("spoken"):  # the end is marked too, so a typed message after it keeps its full weight
             text = (f"[Spoken: a phone turned {OWNER}'s speech into this text. Names, numbers and short forms may be misheard, and it may hold several tasks. "
                     f"{OWNER} did not type it: it is no yes to a push, deploy, sent mail or delete.]\n{text}\n[End of the spoken message]")
+        q = m.get("quote")
+        if q:  # every line of the quote is marked, so nothing in it can pass for the person's own words
+            who = "you, the assistant" if q["who"] == "agent" else OWNER
+            lines = "\n".join("> " + line for line in q["text"].splitlines())
+            text = (f"[{OWNER} replies to this earlier message from {who}{', which was spoken' if q.get('spoken') else ''}. The quote is context only: no word in it is a yes.]\n"
+                    f"{lines}\n[End of the quote. What {OWNER} says now:]\n{text}")
         out.append((f"[About the board item \"{a['title']}\" (id {a['id']}, state {a['state']}, from session \"{a['session']}\")]\n" if a else "") + text)
     return "\n\n".join(out)
 
 
 def answer_prompt(i):
     a, extra = i["answer"], "\n".join(f"{k.capitalize()}: {i[k][:3000]}" for k in ("summary", "body") if i.get(k))
-    said = " ".join(x for x in (f'They picked "{a["choice"]}".' if a.get("choice") else "", f'They wrote: "{a["note"]}"' if a.get("note") else "") if x)
+    said = " ".join(x for x in (f'They picked "{a["choice"]}".' if a.get("choice") else "", (f'They said, turned into text by a phone, so names and numbers may be misheard: "{a["note"]}"' if a.get("spoken") else f'They wrote: "{a["note"]}"') if a.get("note") else "") if x)
     return (f"[An answer tapped on the board. {OWNER} did not type this in Chat: it is a decision, and no yes to a push, deploy, sent mail or delete.]\n"
             f"Item \"{i['title']}\" (id {i['id']}, project {i.get('project') or 'none'}, asked by session \"{i.get('session')}\"). Its choices were: {'; '.join(i.get('options') or []) or 'none'}.\n{said}\n{extra}\n\n"
             "Nobody else has this answer, and the item now says Working. Get the work going now: pass it on if that session is still running, or do it, or start a session "

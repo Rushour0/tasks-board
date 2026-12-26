@@ -57,6 +57,8 @@ export class Board extends DurableObject {
       CREATE TABLE IF NOT EXISTS parts (item TEXT NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY (item, name, n));
       CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT NOT NULL, text TEXT NOT NULL, about TEXT, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS spoken (message INTEGER PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS sent (message INTEGER PRIMARY KEY, cid TEXT NOT NULL UNIQUE);
+      CREATE TABLE IF NOT EXISTS quotes (message INTEGER PRIMARY KEY, quoted INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS seen (one INTEGER PRIMARY KEY CHECK (one = 1), message INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS subs (endpoint TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS machines (id TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL);
@@ -79,21 +81,32 @@ export class Board extends DurableObject {
   }
   // Chat with the always-on assistant. who is "you" (only the signed-in page) or "agent".
   // "spoken" marks words a phone turned from speech into text: names can be wrong, and they are never a typed yes.
-  say(who, text, about = null, spoken = false) {
+  // "cid" is the phone's own id for a message: a second try with the same one changes nothing.
+  // "quote" is the id of the message this one replies to.
+  say(who, text, about = null, { spoken = false, cid = "", quote = 0 } = {}) {
+    if (cid && this.sql.exec("SELECT 1 FROM sent WHERE cid = ?", cid).toArray().length) return;
     const { id } = this.sql.exec("INSERT INTO messages (who, text, about, at) VALUES (?, ?, ?, ?) RETURNING id", who, text, about, Date.now()).one();
     if (spoken) this.sql.exec("INSERT INTO spoken (message) VALUES (?)", id);
+    if (cid) this.sql.exec("INSERT INTO sent (cid, message) VALUES (?, ?)", cid, id);
+    if (quote && this.message(quote)) this.sql.exec("INSERT INTO quotes (message, quoted) VALUES (?, ?)", id, quote);
     if (who === "agent") this.busy = "";
+  }
+  message(id) { return this.sql.exec("SELECT id, who, text, id IN (SELECT message FROM spoken) AS spoken FROM messages WHERE id = ?", id).toArray()[0]; }
+  quoteOf(id) {
+    const row = this.sql.exec("SELECT quoted FROM quotes WHERE message = ?", id).toArray()[0];
+    return (row && this.message(row.quoted)) ?? null;
   }
   // The laptop asks this every few seconds, which also tells us it is awake. Kept in memory: no storage used.
   inbox(after, machine) {
     this.alive = Date.now();
     if (machine) (this.seen ??= {})[machine] = this.alive;
     return this.sql.exec("SELECT id, text, about, id IN (SELECT message FROM spoken) AS spoken FROM messages WHERE id > ? AND who = 'you' ORDER BY id LIMIT 20", after).toArray()
-      .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
+      .map((m) => ({ ...m, q: this.quoteOf(m.id) }))
+      .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, quote: m.q && { who: m.q.who, text: m.q.text.slice(0, 6000), spoken: m.q.spoken === 1 }, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
   }
   setBusy(text) { this.alive = Date.now(); this.busy = text; }
   chat(read) {
-    const list = this.sql.exec("SELECT *, id IN (SELECT message FROM spoken) AS spoken FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse();
+    const list = this.sql.exec("SELECT *, id IN (SELECT message FROM spoken) AS spoken, (SELECT cid FROM sent WHERE message = messages.id) AS cid FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse().map((m) => ({ ...m, quote: m.who === "you" ? this.quoteOf(m.id) : null }));
     const last = list.at(-1);
     if (read && last && last.id > this.lastSeen()) this.sql.exec("INSERT OR REPLACE INTO seen (one, message) VALUES (1, ?)", last.id);
     const about = Object.fromEntries(list.filter((m) => m.about && m.who === "you").map((m) => [m.about, this.get(m.about)?.title ?? m.about]));
@@ -223,13 +236,13 @@ export class Board extends DurableObject {
     // "quiet" is for relabelling: the item keeps its place in the lists.
     return { item: this.save(id, state, data, input.quiet === true && old ? old.updated : undefined), asked: state === "review" && old?.state !== "review" };
   }
-  answer(id, version, choice, note) {
+  answer(id, version, choice, note, spoken = false) {
     const old = this.get(id);
     if (!old) return { error: 404 };
     if (old.version !== version || old.state !== "review") return { error: 409 };
     const { id: _i, state: _s, version: _v, updated: _u, files: _f, back: _b, ...data } = old;
     delete data.later;
-    data.answer = { choice, note, at: Date.now() };
+    data.answer = { choice, note, at: Date.now(), ...(spoken && note ? { spoken: true } : {}) };
     return { item: this.save(id, "answered", data) };
   }
   // Answers nobody has taken yet, past the undo time. Asked every few seconds, so it reads only the answered rows.
@@ -478,9 +491,9 @@ async function handle(request, env, ctx) {
       if (request.method === "POST") {
         const form = await request.formData();
         const text = String(form.get("text") ?? "").trim().slice(0, 10000);
-        const about = String(form.get("about") ?? "");
-        if (text) await board.say("you", text, ID.test(about) && (await board.get(about)) ? about : null, form.get("spoken") === "1");
-        return go("/chat");
+        const about = String(form.get("about") ?? ""), cid = /^[A-Za-z0-9-]{8,64}$/.exec(String(form.get("cid") ?? ""))?.[0];
+        if (text) await board.say("you", text, ID.test(about) && (await board.get(about)) ? about : null, { spoken: form.get("spoken") === "1", cid, quote: Number(form.get("quote")) || 0 });
+        return cid ? json({ ok: true }) : go("/chat");
       }
       if (parts[1] === "log") return html(chatLog(await board.chat(true)));
       return html(chatPage(await board.chat(true), vapid));
@@ -523,7 +536,7 @@ async function handle(request, env, ctx) {
         const at = Math.max(0, (await board.waiting()).findIndex((i) => i.id === item.id));
         const done = go(`/?sent=${item.id}&at=${at}`);
         if (item.answer && item.answer.choice === choice && item.answer.note === note) return done; // a double tap
-        const res = await board.answer(item.id, Number(form.get("version")), choice, note);
+        const res = await board.answer(item.id, Number(form.get("version")), choice, note, form.get("spoken") === "1");
         if (res.error) return show({ error: "This changed while you had it open, so nothing was sent. Read it again, then answer.", note }, 409);
         return done;
       }

@@ -15,8 +15,10 @@ on your phone, so you can answer with a tap and the work carries on.
 - **See everything in one place.** What needs you, what's being worked on, what's next and what's done, for all your projects.
 - **Start work from anywhere.** Type in Chat and Claude on your laptop picks it up. A tapped answer starts the work too, even when
   the session that asked has ended. This is off until you turn it on.
-- **Say it.** Tap the mic on the empty home page or in Chat and talk, also about several things at once. You see the words, can change
+- **Say it.** Tap the mic on the empty home page, in Chat or under a question and talk, also about several things at once. You see the words, can change
   them, and send them with one tap. Chat has to be on for Claude to pick them up.
+- **Send and carry on.** Your message shows the moment you send it. If the connection drops, it stays there with one tap to try again.
+- **Reply to one message.** Swipe a message in Chat to the right. On a computer, double-click it or press the up arrow in the empty box.
 - **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
   project at a time, or for every session with its latest note. At the bottom of Everything is a list of the open Claude sessions on your laptop (with Chat on).
 
@@ -109,7 +111,7 @@ cd ~/tasks-board && git pull && python3 setup.py
 - The browser may send the sound to its maker: Chrome sends it to Google, Safari can send it to Apple. Don't dictate anything you
   would not want there.
 - Words you have not sent yet stay in that browser on that device, so a lost connection or a locked screen does not lose them.
-- A spoken message is marked "Spoken". Claude expects misheard names in it, and it never counts as your yes to a push, deploy, sent
+- A spoken message or answer is marked "Spoken". Claude expects misheard names in it, and it never counts as your yes to a push, deploy, sent
   mail or delete. Words from the mic on your keyboard look typed, and get no mark.
 - No mic button? That browser has no speech recognition. The mic on your keyboard works everywhere.
 
@@ -145,8 +147,9 @@ Run `npm install` once. Then `npx wrangler dev --port 8799` in one terminal, the
 and `test/sessions.py` need no board. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
 `test/demo.py` makes the pictures above again.
 
-`test/voice.py` tries the mic with a pretend microphone, on an empty board. It runs like `test/swipe.py`.
-`test/home.py` checks the home page and its three views, also on an empty board.
+`test/voice.py` tries the mic with a pretend microphone, `test/send.py` tries bad connections, `test/reply.py` tries replies, and
+`test/home.py` and `test/fit.py` check the home page: its three views, and that it never scrolls up and down. They all need an
+empty board and run like `test/swipe.py`.
 
 ## Remove it
 
