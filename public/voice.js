@@ -147,5 +147,10 @@ export function voice(form) {
     say,
     begin() { if (live || now) { drop(); rest(); } },
     sent: done,
+    back(text, wasSpoken) { // a message that did not get through, to change it
+      const all = join(text, box.value);
+      if (wasSpoken || row.classList.contains("spoken")) { spoken(true); put(all); } else box.value = all;
+      box.focus();
+    },
   };
 }

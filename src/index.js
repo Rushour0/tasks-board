@@ -57,6 +57,7 @@ export class Board extends DurableObject {
       CREATE TABLE IF NOT EXISTS parts (item TEXT NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY (item, name, n));
       CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT NOT NULL, text TEXT NOT NULL, about TEXT, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS spoken (message INTEGER PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS sent (message INTEGER PRIMARY KEY, cid TEXT NOT NULL UNIQUE);
       CREATE TABLE IF NOT EXISTS seen (one INTEGER PRIMARY KEY CHECK (one = 1), message INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS subs (endpoint TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS machines (id TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL);
@@ -79,9 +80,12 @@ export class Board extends DurableObject {
   }
   // Chat with the always-on assistant. who is "you" (only the signed-in page) or "agent".
   // "spoken" marks words a phone turned from speech into text: names can be wrong, and they are never a typed yes.
-  say(who, text, about = null, spoken = false) {
+  // "cid" is the phone's own id for a message: a second try with the same one changes nothing.
+  say(who, text, about = null, spoken = false, cid = "") {
+    if (cid && this.sql.exec("SELECT 1 FROM sent WHERE cid = ?", cid).toArray().length) return;
     const { id } = this.sql.exec("INSERT INTO messages (who, text, about, at) VALUES (?, ?, ?, ?) RETURNING id", who, text, about, Date.now()).one();
     if (spoken) this.sql.exec("INSERT INTO spoken (message) VALUES (?)", id);
+    if (cid) this.sql.exec("INSERT INTO sent (cid, message) VALUES (?, ?)", cid, id);
     if (who === "agent") this.busy = "";
   }
   // The laptop asks this every few seconds, which also tells us it is awake. Kept in memory: no storage used.
@@ -93,7 +97,7 @@ export class Board extends DurableObject {
   }
   setBusy(text) { this.alive = Date.now(); this.busy = text; }
   chat(read) {
-    const list = this.sql.exec("SELECT *, id IN (SELECT message FROM spoken) AS spoken FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse();
+    const list = this.sql.exec("SELECT *, id IN (SELECT message FROM spoken) AS spoken, (SELECT cid FROM sent WHERE message = messages.id) AS cid FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse();
     const last = list.at(-1);
     if (read && last && last.id > this.lastSeen()) this.sql.exec("INSERT OR REPLACE INTO seen (one, message) VALUES (1, ?)", last.id);
     const about = Object.fromEntries(list.filter((m) => m.about && m.who === "you").map((m) => [m.about, this.get(m.about)?.title ?? m.about]));
@@ -478,9 +482,9 @@ async function handle(request, env, ctx) {
       if (request.method === "POST") {
         const form = await request.formData();
         const text = String(form.get("text") ?? "").trim().slice(0, 10000);
-        const about = String(form.get("about") ?? "");
-        if (text) await board.say("you", text, ID.test(about) && (await board.get(about)) ? about : null, form.get("spoken") === "1");
-        return go("/chat");
+        const about = String(form.get("about") ?? ""), cid = /^[A-Za-z0-9-]{8,64}$/.exec(String(form.get("cid") ?? ""))?.[0];
+        if (text) await board.say("you", text, ID.test(about) && (await board.get(about)) ? about : null, form.get("spoken") === "1", cid);
+        return cid ? json({ ok: true }) : go("/chat");
       }
       if (parts[1] === "log") return html(chatLog(await board.chat(true)));
       return html(chatPage(await board.chat(true), vapid));

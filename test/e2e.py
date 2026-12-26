@@ -175,6 +175,11 @@ try:
         http("POST", "/chat", {"text": "say it", "spoken": "1"}, Origin=BASE, Cookie=cookie)
         got_ = json.loads(http("GET", "/api/messages?after=0", **auth)[1])
         check("a spoken one does, and Chat shows it", got_[-1]["spoken"] is True and re.search(r"Spoken</span>say it", http("GET", "/chat", Cookie=cookie)[1].decode()) is not None)
+        once = {"text": "one time", "cid": "e2e-" + str(os.getpid()) + "-a"}
+        two = [http("POST", "/chat", once, Origin=BASE, Cookie=cookie) for _ in range(2)]
+        http("POST", "/chat", {"text": "one time", "cid": once["cid"][:-1] + "b"}, Origin=BASE, Cookie=cookie)
+        got_ = json.loads(http("GET", "/api/messages?after=0", **auth)[1])
+        check("the same try twice is one message, the same words again are two", [m["text"] for m in got_].count("one time") == 2 and all(r[0] == 200 and json.loads(r[1])["ok"] for r in two))
         http("POST", "/api/agent", b'{"busy": "Reading files"}', **auth)
         c = http("GET", "/chat", Cookie=cookie)[1].decode()
         check("chat shows what it is doing", "Reading files" in c and "do &lt;b&gt;it" in c and "offline" not in c)

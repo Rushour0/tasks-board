@@ -1,4 +1,5 @@
 import { voice } from "./voice.js";
+import * as outbox from "./outbox.js";
 
 // Answering works without this file. It adds notifications, the app badge and a refresh when the list is empty.
 const bell = document.querySelector("#bell");
@@ -55,59 +56,104 @@ if (onScreen) {
   document.addEventListener("visibilitychange", soon);
 }
 
-// Every chat box sends without leaving the page first, so words that did not get through are still there.
 const talk = document.querySelector("form.talk");
 const own = talk ?? document.querySelector("form.answer");
 const answered = new URLSearchParams(location.search).get("sent");
 if (answered) try { localStorage.removeItem(`spoken:/t/${answered}/answer`); } catch {} // it arrived, so its draft can go
 const speech = own && voice(own);
 if (own && !talk) own.addEventListener("submit", () => speech.begin()); // the words stay on this device until the next page says they arrived
-async function send() {
-  const box = talk.elements.text;
+// Takes the message out of the box. It is stored before the box is emptied.
+function take() {
+  const { text, about, spoken } = talk.elements;
   speech.begin();
-  if (!box.value.trim()) return false;
-  const body = new URLSearchParams(new FormData(talk));
-  box.disabled = true;
-  const r = await fetch("/chat", { method: "POST", body, signal: AbortSignal.timeout(30_000) }).catch(() => null);
-  box.disabled = false;
-  if (!r?.ok) { speech.say(r ? "Not sent: the board had a problem. Your words are kept. Try again in a minute." : "Not sent. Your words are kept. Check your connection and try again."); return false; }
-  box.value = "";
+  if (!text.value.trim()) return null;
+  const stored = outbox.add({ text: text.value.trim(), about: about?.value ?? "", title: about ? document.querySelector("h1").textContent : "", spoken: spoken.value === "1" });
+  text.value = "";
   speech.sent();
-  return true;
+  return { stored };
 }
-if (talk && !document.body.classList.contains("chat")) talk.addEventListener("submit", async (e) => { e.preventDefault(); if (await send()) location.assign("/chat"); });
-
-// Chat: fetch new messages while someone is looking. Often while an answer is due, rarely otherwise.
 const chatting = document.body.classList.contains("chat");
+if (talk && !chatting) talk.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const first = !outbox.list().length, took = take();
+  if (!took) return;
+  if (first || !took.stored) { const trip = outbox.post(outbox.list()[0]); if (!took.stored) await trip; } // a head start; Chat tries again with the same id
+  location.assign("/chat");
+});
+// A message that did not get through is not forgotten on the other pages.
+if (!chatting && outbox.stale()) { const link = document.querySelector("nav .go"); if (link) { link.lastChild.textContent = "Not sent"; link.classList.add("off"); } }
+
+// Chat: what the board knows, then what is still on its way. New messages are fetched while someone is looking.
 if (chatting) {
   const down = () => scrollTo(0, document.body.scrollHeight);
-  const box = document.querySelector(".talk textarea");
+  const box = talk.elements.text, log = document.querySelector("#log");
+  let known = [...log.children].map((n) => n.cloneNode(true)), waiting = log.dataset.waiting;
+  const make = (tag, className, ...inside) => { const n = document.createElement(tag); n.className = className; n.append(...inside); return n; };
+  const clone = (from) => document.querySelector(from).cloneNode(true);
+  function bubble(m) { // the same as chatLog() draws it, so nothing moves when the board's own takes its place
+    const n = make("div", "msg you");
+    n.dataset.cid = m.cid;
+    if (m.about) { const a = make("a", "ref", m.title); a.setAttribute("href", "/t/" + m.about); n.append(a); }
+    if (m.spoken) n.append(make("span", "ref", clone(".mic .i"), "Spoken"));
+    m.text.split("\n").forEach((t, k) => n.append(...(k ? [document.createElement("br")] : []), t));
+    return n;
+  }
+  const button = (text, what) => { const b = make("button", "", text); b.type = "button"; b.dataset.do = what; return b; };
+  function draw() {
+    const there = new Set(known.map((n) => n.dataset?.cid).filter(Boolean));
+    outbox.drop((m) => there.has(m.cid));
+    const own = outbox.list(), stuck = own.some((m) => !m.sent) && out.problem;
+    const want = own.length ? [...known.filter((n) => !n.matches(".rest, .line")), ...own.map(bubble),
+      stuck ? make("p", "line off", make("span", "", stuck), button("Edit", "edit"), button("Try again", "retry")) : make("p", "line", clone(".going").content.firstElementChild, "Sending")] : known;
+    const atEnd = innerHeight + scrollY > document.body.scrollHeight - 80;
+    let moved = false;
+    want.forEach((n, k) => { const old = log.children[k]; if (old?.isEqualNode(n)) return; moved = true; old ? old.replaceWith(n.cloneNode(true)) : log.append(n.cloneNode(true)); });
+    while (log.children.length > want.length) { log.lastElementChild.remove(); moved = true; }
+    log.dataset.waiting = own.length || waiting ? 1 : "";
+    if (moved && atEnd) down();
+  }
   const load = async () => {
+    const done = new Set(outbox.list().filter((m) => m.sent).map((m) => m.cid)); // the board had these before it was asked
     const r = await fetch("/chat/log", { cache: "no-store" }).catch(() => null);
     if (!r?.ok) return;
     const fresh = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("#log");
-    const old = document.querySelector("#log");
-    if (!fresh || fresh.innerHTML === old.innerHTML) return;
-    const atEnd = innerHeight + scrollY > document.body.scrollHeight - 80;
-    old.replaceWith(fresh);
-    if (atEnd) down();
+    if (!fresh) return;
+    known = [...fresh.children]; waiting = fresh.dataset.waiting;
+    outbox.drop((m) => done.has(m.cid));
+    draw();
   };
   let timer;
   const loop = async () => {
     clearTimeout(timer);
     if (document.visibilityState !== "visible") return;
     await load();
-    timer = setTimeout(loop, document.querySelector("#log").dataset.waiting ? 3000 : 20000);
+    clearTimeout(timer);
+    timer = setTimeout(loop, log.dataset.waiting ? 3000 : 20000);
   };
+  const out = outbox.sender((arrived) => { draw(); if (arrived) loop(); });
   document.addEventListener("visibilitychange", loop);
-  box.form.addEventListener("submit", async (e) => {
+  addEventListener("online", () => !outbox.stale() && outbox.list().length && out.go());
+  talk.addEventListener("submit", (e) => {
     e.preventDefault();
     const typed = !talk.elements.spoken.value;
-    if (!(await send())) return;
-    await loop();
+    if (!take()) return;
+    out.go(true);
+    draw();
     down();
     if (typed) box.focus();
   });
+  log.addEventListener("click", (e) => {
+    const what = e.target.dataset.do;
+    if (what === "retry") out.go(true);
+    if (what === "edit") {
+      const last = outbox.list().filter((m) => !m.sent).at(-1);
+      outbox.drop((m) => m.cid === last?.cid);
+      if (last) speech.back(last.text, last.spoken);
+      draw();
+    }
+  });
+  if (outbox.list().length) out.go();
+  draw();
   down();
   loop();
 }

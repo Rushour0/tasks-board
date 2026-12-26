@@ -17,6 +17,7 @@ on your phone, so you can answer with a tap and the work carries on.
   the session that asked has ended. This is off until you turn it on.
 - **Say it.** Tap the mic on the empty home page, in Chat or under a question and talk, also about several things at once. You see the words, can change
   them, and send them with one tap. Chat has to be on for Claude to pick them up.
+- **Send and carry on.** Your message shows the moment you send it. If the connection drops, it stays there with one tap to try again.
 - **Know what is running.** At the bottom of Everything is a list of the open Claude sessions on your laptop (with Chat on).
 
 | One question | Everything | Chat |
@@ -144,7 +145,8 @@ Run `npm install` once. Then `npx wrangler dev --port 8799` in one terminal, the
 and `test/sessions.py` need no board. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
 `test/demo.py` makes the pictures above again.
 
-`test/voice.py` tries the mic with a pretend microphone, on an empty board. It runs like `test/swipe.py`.
+`test/voice.py` tries the mic with a pretend microphone and `test/send.py` tries bad connections. Both need an empty board and run
+like `test/swipe.py`.
 
 ## Remove it
 

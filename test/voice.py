@@ -60,11 +60,12 @@ try:
 
         val = lambda g: g.input_value(".talk textarea")
         status = lambda g: g.locator(".talk .say").inner_text() if g.locator(".talk .say").is_visible() else ""
-        def emptied(g):  # the page allows no eval, so wait_for_function cannot be used
-            for _ in range(60):
-                if not val(g) and g.locator(".talk textarea").is_enabled(): return
+        def arrived(g, n):  # sending does not wait for the server, so the checks do
+            for _ in range(100):
+                if len(inbox()) > n: return
                 g.wait_for_timeout(50)
         seen = lambda g, s: g.locator(s).is_visible()
+        def send(g): n = len(inbox()); g.tap(".send"); arrived(g, n)
         def speak(g, path="/"):
             g.goto(BASE + path); g.tap(".mic"); g.wait_for_timeout(60)
         def shot(g, name):
@@ -91,7 +92,7 @@ try:
                 check(f"{k}: after Stop the text can be edited and sent", val(g) == RAMBLE and seen(g, ".send") and not g.locator(".talk textarea").evaluate("t => t.readOnly") and inside(g, ".send") and inside(g, ".toss"))
                 shot(g, f"{name}-4-check")
                 check(f"{k}: nothing sticks out sideways", g.evaluate("document.documentElement.scrollWidth <= innerWidth"))
-                n = len(inbox()); g.tap(".send"); g.wait_for_url("**/chat"); got = inbox()
+                n = len(inbox()); g.tap(".send"); g.wait_for_url("**/chat"); arrived(g, n); got = inbox()
                 check(f"{k}: one tap sends it, marked as spoken", len(got) == n + 1 and got[-1]["text"] == RAMBLE and got[-1]["spoken"] is True)
                 check(f"{k}: Chat shows it was spoken, the box is empty again", "Spoken" in g.locator(".msg.you").last.inner_text() and val(g) == "" and seen(g, ".mic") and not seen(g, ".toss"))
                 shot(g, f"{name}-5-chat")
@@ -102,9 +103,9 @@ try:
         # Typing stays typing
         g.goto(BASE + "/chat"); g.fill(".talk textarea", "typed words")
         check("typed text hides the mic", not seen(g, ".mic") and seen(g, ".send") and not seen(g, ".toss"))
-        n = len(inbox()); g.tap(".send"); emptied(g)
+        n = len(inbox()); send(g)
         check("a typed message has no mark", len(inbox()) == n + 1 and inbox()[-1]["spoken"] is False)
-        g.goto(BASE + "/"); g.fill(".talk textarea", "typed at home"); g.tap(".send"); g.wait_for_url("**/chat")
+        g.goto(BASE + "/"); g.fill(".talk textarea", "typed at home"); send(g)
         check("typing on the home page still sends", inbox()[-1]["text"] == "typed at home" and inbox()[-1]["spoken"] is False)
 
         # Throwing away
@@ -114,13 +115,13 @@ try:
         check("a wrong tap can be undone", val(g) == "Never mind this" and seen(g, ".send"))
         g.tap(".toss"); g.reload()
         check("thrown away stays away", val(g) == "")
-        g.fill(".talk textarea", "now typed"); g.tap(".send"); emptied(g)
+        g.fill(".talk textarea", "now typed"); send(g)
         check("typing after that is not marked", inbox()[-1]["spoken"] is False)
 
         # Editing keeps the mark, emptying it by hand drops it
-        speak(g, "/chat"); g.evaluate("mic().hear('Ask George')"); g.tap(".mic"); g.fill(".talk textarea", "Yes, deploy it"); g.tap(".send"); emptied(g)
+        speak(g, "/chat"); g.evaluate("mic().hear('Ask George')"); g.tap(".mic"); g.fill(".talk textarea", "Yes, deploy it"); send(g)
         check("an edited spoken message keeps its mark", inbox()[-1]["text"] == "Yes, deploy it" and inbox()[-1]["spoken"] is True)
-        speak(g, "/chat"); g.evaluate("mic().hear('x')"); g.tap(".mic"); g.fill(".talk textarea", ""); g.fill(".talk textarea", "typed from nothing"); g.tap(".send"); emptied(g)
+        speak(g, "/chat"); g.evaluate("mic().hear('x')"); g.tap(".mic"); g.fill(".talk textarea", ""); g.fill(".talk textarea", "typed from nothing"); send(g)
         check("text typed from an empty box is typed", inbox()[-1]["spoken"] is False)
 
         # Long and rambling
@@ -149,12 +150,9 @@ try:
         check("nothing heard: stops and says so", "didn't hear" in status(g) and g.inner_text(".mic") != "Stop", status(g)); shot(g, "silence")
         speak(g, "/chat"); g.evaluate("mic().hear('Keep these words', false)"); g.evaluate("mic().fail('network')")
         check("connection lost: the words stay", val(g) == "Keep these words" and "kept" in status(g) and seen(g, ".send"), status(g)); shot(g, "offline")
-        g.context.set_offline(True); n = len(inbox()); g.tap(".send"); g.wait_for_timeout(200)
-        check("sending without a connection keeps them too", val(g) == "Keep these words" and "Not sent" in status(g) and g.locator(".talk textarea").is_enabled(), status(g))
-        g.context.set_offline(False); g.reload()
-        check("and after the page is closed", val(g) == "Keep these words" and seen(g, ".toss") and "not sent" in status(g).lower(), status(g))
+        g.reload(); check("and after the page is closed", val(g) == "Keep these words" and seen(g, ".toss") and "not sent" in status(g).lower(), status(g))
         g.goto(BASE + "/"); check("also on the home page", val(g) == "Keep these words")
-        g.tap(".send"); g.wait_for_url("**/chat"); check("sent once, then forgotten", len(inbox()) == n + 1 and inbox()[-1]["spoken"] is True and val(g) == "")
+        n = len(inbox()); send(g); g.wait_for_url("**/chat"); check("sent once, then forgotten", len(inbox()) == n + 1 and inbox()[-1]["spoken"] is True and val(g) == "")
         g.reload(); check("and does not come back", val(g) == "")
         speak(g, "/chat"); g.evaluate("mic().hear('Before the lock', false)")
         g.evaluate("Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});document.dispatchEvent(new Event('visibilitychange'))")
@@ -172,7 +170,7 @@ try:
         g.context.close()
 
         # About one task: the same box, also marked
-        g = phone(); speak(g, "/t/done-1"); g.evaluate("mic().hear('Make it faster')"); g.tap(".mic"); g.tap(".send"); g.wait_for_url("**/chat")
+        g = phone(); speak(g, "/t/done-1"); g.evaluate("mic().hear('Make it faster')"); g.tap(".mic"); send(g)
         check("speaking about a task keeps the task and the mark", inbox()[-1]["about"]["id"] == "done-1" and inbox()[-1]["spoken"] is True)
         g.goto(BASE + "/all"); check("Everything has no mic", g.locator(".mic").count() == 0)
         check("no script errors", not g.errs, g.errs)
