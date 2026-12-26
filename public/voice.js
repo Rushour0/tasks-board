@@ -1,6 +1,5 @@
 // Speak a message: tap the mic, talk, tap Stop, read it, send it. The browser turns speech into words; the board never gets any sound.
 const Recogniser = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-const MOST = 9500; // characters, a little under what one message can hold
 const DEAF = 15_000; // some iPhones start listening and then never answer
 
 const android = /Android/.test(navigator.userAgent);
@@ -17,10 +16,12 @@ function wordsOf(results) {
 }
 const join = (...parts) => parts.map((p) => p.trim()).filter(Boolean).join(" ");
 
-// Works on a chat box. Without speech in the browser the mic stays hidden and the box is only for typing.
+// Works on a chat box and on the box under a question. Without speech in the browser the mic stays hidden and the box is only for typing.
 export function voice(form) {
-  const box = form.elements.text, row = box.parentElement, mic = form.querySelector(".mic"), toss = form.querySelector(".toss"), line = form.querySelector(".say");
-  const key = "spoken:" + (form.elements.about?.value ?? ""), hint = box.placeholder;
+  const box = form.elements.text ?? form.elements.note, row = box.parentElement, mic = form.querySelector(".mic"), toss = form.querySelector(".toss"), line = form.querySelector(".say");
+  // Each question keeps its own words, so they never turn up under another one.
+  const answering = box.name === "note", key = "spoken:" + (answering ? new URL(form.action).pathname : form.elements.about?.value ?? ""), hint = box.placeholder;
+  const most = box.maxLength * .95; // stop a little before the box is full
   const say = (text, undo) => {
     line.textContent = text;
     line.hidden = !text;
@@ -31,7 +32,7 @@ export function voice(form) {
   };
   const store = (text) => { try { text ? localStorage.setItem(key, text) : localStorage.removeItem(key); } catch {} };
   const spoken = (on) => { form.elements.spoken.value = on ? "1" : ""; row.classList.toggle("spoken", on); };
-  const put = (text) => { box.value = text; store(text); box.scrollTop = box.scrollHeight; };
+  const put = (text) => { box.value = text; store(text); box.scrollTop = box.scrollHeight; if (answering && live) row.scrollIntoView({ block: "nearest" }); };
   const done = () => { spoken(false); store(""); say(""); };
 
   let now = null; // the recogniser whose words still count
@@ -69,7 +70,7 @@ export function voice(form) {
     const deaf = () => { drop(); rest(kept("Nothing is coming from the microphone. The mic on your keyboard may work better.")); };
     r.onstart = () => {
       if (now !== r || !live) return;
-      box.placeholder = "Listening. Say what you need.";
+      box.placeholder = answering ? "Listening. Say your answer." : "Listening. Say what you need.";
       timer = setTimeout(deaf, DEAF);
     };
     r.onresult = (e) => {
@@ -78,7 +79,7 @@ export function voice(form) {
       const words = wordsOf(e.results);
       heard ||= !!words;
       put(join(before, words));
-      if (live && box.value.length > MOST) { drop(); rest("That is as long as one message can be. Send this, then carry on."); }
+      if (live && box.value.length > most) { drop(); rest("That is as long as one message can be. Send this first."); }
     };
     r.onerror = (e) => { wrong = e.error; };
     r.onend = () => {
@@ -105,6 +106,7 @@ export function voice(form) {
     mic.querySelector("b").textContent = "Stop";
     mic.setAttribute("aria-label", "Stop");
     say("");
+    if (answering) row.scrollIntoView({ block: "nearest" });
     awake = navigator.wakeLock?.request("screen").catch(() => null);
     listen();
   }
@@ -134,6 +136,8 @@ export function voice(form) {
     if (box.value) store(box.value); else done();
   });
   document.addEventListener("visibilitychange", () => { if (live && document.visibilityState === "hidden") stop(kept("Listening stopped when the screen went away.")); });
+
+  addEventListener("pagehide", () => live && stop()); // leaving, or a swipe to the next question
 
   let left = "";
   try { left = localStorage.getItem(key) ?? ""; } catch {}

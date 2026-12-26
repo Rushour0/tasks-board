@@ -15,7 +15,7 @@ on your phone, so you can answer with a tap and the work carries on.
 - **See everything in one place.** What needs you, what's being worked on, what's next and what's done, for all your projects.
 - **Start work from anywhere.** Type in Chat and Claude on your laptop picks it up. A tapped answer starts the work too, even when
   the session that asked has ended. This is off until you turn it on.
-- **Say it.** Tap the mic on the empty home page or in Chat and talk, also about several things at once. You see the words, can change
+- **Say it.** Tap the mic on the empty home page, in Chat or under a question and talk, also about several things at once. You see the words, can change
   them, and send them with one tap. Chat has to be on for Claude to pick them up.
 - **Know what is running.** At the bottom of Everything is a list of the open Claude sessions on your laptop (with Chat on).
 
@@ -108,7 +108,7 @@ cd ~/tasks-board && git pull && python3 setup.py
 - The browser may send the sound to its maker: Chrome sends it to Google, Safari can send it to Apple. Don't dictate anything you
   would not want there.
 - Words you have not sent yet stay in that browser on that device, so a lost connection or a locked screen does not lose them.
-- A spoken message is marked "Spoken". Claude expects misheard names in it, and it never counts as your yes to a push, deploy, sent
+- A spoken message or answer is marked "Spoken". Claude expects misheard names in it, and it never counts as your yes to a push, deploy, sent
   mail or delete. Words from the mic on your keyboard look typed, and get no mark.
 - No mic button? That browser has no speech recognition. The mic on your keyboard works everywhere.
 

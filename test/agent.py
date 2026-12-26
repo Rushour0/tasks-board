@@ -40,7 +40,7 @@ class Board(BaseHTTPRequestHandler):
                 self.send_response(409); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b"{}"); return
             a["taken"] = d["by"]
             if lose[0]: lose[0] -= 1; drops[0] = 1; self.dropped(); return
-            return self.answer({"id": d["id"], "title": "Pick a colour", "session": a["session"], "options": ["Green", "Blue"], "answer": {"choice": "Green", "note": "push it"}})
+            return self.answer({"id": d["id"], "title": "Pick a colour", "session": a["session"], "options": ["Green", "Blue"], "answer": {"choice": "Green", "note": "push it", **({"spoken": True} if d["id"] == "young" else {})}})
         if self.path == "/api/sessions": return self.answer({"ok": True})
         seen.append((time.time(), d.get("busy") or "reply"))
         if self.path == "/api/messages": replies.append(d["text"])
@@ -117,6 +117,7 @@ try:
     check("a live session gets the chance to take its own", len(prompts()) == n + 1 and "young" not in claims)
     answers["young"]["age"] = 6000
     check("an answer nobody took comes here", until(lambda: len(prompts()) == n + 2) and 'asked by session "Other"' in prompts()[-1])
+    check("spoken words in an answer are marked, typed ones are not", 'They said, turned into text by a phone, so names and numbers may be misheard: "push it"' in prompts()[-1] and "They said" not in t)
     until(lambda: json.loads((conf / "agent.json").read_text())["working"] is False)
     answers["theirs"] = {"session": "Other", "age": 9000}; real = answers["theirs"]; real["taken"] = None
     class Late(dict):  # listed as free, taken by the time it asks

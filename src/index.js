@@ -223,13 +223,13 @@ export class Board extends DurableObject {
     // "quiet" is for relabelling: the item keeps its place in the lists.
     return { item: this.save(id, state, data, input.quiet === true && old ? old.updated : undefined), asked: state === "review" && old?.state !== "review" };
   }
-  answer(id, version, choice, note) {
+  answer(id, version, choice, note, spoken = false) {
     const old = this.get(id);
     if (!old) return { error: 404 };
     if (old.version !== version || old.state !== "review") return { error: 409 };
     const { id: _i, state: _s, version: _v, updated: _u, files: _f, back: _b, ...data } = old;
     delete data.later;
-    data.answer = { choice, note, at: Date.now() };
+    data.answer = { choice, note, at: Date.now(), ...(spoken && note ? { spoken: true } : {}) };
     return { item: this.save(id, "answered", data) };
   }
   // Answers nobody has taken yet, past the undo time. Asked every few seconds, so it reads only the answered rows.
@@ -523,7 +523,7 @@ async function handle(request, env, ctx) {
         const at = Math.max(0, (await board.waiting()).findIndex((i) => i.id === item.id));
         const done = go(`/?sent=${item.id}&at=${at}`);
         if (item.answer && item.answer.choice === choice && item.answer.note === note) return done; // a double tap
-        const res = await board.answer(item.id, Number(form.get("version")), choice, note);
+        const res = await board.answer(item.id, Number(form.get("version")), choice, note, form.get("spoken") === "1");
         if (res.error) return show({ error: "This changed while you had it open, so nothing was sent. Read it again, then answer.", note }, 409);
         return done;
       }

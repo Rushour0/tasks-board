@@ -57,7 +57,11 @@ if (onScreen) {
 
 // Every chat box sends without leaving the page first, so words that did not get through are still there.
 const talk = document.querySelector("form.talk");
-const speech = talk && voice(talk);
+const own = talk ?? document.querySelector("form.answer");
+const answered = new URLSearchParams(location.search).get("sent");
+if (answered) try { localStorage.removeItem(`spoken:/t/${answered}/answer`); } catch {} // it arrived, so its draft can go
+const speech = own && voice(own);
+if (own && !talk) own.addEventListener("submit", () => speech.begin()); // the words stay on this device until the next page says they arrived
 async function send() {
   const box = talk.elements.text;
   speech.begin();
@@ -155,7 +159,7 @@ if (place) {
     if (from) return settle(); // a second finger
     const t = e.touches[0];
     // The screen edges belong to the phone's own Back swipe.
-    if (e.touches.length > 1 || t.clientX < 24 || t.clientX > innerWidth - 24 || visualViewport.scale > 1.01 || !getSelection().isCollapsed || e.target.closest("textarea, select, video") || scrollsSideways(e.target)) return;
+    if (e.touches.length > 1 || t.clientX < 24 || t.clientX > innerWidth - 24 || visualViewport.scale > 1.01 || !getSelection().isCollapsed || e.target.closest(".own, select, video") || scrollsSideways(e.target)) return;
     from = { x: t.clientX, y: t.clientY, at: e.timeStamp, side: false };
   }, { passive: true });
   main.addEventListener("touchmove", (e) => {

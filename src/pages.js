@@ -65,13 +65,13 @@ form.answer{margin-top:auto;display:grid;gap:10px}
 textarea,input[type=password]{flex:1;width:100%;min-height:52px;font:inherit;color:inherit;background:var(--soft);border:1.5px solid transparent;border-radius:14px;padding:12px 16px;field-sizing:content;max-height:40dvh;resize:none}
 textarea::placeholder{color:var(--muted);opacity:1}
 .send,.mic{min-height:52px;font-family:inherit;font-weight:600;font-size:16px;line-height:1;color:var(--on-go);background:var(--go);border:0;border-radius:14px;padding:0 18px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
-textarea:placeholder-shown+.send{display:none}
 /* Speaking. An empty box has the mic where Send will be; a spoken message gets the full width with its buttons below. */
-.talk .own:has(textarea:placeholder-shown) .send,.toss,.live .send{display:none}.mic{gap:8px;min-width:52px;padding:0 14px}.mic b{font:inherit}.mic b:empty,.live .mic .i{display:none}
+.own:has(textarea:placeholder-shown) .send,.toss,.live .send{display:none}.mic{gap:8px;min-width:52px;padding:0 14px}.mic b{font:inherit}.mic b:empty,.live .mic .i{display:none}
 .own:not(.spoken):has(textarea:not(:placeholder-shown)) .mic{display:none}
 .spoken{flex-wrap:wrap}.spoken textarea{flex:1 0 100%}.spoken .toss{display:inline-flex;align-items:center;min-height:52px;margin-right:auto;padding:0 8px 0 0;border:0;background:none;color:var(--muted);font:600 16px system-ui;cursor:pointer}
 .spoken:not(.live) .mic{background:var(--soft);color:var(--go)}.live textarea{border-color:var(--go)}.live .mic{padding:0 22px}.live .mic::before{content:"";width:12px;height:12px;border-radius:2px;background:currentColor;animation:live 1.2s ease-in-out infinite alternate}@keyframes live{to{opacity:.35}}
-.talk .say{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}.talk .say button{min-height:44px;margin:-10px 0;border:0;background:none;color:var(--go);font:600 15px system-ui;cursor:pointer}
+.answer .mic{background:var(--soft);color:var(--go)}.answer .live .mic{background:var(--go);color:var(--on-go)}.answer .spoken{scroll-margin-bottom:14px}.answer .spoken textarea{max-height:7.4em}
+form .say{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}.answer .say{margin:0}form .say button{min-height:44px;margin:-10px 0;border:0;background:none;color:var(--go);font:600 15px system-ui;cursor:pointer}
 .folds{margin-top:18px}
 details{border-top:1px solid var(--line)}summary{min-height:50px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;color:var(--muted);list-style:none}summary::-webkit-details-marker{display:none}
 summary::after{content:"+";font-size:22px;font-weight:300}details[open]>summary::after{content:"−"}
@@ -114,7 +114,7 @@ main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:0;z-index:
 form.talk{margin:4px 0 0}.clear{margin:12dvh 0 16px}[data-empty] .talk{margin-top:auto}.wide .talk{max-width:600px;margin-bottom:14px}.rest .talk{margin-top:28px;text-align:left}
 :is(.chat,[data-empty]) main{padding-bottom:0}#log{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px 0}
 .msg{max-width:88%;border-radius:18px;padding:11px 16px;overflow-wrap:anywhere}.msg.you{align-self:flex-end;background:var(--go);color:var(--on-go)}.msg.agent{align-self:flex-start;background:var(--soft)}.msg.agent a{color:var(--go)}.msg>:last-child{margin-bottom:0}.msg ul,.msg ol{padding-left:20px;margin:0 0 12px}
-.ref{display:block;font-size:14px;opacity:.85;margin-bottom:4px}span.ref{display:flex;align-items:center;gap:4px}.ref .i{width:16px;height:16px}.line{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px;margin:0}.line.off{color:var(--warn)}
+.ref{display:block;font-size:14px;opacity:.85;margin-bottom:4px}.said .ref{margin:0 0 0 auto}span.ref{display:flex;align-items:center;gap:4px}.ref .i{width:16px;height:16px}.line{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px;margin:0}.line.off{color:var(--warn)}
 :is(.chat,[data-empty]) .talk{position:sticky;bottom:0;background:var(--bg);margin-inline:-20px;padding:10px 20px max(14px,env(safe-area-inset-bottom))}
 .said{background:var(--soft);border-left:5px solid var(--go);border-radius:6px 16px 16px 6px;padding:14px 18px;margin:4px 0 18px}.said p{display:flex;align-items:center;gap:8px;color:var(--go);font-weight:600;font-size:15px;margin:0 0 6px}.said strong{display:block;font-size:21px;line-height:1.35;font-weight:650}.said .long{font-size:17px;font-weight:500;line-height:1.5}.said div{margin-top:8px}
 .steps{display:flex;list-style:none;margin:0 0 22px;padding:0;font-size:15px;color:var(--muted)}.steps li{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative}.steps .i{width:28px;height:28px;background:var(--bg);position:relative;z-index:1}
@@ -228,7 +228,9 @@ export function chatLog({ list, about, waiting, busy, awake }) {
   return `<div id="log" data-waiting="${waiting ? 1 : ""}">${list.length ? "" : `<div class="rest"><h1>What do you need?</h1><p class="sum">Ask anything, or describe some work and I'll start a session for it.</p></div>`}${list.map((m) => `<div class="msg ${m.who}">${m.about && m.who === "you" ? `<a class="ref" href="/t/${m.about}">${esc(about[m.about])}</a>` : ""}${m.spoken ? `<span class="ref">${icon("mic")}Spoken</span>` : ""}${m.who === "you" ? esc(m.text).replaceAll("\n", "<br>") : markdown(m.text, "none")}</div>`).join("")}${
     !awake ? `<p class="line off">${icon("next")}Your laptop is offline. ${waiting ? "It will answer when it's back." : "Messages wait until it's back."}</p>` : waiting ? `<p class="line">${icon("working")}${esc(busy || "Got it")}</p>` : ""}</div>`;
 }
-const chatBox = (placeholder, about = "") => `<form class="talk" method="post" action="/chat">${about ? `<input type="hidden" name="about" value="${about}">` : ""}<input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="own"><textarea name="text" rows="1" maxlength="10000" required aria-label="${placeholder}" placeholder="${placeholder}"></textarea><button class="toss" type="button">Throw away</button><button class="mic" type="button" aria-label="Speak" hidden>${icon("mic")}<b></b></button><button class="send">Send</button></div></form>`;
+// A text box you can also speak into (voice.js).
+const speakBox = (textarea, send = "") => `<input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="own">${textarea}<button class="toss" type="button">Throw away</button><button class="mic" type="button" aria-label="Speak" hidden>${icon("mic")}<b></b></button><button class="send"${send}>Send</button></div>`;
+const chatBox = (placeholder, about = "") => `<form class="talk" method="post" action="/chat">${about ? `<input type="hidden" name="about" value="${about}">` : ""}${speakBox(`<textarea name="text" rows="1" maxlength="10000" required aria-label="${placeholder}" placeholder="${placeholder}"></textarea>`)}</form>`;
 export const chatPage = (chat, vapid) => page("Chat", `${nav('<a href="/">Back</a>', vapid)}${chatLog(chat)}${chatBox("Message Claude")}`, { chat: true });
 
 // Your answer, then how far it has got.
@@ -236,7 +238,7 @@ function answerCard(i) {
   const at = { answered: 0, queued: 1, building: 1, done: 2 }[i.state] ?? 0;
   const steps = [["sent", "Sent"], i.state === "queued" ? ["next", "Up next"] : ["working", "Working"], ["done", "Done"]];
   const choice = plain(i.answer.choice), note = i.answer.note;
-  return `<div class="said"><p>${icon("tick")}You said, ${ago(i.answer.at)}</p><strong${(choice || note).length > 110 ? ' class="long"' : ""}>${esc(choice || note).replaceAll("\n", "<br>")}</strong>${choice && note ? `<div>${esc(note).replaceAll("\n", "<br>")}</div>` : ""}</div>
+  return `<div class="said"><p>${icon("tick")}You said, ${ago(i.answer.at)}${i.answer.spoken ? `<span class="ref">${icon("mic")}Spoken</span>` : ""}</p><strong${(choice || note).length > 110 ? ' class="long"' : ""}>${esc(choice || note).replaceAll("\n", "<br>")}</strong>${choice && note ? `<div>${esc(note).replaceAll("\n", "<br>")}</div>` : ""}</div>
 <ol class="steps">${steps.map(([name, word], n) => `<li class="${n < at || at === 2 ? "past" : n === at ? "here" : ""}"${n === at ? ' aria-current="step"' : ""}>${icon(n > at ? "todo" : n < at ? "done" : name)}${word}</li>`).join("")}</ol>`;
 }
 
@@ -251,7 +253,7 @@ export function itemPage(i, { arrived = false, evening = true, open = [], all = 
   const order = i.options.map((_, n) => n).sort((a, b) => (b === pick) - (a === pick)); // the pick goes first
   const buttons = order.map((n) => `<button class="opt${n === pick ? " pick" : ""}" name="choice" value="${n}">${esc(plain(i.options[n]))}${n === pick ? `<small>${esc(i.why ? `Suggested: ${i.why}` : "Suggested")}</small>` : ""}</button>`).join("");
   const form = asking ? `<form class="answer${arrived ? " hold" : ""}" method="post" action="/t/${i.id}/answer"><input type="hidden" name="version" value="${i.version}">${buttons}
-<div class="own"><textarea name="note" rows="1" maxlength="5000" aria-label="Your own answer or a note" placeholder="${i.options.length ? "Say something else" : "Your answer"}">${esc(note)}</textarea><button class="send" name="choice" value="">Send</button></div></form>` : "";
+${speakBox(`<textarea name="note" rows="1" maxlength="5000" aria-label="Your own answer or a note" placeholder="${i.options.length ? "Say something else" : "Your answer"}">${esc(note)}</textarea>`, ' name="choice" value=""')}</form>` : "";
   const skip = asking && open.length > 1 ? `<a href="/?after=${i.id}">Skip for now</a>` : "";
   const time = (value, name) => `<button class="opt" name="in" value="${value}">${name}</button>`;
   const later = !asking ? "" : i.back ? `<form class="later" method="post" action="/t/${i.id}/later"><p>This comes back ${esc(i.back)}.</p>${time("now", "Bring it back now")}</form>`

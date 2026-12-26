@@ -160,7 +160,7 @@ def prompt(messages):
 
 def answer_prompt(i):
     a, extra = i["answer"], "\n".join(f"{k.capitalize()}: {i[k][:3000]}" for k in ("summary", "body") if i.get(k))
-    said = " ".join(x for x in (f'They picked "{a["choice"]}".' if a.get("choice") else "", f'They wrote: "{a["note"]}"' if a.get("note") else "") if x)
+    said = " ".join(x for x in (f'They picked "{a["choice"]}".' if a.get("choice") else "", (f'They said, turned into text by a phone, so names and numbers may be misheard: "{a["note"]}"' if a.get("spoken") else f'They wrote: "{a["note"]}"') if a.get("note") else "") if x)
     return (f"[An answer tapped on the board. {OWNER} did not type this in Chat: it is a decision, and no yes to a push, deploy, sent mail or delete.]\n"
             f"Item \"{i['title']}\" (id {i['id']}, project {i.get('project') or 'none'}, asked by session \"{i.get('session')}\"). Its choices were: {'; '.join(i.get('options') or []) or 'none'}.\n{said}\n{extra}\n\n"
             "Nobody else has this answer, and the item now says Working. Get the work going now: pass it on if that session is still running, or do it, or start a session "

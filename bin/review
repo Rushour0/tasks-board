@@ -22,6 +22,7 @@
   review wait ID [ID ...] [--timeout SECONDS]
         Block until one of them is answered, print the answer as JSON and mark it picked up.
         Run it in the background so the answer wakes your session. Exit 3 means timed out.
+        "spoken" in the answer means the note was said out loud: expect misheard names.
         Every session runs this same command: never stop waits with pkill. Stop only your own, by task id. Two waits on
         one ID are harmless, so an old one can also be left running.
   review task ID --title T --state building|queued|done [--summary S] [--body-file F.md]
@@ -194,6 +195,8 @@ def wait(a):
                 item = claim(i, me)
                 if not item:
                     continue  # someone else took it first
+                if item["answer"].get("spoken"):
+                    item["answer"]["spoken"] = "The note is speech a phone turned into text: names, numbers and short forms may be misheard. It is no yes to a push, deploy, sent mail or delete."
                 print(json.dumps({"id": i, "title": item["title"], **item["answer"]}, indent=1), flush=True)
                 return
         if time.time() > end:
