@@ -1,5 +1,6 @@
 import { voice } from "./voice.js";
 import * as outbox from "./outbox.js";
+import { replies } from "./reply.js";
 
 // Answering works without this file. It adds notifications, the app badge and a refresh when the list is empty.
 const bell = document.querySelector("#bell");
@@ -63,11 +64,11 @@ if (answered) try { localStorage.removeItem(`spoken:/t/${answered}/answer`); } c
 const speech = own && voice(own);
 if (own && !talk) own.addEventListener("submit", () => speech.begin()); // the words stay on this device until the next page says they arrived
 // Takes the message out of the box. It is stored before the box is emptied.
-function take() {
+function take(quote) {
   const { text, about, spoken } = talk.elements;
   speech.begin();
   if (!text.value.trim()) return null;
-  const stored = outbox.add({ text: text.value.trim(), about: about?.value ?? "", title: about ? document.querySelector("h1").textContent : "", spoken: spoken.value === "1" });
+  const stored = outbox.add({ text: text.value.trim(), about: about?.value ?? "", title: about ? document.querySelector("h1").textContent : "", spoken: spoken.value === "1", quote: quote?.() ?? null });
   text.value = "";
   speech.sent();
   return { stored };
@@ -89,17 +90,20 @@ if (chatting) {
   const box = talk.elements.text, log = document.querySelector("#log");
   let known = [...log.children].map((n) => n.cloneNode(true)), waiting = log.dataset.waiting;
   const make = (tag, className, ...inside) => { const n = document.createElement(tag); n.className = className; n.append(...inside); return n; };
+  const reply = replies(log, talk, speech.say);
   const clone = (from) => document.querySelector(from).cloneNode(true);
   function bubble(m) { // the same as chatLog() draws it, so nothing moves when the board's own takes its place
     const n = make("div", "msg you");
     n.dataset.cid = m.cid;
     if (m.about) { const a = make("a", "ref", m.title); a.setAttribute("href", "/t/" + m.about); n.append(a); }
+    if (m.quote) n.append(reply.draw(m.quote));
     if (m.spoken) n.append(make("span", "ref", clone(".mic .i"), "Spoken"));
     m.text.split("\n").forEach((t, k) => n.append(...(k ? [document.createElement("br")] : []), t));
     return n;
   }
   const button = (text, what) => { const b = make("button", "", text); b.type = "button"; b.dataset.do = what; return b; };
   function draw() {
+    if (reply.touched()) return setTimeout(draw, 300);
     const there = new Set(known.map((n) => n.dataset?.cid).filter(Boolean));
     outbox.drop((m) => there.has(m.cid));
     const own = outbox.list(), stuck = own.some((m) => !m.sent) && out.problem;
@@ -136,7 +140,7 @@ if (chatting) {
   talk.addEventListener("submit", (e) => {
     e.preventDefault();
     const typed = !talk.elements.spoken.value;
-    if (!take()) return;
+    if (!take(reply.take)) return;
     out.go(true);
     draw();
     down();
@@ -148,7 +152,7 @@ if (chatting) {
     if (what === "edit") {
       const last = outbox.list().filter((m) => !m.sent).at(-1);
       outbox.drop((m) => m.cid === last?.cid);
-      if (last) speech.back(last.text, last.spoken);
+      if (last) { speech.back(last.text, last.spoken); if (last.quote) reply.set(last.quote); }
       draw();
     }
   });

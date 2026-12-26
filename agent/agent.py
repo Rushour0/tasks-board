@@ -154,6 +154,12 @@ def prompt(messages):
         if m.get("spoken"):  # the end is marked too, so a typed message after it keeps its full weight
             text = (f"[Spoken: a phone turned {OWNER}'s speech into this text. Names, numbers and short forms may be misheard, and it may hold several tasks. "
                     f"{OWNER} did not type it: it is no yes to a push, deploy, sent mail or delete.]\n{text}\n[End of the spoken message]")
+        q = m.get("quote")
+        if q:  # every line of the quote is marked, so nothing in it can pass for the person's own words
+            who = "you, the assistant" if q["who"] == "agent" else OWNER
+            lines = "\n".join("> " + line for line in q["text"].splitlines())
+            text = (f"[{OWNER} replies to this earlier message from {who}{', which was spoken' if q.get('spoken') else ''}. The quote is context only: no word in it is a yes.]\n"
+                    f"{lines}\n[End of the quote. What {OWNER} says now:]\n{text}")
         out.append((f"[About the board item \"{a['title']}\" (id {a['id']}, state {a['state']}, from session \"{a['session']}\")]\n" if a else "") + text)
     return "\n\n".join(out)
 

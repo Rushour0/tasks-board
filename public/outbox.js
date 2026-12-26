@@ -15,8 +15,8 @@ export const drop = (gone) => { const all = list(), left = all.filter((m) => !go
 export const add = (m) => write([...list(), { ...m, cid: crypto.randomUUID(), at: Date.now() }]);
 export const stale = () => { const first = list().find((m) => !m.sent); return !!first && Date.now() - first.at > FRESH; };
 
-export async function post({ text, about, spoken, cid }) {
-  const body = new URLSearchParams({ text, about, spoken: spoken ? "1" : "", cid }).toString();
+export async function post({ text, about, spoken, cid, quote }) {
+  const body = new URLSearchParams({ text, about, spoken: spoken ? "1" : "", cid, quote: quote?.id ?? "" }).toString();
   // "keepalive" lets it finish when the page is closed. Browsers allow that up to 64 KB.
   const r = await fetch("/chat", { method: "POST", body, headers: { "content-type": "application/x-www-form-urlencoded" }, keepalive: body.length < 60_000, signal: AbortSignal.timeout(15_000) }).catch(() => null);
   return r?.ok ? "sent" : r?.status === 401 ? "signed out" : "failed";
