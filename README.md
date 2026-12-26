@@ -26,7 +26,7 @@ on your phone, so you can answer with a tap and the work carries on.
 
 | One question | Everything | Chat |
 |---|---|---|
-| <img src="docs/question.png" width="240" alt="A question with a suggested answer"> | <img src="docs/board.png" width="240" alt="Lists of what needs you, what is being worked on, what is next and what is done"> | <img src="docs/chat.png" width="240" alt="A chat message that started new work"> |
+| <img src="docs/question.png" width="240" alt="A question with a suggested answer"> | <img src="docs/board.png" width="240" alt="Lists of what needs you, what is being worked on, what waits and what was done today"> | <img src="docs/chat.png" width="240" alt="A chat message that started new work"> |
 
 ## Install
 
@@ -152,7 +152,8 @@ port. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says 
 
 `test/voice.py` tries the mic with a pretend microphone, `test/send.py` tries bad connections, `test/reply.py` tries replies, and
 `test/home.py` and `test/fit.py` check the home page: its three views, and that it never scrolls up and down. `test/look.py` checks that dark text can be read,
-that nothing big is bright in dark mode, and that every corner is one of four sizes. `test/top.py` checks that the three views start at the same line.
+that nothing big is bright in dark mode, and that every corner is one of four sizes. `test/top.py` checks that the three views start at the same line, and
+`test/numbers.py` that every number is what its list holds.
 They all need an
 empty board and run like `test/swipe.py`.
 

@@ -47,7 +47,7 @@ try:
     it = api("GET", "items/a")
     check("the session still sees an open question and no answer", it["state"] == "review" and it["answer"] is None and it["history"] == [])
     everything = page("/all")
-    check("it waits under Up next", everything.index('id="lane2"') < everything.index('href="/t/a"') < everything.index('id="lane3"') and "Back " in everything)
+    check("it is under Waiting", everything.index('id="lane2"') < everything.index('href="/t/a"') < everything.index('id="lane3"') and "Back " in everything)
     ask("a", title="Question a, reworded"); check("a changed text does not bring it back early", "Question a" not in page("/").split("<h1>")[1][:60] and api("GET", "items/a")["back"])
     later("a", **{"in": "now"}); check("it can be brought back at once", not api("GET", "items/a")["back"])
     for value, hour, days in (("tonight", 20, 0), ("morning", 9, 0 if datetime.datetime.now().hour < 5 else 1)):

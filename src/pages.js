@@ -106,8 +106,8 @@ main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:0;z-index:
 .machines ul{list-style:none;margin:0;padding:0}.machines li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid var(--line)}.machines li div{display:grid;justify-items:start;gap:2px;min-width:0}.machines li strong{font-weight:600}.machines li a{flex:none;text-decoration:none;display:flex;align-items:center;min-height:44px;color:var(--go);font-weight:600;font-size:15px}:where(.asleep li){opacity:.6}
 @media (min-width:1000px){.machines ul{display:grid;grid-template-columns:repeat(3,1fr);gap:0 24px}}
 .right{display:flex;gap:18px;white-space:nowrap}nav .go{gap:6px;color:var(--go);font-weight:600}.nextq{margin-top:12px;min-height:50px;text-align:center;text-decoration:none}
-.wide main{max-width:1320px}.tabs{position:sticky;top:0;z-index:2;background:var(--bg);display:grid;grid-template-columns:repeat(var(--n),1fr);gap:6px;padding:8px 0;margin-bottom:6px}
-.tabs a{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;gap:0 6px;min-height:58px;border-radius:var(--r-m);font-size:14px;text-align:center}.tabs .i{width:20px;height:20px}.tabs b{font-size:17px;line-height:20px;color:var(--ink)}.tabs span{grid-column:1/-1}
+.wide main{max-width:1320px}.tabs{position:sticky;top:0;z-index:2;background:var(--bg);display:grid;align-items:stretch;grid-template-columns:repeat(var(--n),1fr);gap:6px;padding:8px 0;margin-bottom:6px}
+.tabs a{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:start;padding-top:9px;gap:0 6px;min-height:58px;border-radius:var(--r-m);font-size:14px;text-align:center}.tabs .i{width:20px;height:20px}.tabs b{font-size:17px;line-height:20px;color:var(--ink)}.tabs span{grid-column:1/-1}
 .tabs a.on{background:var(--soft);color:var(--go);font-weight:600}
 .lanes{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -20px;padding:0 20px 20px;scroll-padding:20px;scrollbar-width:none;align-items:flex-start;flex:1}
 .only{margin:4px 0 8px}.only label{display:flex;align-items:center;gap:10px}.only label span{color:var(--muted);font-size:15px}.only select{flex:1;max-width:280px;min-height:46px;font:600 16px system-ui;color:inherit;background:var(--soft);border:0;border-radius:var(--r-m);padding:0 12px}
@@ -133,7 +133,7 @@ ${Array.from({ length: 8 }, (_, n) => `.projects:has(#p${n}:checked) #panel${n}{
 @container (max-height:300px){.circles span{display:none}.circles :is(label,a){width:44px}.circles i{width:40px;height:40px;font-size:15px}.now h2{-webkit-line-clamp:1}}
 .dots{display:flex;justify-content:center;min-height:0}.dots a{display:grid;place-items:center;width:34px;min-height:36px}.dots a::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.4}.dots a[aria-current]::before{background:var(--go);opacity:1}
 .sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
-.lane{flex:0 0 100%;scroll-snap-align:start;display:grid;gap:10px}.lane h2{display:flex;align-items:center;gap:8px;margin:8px 0 2px}.lane.ask h2,.lane.working h2{color:var(--go)}
+.lane{flex:0 0 100%;scroll-snap-align:start;display:grid;gap:10px}.lane h2{display:flex;align-items:center;gap:8px;margin:8px 0 2px}.lane.ask h2,.lane.working h2{color:var(--go)}.lane h3{display:flex;gap:8px;margin:10px 0 0;font-size:15px;font-weight:600}.lane h3:first-of-type{margin-top:0}.lane h3 span{color:var(--muted);font-weight:400}
 .card{display:grid;gap:8px;padding:14px 16px;border-radius:var(--r-m);background:var(--soft);text-decoration:none;font-size:16px}.card strong{font-weight:600;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .card.review{background:none;border:2px solid var(--go)}.card .ans{font-weight:500}.card .ans>span{-webkit-line-clamp:1}
 @media (min-width:1000px){.lane{flex:1 1 0}.tabs{display:none}}
@@ -223,25 +223,45 @@ const initials = (name) => name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("
 const project = (name, more = "") => (name ? `<span class="proj" style="--h:${hue(name)}"><i aria-hidden="true">${esc(initials(name))}</i>${esc(name)}${more}</span>` : "");
 
 // Side by side: swipe on a phone, all four at once on a wide screen.
-const card = (i) => `<a class="card ${i.back ? "queued" : i.state}" href="/t/${i.id}">${project(i.project)}<strong>${esc(i.title || i.id)}</strong>${i.answer && i.state !== "review" ? `<span class="ans">${icon("tick")}<span>${esc(said(i.answer))}</span></span>` : ""}${i.back ? `<span class="ans">${icon("next")}<span>Back ${esc(i.back)}</span></span>` : ""}</a>`;
+const card = (i) => `<a class="card ${i.back ? "queued" : i.state}" href="${esc(i.href ?? `/t/${i.id}`)}">${project(i.project)}<strong>${esc(i.title || i.id)}</strong>${i.answer && i.state !== "review" ? `<span class="ans">${icon("tick")}<span>${esc(said(i.answer))}</span></span>` : ""}${i.back ? `<span class="ans">${icon("next")}<span>Back ${esc(i.back)}</span></span>` : ""}</a>`;
 const SHOWN = 6;
-const LANES = {
-  ask: ["Needs you", "Nothing needs you.", (l) => l.filter((i) => i.state === "review" && !i.back).sort((a, b) => a.created - b.created)],
-  working: ["Working", "Nothing is being worked on.", (l) => l.filter((i) => i.state === "answered" || i.state === "building")],
-  next: ["Up next", "Nothing is waiting to start.", (l) => l.filter((i) => i.state === "queued" || (i.state === "review" && i.back))],
-  done: ["Done", "Nothing is finished yet.", (l) => l.filter((i) => i.state === "done").slice(0, 40)],
-};
-function lanes(all_, names, only) {
+const LANES = [["ask", "Needs you"], ["working", "Working"], ["next", "Waiting"], ["done", "Done today"]];
+const EARLIER = 300; // older finished tasks to list
+// When a task was finished. One from before the board kept that time (finished) counts as today's only if it was also made today: its last
+// change may be a later edit, and then nobody knows the day. "finishedBy" is its last change before such an edit.
+const doneAt = (i) => i.finished ?? i.finishedBy ?? i.updated;
+const doneToday = (i, midnight) => (i.finished ?? i.created) >= midnight;
+const byDone = (a, b) => doneAt(b) - doneAt(a);
+// What each lane holds. Every open task is in exactly one. "work" is what running() says, so Working is the same here and on the home page.
+function sort(items, work, midnight) {
+  const open = items.toSorted((a, b) => b.updated - a.updated), at = (state) => (i) => state.includes(i.state) && !work.some((w) => w.task?.id === i.id);
+  const done = items.filter((i) => i.state === "done").sort(byDone);
+  return {
+    ask: open.filter((i) => i.state === "review" && !i.back).sort((a, b) => a.created - b.created),
+    working: work.map((w) => w.task ?? { id: "", href: w.href, state: "building", project: w.project, title: w.title }),
+    next: [["Back later", open.filter((i) => i.state === "review" && i.back)], ["Started", open.filter(at(["answered", "building"]))], ["Not started", open.filter(at(["queued"]))]],
+    done: done.filter((i) => doneToday(i, midnight)), earlier: done.filter((i) => !doneToday(i, midnight)),
+  };
+}
+function lanes(all, work, only, midnight, off) {
   const count = {};
-  for (const i of all_) if (i.project && i.state !== "done") count[i.project] = (count[i.project] ?? 0) + 1;
-  const names_ = [...new Set(all_.map((i) => i.project).filter(Boolean))].sort((a, b) => (count[b] ?? 0) - (count[a] ?? 0) || a.localeCompare(b));
-  if (!names_.includes(only)) only = "";
-  const items = only ? all_.filter((i) => i.project === only) : all_;
-  const filter = names_.length > 1 ? `<form class="only" action="/all"><label><span>Project</span><select name="project"><option value="">All projects</option>${names_.map((n) => `<option${n === only ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label><noscript><button>Show</button></noscript></form>` : "";
-  const recent = items.toSorted((a, b) => b.updated - a.updated);
-  const all = names.map((k) => ({ k, name: LANES[k][0], none: LANES[k][1], list: LANES[k][2](recent) }));
-  return `${filter}<nav class="tabs" style="--n:${all.length}" aria-label="Lanes">${all.map((l, n) => `<a href="#lane${n}">${icon(l.k)}<b>${l.list.length}</b><span>${l.name}</span></a>`).join("")}</nav>
-<div class="lanes">${all.map((l, n) => `<section id="lane${n}" class="lane ${l.k}"><h2>${icon(l.k)}${l.name}</h2>${l.list.slice(0, SHOWN).map(card).join("") || `<p class="muted">${l.none}</p>`}${l.list.length > SHOWN ? `<details class="older"><summary>${l.list.length - SHOWN} more</summary>${l.list.slice(SHOWN).map(card).join("")}</details>` : ""}</section>`).join("")}</div>`;
+  for (const i of all) if (i.project && i.state !== "done") count[i.project] = (count[i.project] ?? 0) + 1;
+  const names = [...new Set(all.map((i) => i.project).filter(Boolean))].sort((a, b) => (count[b] ?? 0) - (count[a] ?? 0) || a.localeCompare(b));
+  const mine = (l) => (only ? l.filter((i) => i.project === only) : l);
+  const filter = names.length > 1 ? `<form class="only" action="/all"><label><span>Project</span><select name="project"><option value="">All projects</option>${names.map((n) => `<option${n === only ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label><noscript><button>Show</button></noscript></form>` : "";
+  const l = sort(mine(all), mine(work), midnight);
+  const more = (list, name, shown = "") => (list.length ? `<details class="older${shown}"><summary>${name}</summary>${list.map(card).join("")}</details>` : "");
+  const cards = (list) => list.slice(0, SHOWN).map(card).join("") + more(list.slice(SHOWN), `${list.length - SHOWN} more`);
+  const none = (text) => `<p class="muted">${text}</p>`;
+  const waiting = l.next.filter(([, list]) => list.length);
+  const show = {
+    ask: [l.ask.length, cards(l.ask) || none("Nothing needs you.")],
+    working: [l.working.length, cards(l.working) || none(off ? "Laptop offline." : "Nothing is being worked on.")],
+    next: [waiting.reduce((n, [, list]) => n + list.length, 0), waiting.map(([name, list]) => `<h3>${name}<span>${list.length}</span></h3>${cards(list)}`).join("") || none("Nothing is waiting.")],
+    done: [l.done.length, (cards(l.done) || none("Nothing finished today.")) + more(l.earlier.slice(0, EARLIER), `${l.earlier.length} earlier`, " earlier") + (l.earlier.length > EARLIER ? none(`The last ${EARLIER} earlier ones are listed.`) : "")],
+  };
+  return `${filter}<nav class="tabs" style="--n:${LANES.length}" aria-label="Lanes">${LANES.map(([k, name], n) => `<a href="#lane${n}">${icon(k)}<b>${show[k][0]}</b><span>${name}</span></a>`).join("")}</nav>
+<div class="lanes">${LANES.map(([k, name], n) => `<section id="lane${n}" class="lane ${k}"><h2>${icon(k)}${name}</h2>${show[k][1]}</section>`).join("")}</div>`;
 }
 // The open Claude sessions, machine by machine. Only to look at.
 function machinesFold(machines, items) {
@@ -256,12 +276,17 @@ function machinesFold(machines, items) {
   return `<details class="machines"><summary><span>Sessions</span><span class="n">${open} open</span></summary><div class="list">${machines.map((m) => `<section${m.online ? "" : ' class="asleep"'}><h2>${esc(m.name)}<small>${m.online ? `Online, updated ${ago(m.seen)}` : `Asleep or offline. This is from ${ago(m.seen)}.`}</small></h2>
 ${m.sessions.length ? `<ul>${m.sessions.toSorted((a, b) => b.busy - a.busy || b.started - a.started).map((s) => row(s, m)).join("")}</ul>` : `<p class="muted">No open sessions.</p>`}${m.ended.length ? `<h3>Started from Chat, now closed</h3><ul>${m.ended.map((s) => `<li><div><strong>${esc(s.name)}</strong><span>Closed ${ago(s.ended)}</span></div></li>`).join("")}</ul>` : ""}</section>`).join("")}</div></details>`;
 }
-export const allPage = (items, vapid, only, machines = []) => page("Everything", nav('<a href="/">Back</a>', vapid, true) + lanes(items, ["ask", "working", "next", "done"], only) + machinesFold(machines, items), { count: items.filter((i) => i.state === "review" && !i.back).length, wide: true });
+export function allPage(items, vapid, only, machines = [], { midnight = 0 } = {}) {
+  if (!items.some((i) => i.project === only)) only = "";
+  // The sessions list is about machines, not one project, so a filter leaves it out.
+  return page("Everything", nav('<a href="/">Back</a>', vapid, true) + lanes(items, running(items, machines), only, midnight, isOff(machines)) + (only ? "" : machinesFold(machines, items)), { count: items.filter((i) => i.state === "review" && !i.back).length, wide: true });
+}
+const isOff = (machines) => machines.length > 0 && !machines.some((m) => m.online);
 // What is running now: the busy sessions, each with its newest task. A task can say Working long after its session stopped, so the
 // tasks alone are only used on a board that gets no sessions list.
 function running(items, machines) {
   const tasks = items.filter((i) => i.state === "building").sort((a, b) => b.updated - a.updated);
-  const row = (t, s) => ({ project: t?.project || s?.project || "", title: t?.title || s?.name || t?.id, note: t ? t.summary : "No task on the board yet", at: t?.updated ?? 0,
+  const row = (t, s) => ({ task: t, project: t?.project || s?.project || "", title: t?.title || s?.name || t?.id, note: t ? t.summary : "No task on the board yet", at: t?.updated ?? 0,
     href: t ? `/t/${t.id}` : s.chat ? `https://claude.ai/code/${s.chat}` : "/all" });
   if (!machines.length) return tasks.filter((t, n) => Date.now() - t.updated < 86400_000 && tasks.findIndex((o) => o.session === t.session) === n).map((t) => row(t));
   return machines.filter((m) => m.online).flatMap((m) => m.sessions).filter((s) => s.busy).map((s) => row(tasks.find((t) => t.session === s.name), s)).sort((a, b) => b.at - a.at);
@@ -277,7 +302,7 @@ const drop = (n) => (n ? ` data-drop="${n}"` : "");
 const picture = (i, n = 0) => `<img src="/f/${i.id}/${pictureOf(i)}" alt="" loading="lazy"${drop(n)}>`;
 // How many are not shown. app.js adds the ones it leaves out.
 const moreOf = (list, shown) => { const n = Math.max(0, list.length - shown); return `<a class="more-of" href="/all" data-more="${n}"${n ? "" : " hidden"}>${n} more</a>`; };
-const fact = (i, n = 0) => `<a class="fact" href="/t/${i.id}"${drop(n)}>${icon("done")}<span class="one">${esc(i.title || i.id)}</span>${time(i.updated)}</a>`;
+const fact = (i, n = 0) => `<a class="fact" href="/t/${i.id}"${drop(n)}>${icon("done")}<span class="one">${esc(i.title || i.id)}</span>${time(doneAt(i))}</a>`;
 
 // The three ways to look at it. The tiles come first; the others are a swipe or a dot away.
 function tilesView({ work, title, note, finished, today, later }) {
@@ -294,16 +319,16 @@ function projectsView({ work, finished }) {
     return `<div class="panel" id="panel${n}" style="--h:${hue(p)}">${now.slice(0, 3).map((w, k) => `<a class="now" href="${esc(w.href)}"${drop(k && 6 - k)}><span class="status building">${icon("working")}Working${w.at ? `, ${ago(w.at)}` : ""}</span><h2 class="two">${esc(w.title)}</h2>${w.note ? `<p class="two"${drop(9)}>${esc(w.note)}</p>` : ""}</a>`).join("") || `<div class="now"><h2>Nothing running</h2></div>`}${done.map((i, k) => fact(i, 7 - k * 3)).join("")}<a class="fact others" href="/all?project=${encodeURIComponent(p)}" data-drop="8">All of ${esc(p)}</a>${pic ? `<a class="look" href="/t/${pic.id}" aria-label="${esc(pic.title || pic.id)}" data-drop="6">${picture(pic)}</a>` : ""}</div>`;
   }).join("")}`;
 }
-function sessionsView({ work, title, note, finished, today }) {
-  const recent = finished.slice(0, 3), pic = recent.find(pictureOf), left = today - recent.length;
+function sessionsView({ work, title, note, finished, today, midnight }) {
+  const recent = finished.slice(0, 3), pic = recent.find(pictureOf), left = today - recent.filter((i) => doneToday(i, midnight)).length;
   return `<div class="head"><h2>${title}</h2>${moreOf(work, 12)}</div>${note ? `<p class="muted">${note}</p>` : ""}${work.slice(0, 12).map((w, n) => `<a class="row" href="${esc(w.href)}" data-row${drop(n && 40 - n)}>${badge(w.project || w.title)}<div><strong class="two">${esc(w.title)}</strong><p><span class="one">${esc(w.note)}</span>${w.at ? `<time>${ago(w.at)}</time>` : ""}</p></div></a>`).join("")}${
-    pic ? `<a class="hero" href="/t/${pic.id}">${picture(pic, 4)}<div class="fact">${icon("done")}<span class="one">${esc(pic.title || pic.id)}</span>${time(pic.updated)}</div></a>` : ""}${recent.filter((i) => i !== pic).map((i, n) => fact(i, pic || n ? 3 - n : 0)).join("")}${left > 0 ? `<a class="fact others" href="/all#lane3" data-drop="1">${left} more finished today</a>` : ""}`;
+    pic ? `<a class="hero" href="/t/${pic.id}">${picture(pic, 4)}<div class="fact">${icon("done")}<span class="one">${esc(pic.title || pic.id)}</span>${time(doneAt(pic))}</div></a>` : ""}${recent.filter((i) => i !== pic).map((i, n) => fact(i, pic || n ? 3 - n : 0)).join("")}${left > 0 ? `<a class="fact others" href="/all#lane3" data-drop="1">${left} more finished today</a>` : ""}`;
 }
 // Shown when no question is open. "midnight" is when today began on the person's clock.
-export function homePage(items, { sent, vapid, machines = [], midnight = 0 }) {
-  const work = running(items, machines), finished = items.filter((i) => i.state === "done").sort((a, b) => b.updated - a.updated);
-  const off = machines.length > 0 && !machines.some((m) => m.online);
-  const about = { work, finished, today: finished.filter((i) => i.updated >= midnight).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
+export function homePage(items, { sent, vapid, machines = [], midnight = 0, done = items }) {
+  const work = running(items, machines), finished = items.filter((i) => i.state === "done").sort(byDone);
+  const off = isOff(machines);
+  const about = { work, finished, midnight, today: done.filter((i) => i.state === "done" && doneToday(i, midnight)).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
     title: off ? "Laptop offline" : work.length ? `${work.length} ${work.length === 1 ? "session" : "sessions"} working` : "Nothing running", note: off ? `Last seen ${ago(machines[0].seen)}` : "" };
   const views = [["tiles", "Overview", tilesView], ["projects", "Projects", projectsView], ["sessions", "Sessions", sessionsView]];
   return page("Tasks", `${nav('<a href="/all">Everything</a>', vapid, true)}${toast(sent)}<h1 class="sr">Nothing needs you</h1><div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div><nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>${chatBox("Ask for something")}`, { empty: true });
@@ -329,11 +354,12 @@ function answerCard(i) {
 <ol class="steps">${steps.map(([name, word], n) => `<li class="${n < at || at === 2 ? "past" : n === at ? "here" : ""}"${n === at ? ' aria-current="step"' : ""}>${icon(n > at ? "todo" : n < at ? "done" : name)}${word}</li>`).join("")}</ol>`;
 }
 
-export function itemPage(i, { arrived = false, evening = true, open = [], all = [], sent = null, vapid = "", error = "", note = "" } = {}) {
+export function itemPage(i, { arrived = false, evening = true, open = [], all = [], machines = [], midnight = 0, sent = null, vapid = "", error = "", note = "" } = {}) {
   const asking = i.state === "review";
   const at = open.findIndex((o) => o.id === i.id);
   // A swipe moves to the neighbour in the same lane, in the order the lane shows.
-  const lane = Object.values(LANES).map((l) => l[2](all)).find((l) => l.some((o) => o.id === i.id)) ?? [];
+  const { ask, working, next: waiting, done, earlier } = sort(all, running(all, machines), midnight);
+  const lane = [ask, working.filter((o) => o.id), waiting.flatMap(([, l]) => l), [...done, ...earlier]].find((l) => l.some((o) => o.id === i.id)) ?? [];
   const here = lane.findIndex((o) => o.id === i.id);
   const near = [["prev", lane[here - 1]], ["next", lane[here + 1]]].map(([k, o]) => (o && here >= 0 ? ` data-${k}="/t/${o.id}"` : "")).join("");
   const pick = pickOf(i);

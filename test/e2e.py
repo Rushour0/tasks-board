@@ -147,7 +147,8 @@ try:
     t = http("GET", "/all?project=Board%20test", Cookie=cookie)[1].decode()
     check("the list can show one project", t.count('class="card ') == 1 and f'/t/{ID}"' in t)
     t = http("GET", "/all", Cookie=cookie)[1].decode()
-    check("the list shows my answer and where it stands", "Yes. go &lt;i&gt;on" in t and t.index('id="lane1"') < t.index(f'/t/{ID}"') < t.index('id="lane2"'))
+    # Working, or Waiting on a board that knows its sessions: none of them has this task.
+    check("the list shows my answer and where it stands", "Yes. go &lt;i&gt;on" in t and t.index('id="lane1"') < t.index(f'/t/{ID}"') < t.index('id="lane3"'))
     check("too late to undo once picked up", http("POST", f"/t/{ID}/undo", {"a": "1"}, Origin=BASE, Cookie=cookie)[0] == 409)
     cli(*ask, stdin=md)
     again = json.loads(http("GET", f"/api/items/{ID}", Authorization="Bearer " + PUB)[1])

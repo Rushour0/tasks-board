@@ -73,11 +73,18 @@ export class Board extends DurableObject {
     const data = JSON.parse(row.data);
     return { ...data, id, state: row.state, version: row.version, updated: row.updated, files, back: data.later > Date.now() ? clock(data.later, this.env) : "" };
   }
-  list() {
-    return this.sql.exec("SELECT id FROM items ORDER BY updated DESC LIMIT 300").toArray().map((r) => this.get(r.id));
+  // Every open task, however old, and the finished ones that changed last.
+  list(done = 300) {
+    return this.sql.exec("SELECT id FROM (SELECT id, updated FROM items WHERE state <> 'done' UNION ALL SELECT * FROM (SELECT id, updated FROM items WHERE state = 'done' ORDER BY updated DESC LIMIT ?)) ORDER BY updated DESC", done).toArray().map((r) => this.get(r.id));
+  }
+  // All finished tasks, with only what a count and a card need.
+  finished() {
+    const part = (k) => `json_extract(data, '$.${k}') AS ${k}`;
+    return this.sql.exec(`SELECT id, updated, ${["title", "project", "created", "finished", "finishedBy", "answer"].map(part).join(", ")} FROM items WHERE state = 'done'`).toArray()
+      .map((r) => ({ ...r, state: "done", back: "", answer: r.answer && JSON.parse(r.answer) }));
   }
   waiting() {
-    return waitingIn(this.list());
+    return waitingIn(this.list(0));
   }
   // Chat with the always-on assistant. who is "you" (only the signed-in page) or "agent".
   // "spoken" marks words a phone turned from speech into text: names can be wrong, and they are never a typed yes.
@@ -148,7 +155,7 @@ export class Board extends DurableObject {
   popups() {
     const since = Date.now() - 15 * 60_000;
     const rounds = Object.fromEntries(this.sql.exec("SELECT * FROM reminded").toArray().map((r) => [r.item, r]));
-    const all = this.list().filter((i) => i.state === "review").map((i) => ({ ...i, reminded: rounds[i.id]?.round === i.history.length ? rounds[i.id].at : 0 }));
+    const all = this.list(0).filter((i) => i.state === "review").map((i) => ({ ...i, reminded: rounds[i.id]?.round === i.history.length ? rounds[i.id].at : 0 }));
     const open = waitingIn(all);
     const reply = this.unread();
     return { all, open, fresh: open.filter((i) => Math.max(i.updated, i.reminded, i.later ?? 0) > since), reply: reply && reply.at > since ? reply : null };
@@ -235,6 +242,13 @@ export class Board extends DurableObject {
     const facts = input.facts ?? old?.facts ?? {};
     data.facts = Object.fromEntries(["tests", "size", "risk", "undo"].filter((k) => facts[k]).map((k) => [k, String(facts[k]).slice(0, 80)]));
     const state = input.state ?? old?.state ?? "review";
+    // The moment it was finished stays through later edits. Opened again, it gets a new one. A task finished before the board kept this
+    // has none: then "finishedBy" is its last change before the first edit.
+    if (state === "done") {
+      if (old?.state !== "done") data.finished = Date.now();
+      else if (old.finished) data.finished = old.finished;
+      else data.finishedBy = old.finishedBy ?? old.updated;
+    }
     if (state === "review" && old?.state === "review" && old.later) data.later = old.later; // a changed text does not bring it back early
     // "quiet" is for relabelling: the item keeps its place in the lists.
     return { item: this.save(id, state, data, input.quiet === true && old ? old.updated : undefined), asked: state === "review" && old?.state !== "review" };
@@ -501,15 +515,15 @@ async function handle(request, env, ctx) {
       if (parts[1] === "log") return html(chatLog(await board.chat(true)));
       return html(chatPage(await board.chat(true), vapid));
     }
-    if (url.pathname === "/all") return html(allPage(await board.list(), vapid, url.searchParams.get("project"), await board.machines()));
+    if (url.pathname === "/all") return html(allPage([...(await board.list(0)), ...(await board.finished())], vapid, url.searchParams.get("project"), await board.machines(), { midnight: dayAt(0, 0, env) }));
     if (url.pathname === "/") {
       const sent = ID.test(url.searchParams.get("sent") ?? "") ? await board.get(url.searchParams.get("sent")) : null;
       const all = await board.list(), open = waitingIn(all);
       const put = ID.test(url.searchParams.get("later") ?? "") ? all.find((i) => i.id === url.searchParams.get("later") && i.back) : null;
       const after = open.findIndex((i) => i.id === url.searchParams.get("after"));
       const at = after < 0 ? Number(url.searchParams.get("at")) || 0 : after + 1; // "at" is where the answered one stood
-      const item = open[at % open.length];
-      return html(item ? itemPage(item, { open, all, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines: await board.machines(), midnight: dayAt(0, 0, env) }));
+      const item = open[at % open.length], machines = await board.machines(), midnight = dayAt(0, 0, env);
+      return html(item ? itemPage(item, { open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines, midnight, done: await board.finished() }));
     }
     if (parts[0] === "f" && parts.length === 3) {
       return sendFile(request, board, parts[1], parts[2]);
@@ -519,7 +533,7 @@ async function handle(request, env, ctx) {
       if (!item) return html("No such item", 404);
       const show = async (more, status) => {
         const all = await board.list();
-        return html(itemPage(await board.get(item.id), { open: waitingIn(all), all, vapid, evening: wall(Date.now(), env).hour < 20, ...more }), status);
+        return html(itemPage(await board.get(item.id), { open: waitingIn(all), all, machines: await board.machines(), midnight: dayAt(0, 0, env), vapid, evening: wall(Date.now(), env).hour < 20, ...more }), status);
       };
       if (parts[2] === "undo" && request.method === "POST") {
         return (await board.undo(item.id)) ? go("/t/" + item.id) : show({ error: "Too late to undo: the session already has this answer. Tell it in its chat." }, 409);
