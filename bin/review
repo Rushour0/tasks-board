@@ -2,7 +2,7 @@
 """review: put things for {OWNER} on {BASE} and collect the answers.
 
   review ask ID --title Q --summary S --option A --option B --pick 1 --why W --research-file R.md
-             [--body-file F.md] [--image P ...]
+             [--tests T --size S --risk R --undo U] [--body-file F.md] [--image P ...]
         A question for {OWNER}. Sends a notification and prints the link. They see one question at a time and
         answer with one tap, so write it to be answered in ten seconds:
           --title    the question, plain words, 80 characters at most
@@ -13,6 +13,13 @@
           --research-file  what you checked before suggesting it: the evidence (files, numbers, tests), how two
                      or three good products handle the same thing if it is a product choice, the cost and risk of each option, and what
                      would change your mind. Link public sources. Say what you could not check. 300 characters or more.
+          --tests --size --risk --undo   for a change to code or a live page: four facts in a small box above the answers, so
+                     {OWNER} can say yes without opening the code. 32 characters each, plain words. One you leave out shows as
+                     "Not checked", so never guess. Leave all four out for a plain question: then there is no box.
+                       --tests "36 of 36 pass"      from the run you just did, in this form, or "No tests"
+                       --size "3 files, +42 -18"    from git diff --shortstat
+                       --risk "Slow on old phones"  the worst thing that could happen, or "Nothing found" if you looked
+                       --undo "Undo the merge"      the one step that brings the old version back
           --now P --proposed P   for any visual change: today's picture and the new one, same size and same data. The page
                      labels them "Now" and "Proposed" and puts them together. Repeat both for a second pair (phone, desktop).
                      One screen per picture: never paste two screens into one image. Show 2 pairs at most.
@@ -111,6 +118,10 @@ def project(a, who):
     return name
 
 
+FACTS = ("tests", "size", "risk", "undo")
+CHANGE = re.compile(r"\b(merge|deploy|ship|release|roll ?out|go(es)? live|put .* live)\b", re.I)
+
+
 def check_ask(a):
     """An ask that makes the person do the thinking is sent back to the session."""
     bad = []
@@ -126,6 +137,10 @@ def check_ask(a):
     if len({Path(p).name for p in now + new}) != len(now + new): bad.append("each picture needs its own file name")
     bad += [f"use --now or --proposed for {Path(p).name}: it looks like one side of a comparison"
             for p in a.image or [] if re.search(r"current|today|before|after|propos|compare|\bold\b|\bnew\b", Path(p).stem.replace("_", "-"), re.I)]
+    bad += [f"--{k} is 1 to 32 characters, or left out" for k in FACTS if getattr(a, k) is not None and not 1 <= len(getattr(a, k).strip()) <= 32]
+    n = re.fullmatch(r"(\d+) of (\d+) pass", a.tests or "")
+    if a.tests and a.tests != "No tests" and not (n and int(n[1]) <= int(n[2]) > 0):
+        bad.append('--tests is "36 of 36 pass" with the numbers from your run, or "No tests". Leave it out if you did not run them')
     if bad:
         sys.exit("review: not sent. Make it easier to answer (see review --help):\n  " + "\n  ".join(bad))
 
@@ -142,6 +157,10 @@ def publish(a, state):
     if state == "review":
         data.update(pick=a.pick - 1, why=a.why, research=Path(a.research_file).read_text())
         data.setdefault("body", "")
+        data["facts"] = {k: getattr(a, k).strip() for k in FACTS if getattr(a, k)}  # always sent, so old facts never stay on a new question
+        if not data["facts"] and CHANGE.search(" ".join([a.title, *a.option])):
+            print("review: sent, but this looks like a change to code or a live page. Ask again with --tests --size --risk --undo, "
+                  f"so {OWNER} can say yes without opening the code.", file=sys.stderr)
     if a.body_file:
         data["body"] = sys.stdin.read() if a.body_file == "-" else Path(a.body_file).read_text()
     if getattr(a, "option", None):
@@ -212,6 +231,7 @@ def main():
             c.add_argument("--option", action="append"); c.add_argument("--image", action="append")
             c.add_argument("--now", action="append"); c.add_argument("--proposed", action="append")
             c.add_argument("--pick", type=int); c.add_argument("--why"); c.add_argument("--research-file")
+            for k in FACTS: c.add_argument("--" + k)
         else:
             c.add_argument("--state", required=True, choices=["building", "queued", "done"])
     c = s.add_parser("wait"); c.add_argument("id", nargs="+"); c.add_argument("--timeout", type=float, default=43200); c.add_argument("--every", type=float, default=15)

@@ -56,6 +56,8 @@ dialog{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding
 .slide>*{margin:auto;max-width:100%;max-height:100%;object-fit:contain}.slide img{cursor:zoom-in}.zoomed .slide img{max-width:none;max-height:none;width:max(220vw,100%);cursor:zoom-out}
 /* A question that opened by itself may land under a finger: for a moment its answers cannot be pressed. */
 .hold{animation:hold .7s}@keyframes hold{0%,99%{pointer-events:none}}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:-4px 0 16px;padding:9px 14px;border:1px solid var(--line);border-radius:14px;font-size:15px;line-height:1.35}.facts dt{color:var(--muted)}.facts dd{margin:0;min-width:0;font-weight:600}
+.facts .good{color:var(--go)}.facts .risk{color:var(--warn)}.facts .none{color:var(--muted);font-weight:400}
 form.answer{margin-top:auto;display:grid;gap:10px}
 .opt{width:100%;min-height:56px;text-align:left;font-family:inherit;font-weight:600;font-size:17px;line-height:1.35;color:inherit;background:transparent;border:1.5px solid var(--line);border-radius:14px;padding:14px 18px;cursor:pointer}
 .opt.pick{background:var(--go);border-color:var(--go);color:var(--on-go);font-size:20px;padding:18px;border-radius:20px}
@@ -149,6 +151,15 @@ const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${
 // Where an item stands, as an icon and one word.
 const STATUS = { review: ["ask", "Needs you"], answered: ["sent", "Sent"], building: ["working", "Working"], queued: ["next", "Up next"], done: ["done", "Done"] };
 const status = (i) => `<span class="status ${i.state}">${icon(STATUS[i.state][0])}${STATUS[i.state][1]}</span>`;
+
+// Tests, size, risk and undo, for a change to code or a live page. A plain question has none of them and no box.
+function factsBox(facts = {}) {
+  if (!Object.keys(facts).length) return "";
+  const [, passed, all] = /^(\d+) of (\d+) pass$/.exec(facts.tests ?? "") ?? [];
+  const tests = !all ? "" : passed === all ? "good" : "risk";
+  const row = (name, text, look) => `<dt>${name}</dt><dd${text ? look && ` class="${look}"` : ' class="none"'}>${esc(text || "Not checked")}</dd>`;
+  return `<dl class="facts">${row("Tests", facts.tests, tests)}${row("Size", facts.size, "")}${row("Risk", facts.risk, /^(nothing|none)\b/i.test(facts.risk) ? "" : "risk")}${row("Undo", facts.undo, "")}</dl>`;
+}
 
 const KIND = { now: "Now", proposed: "Proposed" };
 const shot = (i, s) => `<a class="shot view ${s.kind}" href="/t/${i.id}/see/${s.file}" data-kind="${s.kind}" data-label="${KIND[s.kind]}"><b>${KIND[s.kind]}</b>${media(i.id, s.file, KIND[s.kind])}</a>`;
@@ -259,7 +270,7 @@ export function itemPage(i, { arrived = false, evening = true, open = [], all = 
   const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
   return page(i.title || i.id, `${nav(asking ? `<a href="/all">${at < 0 || open.length < 2 ? "Everything" : `${open.length} left`}</a>` : '<a href="/">Back</a>', vapid)}${toast(sent)}
-<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${talk}${next}${form}
+<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${factsBox(i.facts)}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${talk}${next}${form}
 <div class="folds">${fold(asking ? "Tell me more" : "Details", (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length });
 }
 

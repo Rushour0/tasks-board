@@ -4,7 +4,7 @@ import glob, hashlib, hmac, json, os, sys, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-BASE, CONF = "http://localhost:8799", Path.home() / ".config/review-board"
+BASE, CONF = os.environ.get("BASE", "http://localhost:8799"), Path.home() / ".config/review-board"
 PUB = (CONF / "publish.key").read_text().strip()
 COOKIE = hmac.new((CONF / "view.key").read_text().strip().encode(), b"tasks-board-session-v1", hashlib.sha256).hexdigest()
 exe = [f for f in glob.glob(os.path.expanduser("~/Library/Caches/ms-playwright/chromium_headless_shell-1208/*/*")) if os.path.basename(f) in ("chrome-headless-shell", "headless_shell")][0]
