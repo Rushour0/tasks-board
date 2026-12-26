@@ -151,7 +151,8 @@ port. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says 
 `test/demo.py` makes the pictures above again.
 
 `test/voice.py` tries the mic with a pretend microphone, `test/send.py` tries bad connections, `test/reply.py` tries replies, and
-`test/home.py` and `test/fit.py` check the home page: its three views, and that it never scrolls up and down. They all need an
+`test/home.py` and `test/fit.py` check the home page: its three views, and that it never scrolls up and down. `test/look.py` checks that dark text can be read,
+that nothing big is bright in dark mode, and that every corner is one of four sizes. They all need an
 empty board and run like `test/swipe.py`.
 
 ## Remove it
