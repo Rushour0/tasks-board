@@ -12,6 +12,8 @@ on your phone, so you can answer with a tap and the work carries on.
 - **Stop checking on Claude.** Your phone buzzes when a session needs you, and tapping the popup opens that question.
 - **Not now? Pick a time.** "Remind me later" puts a question away and brings it back with a popup.
 - **Decide in seconds.** One question at a time, with a suggested answer and the reason. The details are there if you want them.
+- **Say yes without opening the code.** A question about a change shows four facts above the answers: tests, size, what could go
+  wrong and how to undo it. Anything the session did not check says "Not checked".
 - **See everything in one place.** What needs you, what's being worked on, what's next and what's done, for all your projects.
 - **Start work from anywhere.** Type in Chat and Claude on your laptop picks it up. A tapped answer starts the work too, even when
   the session that asked has ended. This is off until you turn it on.
@@ -144,7 +146,8 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 
 Run `npm install` once. Then `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
 `uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py`, `test/hook.py`
-and `test/sessions.py` need no board. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
+and `test/sessions.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
+port. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
 `test/demo.py` makes the pictures above again.
 
 `test/voice.py` tries the mic with a pretend microphone, `test/send.py` tries bad connections, `test/reply.py` tries replies, and

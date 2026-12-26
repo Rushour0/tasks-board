@@ -231,6 +231,9 @@ export class Board extends DurableObject {
     // Pictures of a change: which one is today's and which is the proposal.
     data.shots = (Array.isArray(input.shots) ? input.shots : old?.shots ?? []).slice(0, 12)
       .filter((s) => FILE.test(s?.file ?? "") && ["now", "proposed"].includes(s.kind)).map((s) => ({ file: s.file, kind: s.kind, wide: s.wide === true }));
+    // What a reviewer checks first. An empty set takes the box away; a set with gaps shows them as "Not checked".
+    const facts = input.facts ?? old?.facts ?? {};
+    data.facts = Object.fromEntries(["tests", "size", "risk", "undo"].filter((k) => facts[k]).map((k) => [k, String(facts[k]).slice(0, 80)]));
     const state = input.state ?? old?.state ?? "review";
     if (state === "review" && old?.state === "review" && old.later) data.later = old.later; // a changed text does not bring it back early
     // "quiet" is for relabelling: the item keeps its place in the lists.

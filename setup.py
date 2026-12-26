@@ -20,6 +20,8 @@ RULES = """{start}
   Run `{bin}/review --help` for the commands.
 - Make each ask answerable in ten seconds: short question, 2 to 4 answers, always a suggested answer with its reason,
   and a research file with what you checked. Settle it yourself if an earlier answer covers it or it is easy to undo.
+- Asking about a change to code or a live page? Add the four facts: `--tests`, `--size`, `--risk`, `--undo`. Take them from the
+  real run and the real diff. Leave out what you did not check. A plain question needs none of them.
 - Judge product choices by one rule: the person thinks less and presses less. Keep confirmation for money, sends and deletes.
 - Keep the board current: `review ask` for what needs them, `review task` for what is building or up next,
   `review done` when finished. Run `review wait <id>` in the background so the answer wakes you.
