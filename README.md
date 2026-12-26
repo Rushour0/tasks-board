@@ -26,7 +26,7 @@ on your phone, so you can answer with a tap and the work carries on.
 
 | One question | Everything | Chat |
 |---|---|---|
-| <img src="docs/question.png" width="240" alt="A question with a suggested answer"> | <img src="docs/board.png" width="240" alt="Lists of what needs you, what is being worked on, what waits and what was done today"> | <img src="docs/chat.png" width="240" alt="A chat message that started new work"> |
+| <img src="docs/question.png" width="240" alt="A question with a suggested answer"> | <img src="docs/board.png" width="240" alt="Lists of what needs you, what is being worked on, what waits and what is done"> | <img src="docs/chat.png" width="240" alt="A chat message that started new work"> |
 
 ## Install
 

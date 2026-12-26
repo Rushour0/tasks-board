@@ -96,7 +96,7 @@ try:
             g.locator(".dots a").first.tap(); g.wait_for_timeout(700); check(f"{w}: a dot goes there too", (view(), on()) == ("tiles", 0), (view(), on()))
             n = c.new_page(); n.goto(BASE + "/"); n.wait_for_timeout(300)
             check(f"{w}: opened fresh, it starts on the tiles", n.evaluate("document.querySelector('.views').scrollLeft") == 0); n.close()
-            g.locator(".tiles .fin").tap(); g.wait_for_timeout(700); check(f"{w}: what finished opens the Done list", "/all" in g.url and g.locator(".tabs a.on").inner_text().endswith("Done today"), (g.url, g.locator(".tabs a.on").all_inner_texts())); g.goto(BASE + "/"); g.wait_for_timeout(300)
+            g.locator(".tiles .fin").tap(); g.wait_for_timeout(700); check(f"{w}: what finished opens the Done list", "/all" in g.url and g.locator(".tabs a.on").inner_text().endswith("Done"), (g.url, g.locator(".tabs a.on").all_inner_texts())); g.goto(BASE + "/"); g.wait_for_timeout(300)
             box = g.locator(".talk textarea").bounding_box(); check(f"{w}: the box is on the screen", box["y"] + box["height"] <= h, box)
             check(f"{w}: no script errors", not errs, errs)
             c.close()

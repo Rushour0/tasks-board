@@ -225,8 +225,8 @@ const project = (name, more = "") => (name ? `<span class="proj" style="--h:${hu
 // Side by side: swipe on a phone, all four at once on a wide screen.
 const card = (i) => `<a class="card ${i.back ? "queued" : i.state}" href="${esc(i.href ?? `/t/${i.id}`)}">${project(i.project)}<strong>${esc(i.title || i.id)}</strong>${i.answer && i.state !== "review" ? `<span class="ans">${icon("tick")}<span>${esc(said(i.answer))}</span></span>` : ""}${i.back ? `<span class="ans">${icon("next")}<span>Back ${esc(i.back)}</span></span>` : ""}</a>`;
 const SHOWN = 6;
-const LANES = [["ask", "Needs you"], ["working", "Working"], ["next", "Waiting"], ["done", "Done today"]];
-const EARLIER = 300; // older finished tasks to list
+const LANES = [["ask", "Needs you"], ["working", "Working"], ["next", "Waiting"], ["done", "Done"]];
+const LISTED = 1000; // cards in one group
 // When a task was finished. One from before the board kept that time (finished) counts as today's only if it was also made today: its last
 // change may be a later edit, and then nobody knows the day. "finishedBy" is its last change before such an edit.
 const doneAt = (i) => i.finished ?? i.finishedBy ?? i.updated;
@@ -240,7 +240,7 @@ function sort(items, work, midnight) {
     ask: open.filter((i) => i.state === "review" && !i.back).sort((a, b) => a.created - b.created),
     working: work.map((w) => w.task ?? { id: "", href: w.href, state: "building", project: w.project, title: w.title }),
     next: [["Back later", open.filter((i) => i.state === "review" && i.back)], ["Started", open.filter(at(["answered", "building"]))], ["Not started", open.filter(at(["queued"]))]],
-    done: done.filter((i) => doneToday(i, midnight)), earlier: done.filter((i) => !doneToday(i, midnight)),
+    done: [["Today", done.filter((i) => doneToday(i, midnight))], ["Earlier", done.filter((i) => !doneToday(i, midnight))]],
   };
 }
 function lanes(all, work, only, midnight, off) {
@@ -250,15 +250,13 @@ function lanes(all, work, only, midnight, off) {
   const mine = (l) => (only ? l.filter((i) => i.project === only) : l);
   const filter = names.length > 1 ? `<form class="only" action="/all"><label><span>Project</span><select name="project"><option value="">All projects</option>${names.map((n) => `<option${n === only ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label><noscript><button>Show</button></noscript></form>` : "";
   const l = sort(mine(all), mine(work), midnight);
-  const more = (list, name, shown = "") => (list.length ? `<details class="older${shown}"><summary>${name}</summary>${list.map(card).join("")}</details>` : "");
-  const cards = (list) => list.slice(0, SHOWN).map(card).join("") + more(list.slice(SHOWN), `${list.length - SHOWN} more`);
   const none = (text) => `<p class="muted">${text}</p>`;
-  const waiting = l.next.filter(([, list]) => list.length);
+  const cards = (list) => list.slice(0, SHOWN).map(card).join("") + (list.length > SHOWN ? `<details class="older"><summary>${list.length - SHOWN} more</summary>${list.slice(SHOWN, LISTED).map(card).join("")}${list.length > LISTED ? none(`Only the last ${LISTED} are listed.`) : ""}</details>` : "");
+  const groups = (all, empty) => { const some = all.filter(([, list]) => list.length); return [some.reduce((n, [, list]) => n + list.length, 0), some.map(([name, list]) => `<h3>${name}<span>${list.length}</span></h3>${cards(list)}`).join("") || none(empty)]; };
   const show = {
     ask: [l.ask.length, cards(l.ask) || none("Nothing needs you.")],
     working: [l.working.length, cards(l.working) || none(off ? "Laptop offline." : "Nothing is being worked on.")],
-    next: [waiting.reduce((n, [, list]) => n + list.length, 0), waiting.map(([name, list]) => `<h3>${name}<span>${list.length}</span></h3>${cards(list)}`).join("") || none("Nothing is waiting.")],
-    done: [l.done.length, (cards(l.done) || none("Nothing finished today.")) + more(l.earlier.slice(0, EARLIER), `${l.earlier.length} earlier`, " earlier") + (l.earlier.length > EARLIER ? none(`The last ${EARLIER} earlier ones are listed.`) : "")],
+    next: groups(l.next, "Nothing is waiting."), done: groups(l.done, "Nothing is finished yet."),
   };
   return `${filter}<nav class="tabs" style="--n:${LANES.length}" aria-label="Lanes">${LANES.map(([k, name], n) => `<a href="#lane${n}">${icon(k)}<b>${show[k][0]}</b><span>${name}</span></a>`).join("")}</nav>
 <div class="lanes">${LANES.map(([k, name], n) => `<section id="lane${n}" class="lane ${k}"><h2>${icon(k)}${name}</h2>${show[k][1]}</section>`).join("")}</div>`;
@@ -358,8 +356,8 @@ export function itemPage(i, { arrived = false, evening = true, open = [], all = 
   const asking = i.state === "review";
   const at = open.findIndex((o) => o.id === i.id);
   // A swipe moves to the neighbour in the same lane, in the order the lane shows.
-  const { ask, working, next: waiting, done, earlier } = sort(all, running(all, machines), midnight);
-  const lane = [ask, working.filter((o) => o.id), waiting.flatMap(([, l]) => l), [...done, ...earlier]].find((l) => l.some((o) => o.id === i.id)) ?? [];
+  const { ask, working, next: waiting, done } = sort(all, running(all, machines), midnight);
+  const lane = [ask, working.filter((o) => o.id), ...[waiting, done].map((g) => g.flatMap(([, l]) => l))].find((l) => l.some((o) => o.id === i.id)) ?? [];
   const here = lane.findIndex((o) => o.id === i.id);
   const near = [["prev", lane[here - 1]], ["next", lane[here + 1]]].map(([k, o]) => (o && here >= 0 ? ` data-${k}="/t/${o.id}"` : "")).join("");
   const pick = pickOf(i);
