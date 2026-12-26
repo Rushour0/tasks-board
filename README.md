@@ -15,6 +15,8 @@ on your phone, so you can answer with a tap and the work carries on.
 - **See everything in one place.** What needs you, what's being worked on, what's next and what's done, for all your projects.
 - **Start work from anywhere.** Type in Chat and Claude on your laptop picks it up. A tapped answer starts the work too, even when
   the session that asked has ended. This is off until you turn it on.
+- **Say it.** Tap the mic on the empty home page or in Chat and talk, also about several things at once. You see the words, can change
+  them, and send them with one tap. Chat has to be on for Claude to pick them up.
 - **Know what is running.** At the bottom of Everything is a list of the open Claude sessions on your laptop (with Chat on).
 
 | One question | Everything | Chat |
@@ -100,6 +102,16 @@ cd ~/tasks-board && git pull && python3 setup.py
 - Pushes, deploys, sent mail and deletes still need your yes in chat.
 - Never put secrets or customer data on the board. The command blocks common key formats, and nothing catches everything.
 
+## Where your voice goes
+
+- Your browser turns speech into text. The board gets only the text, and only when you tap Send. It never records or stores sound.
+- The browser may send the sound to its maker: Chrome sends it to Google, Safari can send it to Apple. Don't dictate anything you
+  would not want there.
+- Words you have not sent yet stay in that browser on that device, so a lost connection or a locked screen does not lose them.
+- A spoken message is marked "Spoken". Claude expects misheard names in it, and it never counts as your yes to a push, deploy, sent
+  mail or delete. Words from the mic on your keyboard look typed, and get no mark.
+- No mic button? That browser has no speech recognition. The mic on your keyboard works everywhere.
+
 ## Before you turn on Chat
 
 It lets your phone start work on your laptop, with no one there to approve each step. Anyone with your sign-in link can do the same.
@@ -122,13 +134,14 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 - Cloudflare's free plan has a daily storage limit shared by everything on your account. When it runs out, the page says when it is back.
 - One question gets one reminder after an hour, and none between 22:00 and 08:00. A time you pick yourself always holds.
 - Run Chat on one laptop only. With two, both would answer the same message.
+- The mic is not tested on a real iPhone. Some iOS 27 versions stop listening without a word (WebKit bug 321436). The page notices and says so.
 - iPhone shows notifications only after you add the page to your home screen.
 
 ## Test a change
 
 Run `npm install` once. Then `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
 `uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py`, `test/hook.py`
-and `test/sessions.py` need no board. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
+and `test/sessions.py` need no board. `test/voice.py` uses a pretend microphone and an empty board. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
 `test/demo.py` makes the pictures above again.
 
 ## Remove it

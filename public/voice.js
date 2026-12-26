@@ -53,7 +53,8 @@ export function voice(form) {
   const kept = (why) => (box.value.trim() ? `${why} Your words are kept. Tap the mic to carry on.` : `${why} Tap the mic to try again.`);
   const NOTHING = "I didn't hear anything. Tap the mic to try again.";
   const WRONG = {
-    "not-allowed": "The microphone is blocked for this site. Allow it in the site settings, next to the address, then tap the mic again.",
+    "not-allowed": matchMedia("(display-mode: standalone)").matches ? "The microphone is blocked. Hold the Tasks icon on your home screen, open App info, allow the microphone, then tap the mic again."
+      : "The microphone is blocked for this site. Allow it in the site settings, next to the address, then tap the mic again.",
     "audio-capture": "No microphone was found, or another app is using it.",
     "service-not-allowed": "This browser can't turn speech into text here. Use the mic on your keyboard.",
     "language-not-supported": "This browser can't turn your language into text here. Use the mic on your keyboard.",

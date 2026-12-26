@@ -34,7 +34,12 @@ def check(name, ok, more=""):
     print("ok  " if ok else "FAIL", name, "" if ok else more)
 
 
-inbox = lambda: api("GET", "messages?after=0")
+def inbox():  # the board hands out 20 at a time
+    out = []
+    while more := api("GET", f"messages?after={out[-1]['id'] if out else 0}"): out += more
+    return out
+
+
 RAMBLE = "Add a dark mode to the recipe site, and also the budget app shows the wrong total for March, oh and remind me on Friday to book the van"
 api("PUT", "items/done-1", {"state": "done", "project": "Recipe site", "title": "Search finds recipes by ingredient", "session": "Demo"})
 api("PUT", "items/done-2", {"state": "done", "project": "Budget app", "title": "The March total skips refunds", "session": "Demo"})
