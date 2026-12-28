@@ -135,7 +135,7 @@ whole conversation again.
 
 ## Files you send
 
-- They are kept on your board, behind your sign-in, for 30 days and up to 1 GB in all (the oldest go first). After that the message says
+- They are kept on your board, behind your sign-in, for 30 days and up to 250 MB in all (the oldest go first). After that the message says
   the file is gone. One you never sent goes after a day.
 - Your laptop keeps a private copy for Claude in `~/.config/review-board/files` and removes it after 30 days.
 - A video is seen as a few still pictures, without sound. That needs `ffmpeg` on the laptop.

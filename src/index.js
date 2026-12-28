@@ -17,7 +17,7 @@ const UNDO_MS = 8000; // sessions see an answer only after this, so a wrong tap 
 const DAY = 86400_000;
 const HOUR = 60 * 60_000;
 const FID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/; // a file sent with a message, named by the browser
-const KEEP_DAYS = 30, KEEP_BYTES = 1e9;
+const KEEP_DAYS = 30, KEEP_BYTES = 250e6; // a server that copies the whole database every day holds these bytes many times
 
 // What a file is, from its bytes alone: [type, the extensions that fit it]. Anything that reads as text is plain text, so SVG and HTML never run.
 const HARMLESS = "txt md csv tsv json log yaml yml toml ini".split(" ");
@@ -34,9 +34,7 @@ function sniff(b) {
   }
   if (at(0, "\x1a\x45\xdf\xa3")) return ["video/webm", ["webm"]];
   if (at(0, "%PDF-")) return ["application/pdf", ["pdf"]];
-  if (b.includes(0)) return null;
-  try { new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { return null; }
-  return ["text/plain", HARMLESS];
+  return ["text/plain", HARMLESS]; // if every byte of it reads as text: see takeUpload()
 }
 // A name that is safe in a header and on a disk, ending the way its content says.
 function cleanName(name, [type, fits]) {
@@ -101,10 +99,11 @@ export class Board extends DurableObject {
       CREATE TABLE IF NOT EXISTS reminded (item TEXT PRIMARY KEY, round INTEGER NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS pushlog (kind TEXT PRIMARY KEY, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS uploads (id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, w INTEGER NOT NULL, h INTEGER NOT NULL, at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, gone INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS uploads (id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, w INTEGER NOT NULL, h INTEGER NOT NULL, at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, gone INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS arriving (body TEXT PRIMARY KEY, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS attached (message INTEGER NOT NULL, upload TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (message, upload));
-      CREATE INDEX IF NOT EXISTS uploads_kept ON uploads (at, size, id) WHERE gone = 0;
-      CREATE INDEX IF NOT EXISTS uploads_unsent ON uploads (at, id) WHERE used = 0;`);
+      CREATE INDEX IF NOT EXISTS uploads_kept ON uploads (at, size, id, body) WHERE gone = 0;
+      CREATE INDEX IF NOT EXISTS uploads_unsent ON uploads (at, id, body) WHERE used = 0;`);
   }
   readsNow() { return this.reads; }
   // Every task as it is in storage, read once and then kept in memory. Open pages ask for the whole list every few seconds, and the
@@ -186,7 +185,7 @@ export class Board extends DurableObject {
     const row = this.sql.exec("SELECT quoted FROM quotes WHERE message = ?", id).toArray()[0], m = row && this.message(row.quoted);
     return m ? { ...m, files: files(m.id) } : null;
   }
-  // Files sent with messages and answers. The body sits in "files" and "parts" under the item "up:<id>".
+  // Files sent with messages and answers. The body sits in "files" and "parts" under an item "up:..." of its own.
   upload(id) {
     const u = this.sql.exec("SELECT * FROM uploads WHERE id = ?", id).toArray()[0];
     return u ? meta(u) : null;
@@ -198,28 +197,38 @@ export class Board extends DurableObject {
     for (const r of this.sql.exec("SELECT a.message, u.* FROM attached a CROSS JOIN uploads u ON u.id = a.upload WHERE a.message >= ? ORDER BY a.message, a.n", first).toArray()) by.set(r.message, [...(by.get(r.message) ?? []), meta(r)]);
     return by;
   }
-  putUpload(id, name, type, body, w, h) {
-    if (!this.upload(id)) this.ctx.storage.transactionSync(() => {
-      this.sql.exec("INSERT INTO uploads (id, name, type, size, w, h, at) VALUES (?, ?, ?, ?, ?, ?, ?)", id, name, type, body.byteLength, w, h, Date.now());
-      this.sql.exec("INSERT INTO files (item, name, type, body) VALUES (?, 'file', ?, ?)", "up:" + id, type, body.slice(0, PART));
-      for (let n = 1; n * PART < body.byteLength; n++) this.sql.exec("INSERT INTO parts (item, name, n, body) VALUES (?, 'file', ?, ?)", "up:" + id, n, body.slice(n * PART, (n + 1) * PART));
+  // A file arrives in parts, so that a big one never sits in memory whole. Each try has a place of its own ("body"); only a finished one
+  // gets a row in "uploads", and of two tries for the same id the first to finish stays.
+  putPart(body, n, bytes) {
+    if (n) return void this.sql.exec("INSERT INTO parts (item, name, n, body) VALUES (?, 'file', ?, ?)", body, n, bytes);
+    this.sql.exec("INSERT INTO arriving (body, at) VALUES (?, ?)", body, Date.now());
+    this.sql.exec("INSERT INTO files (item, name, type, body) VALUES (?, 'file', '', ?)", body, bytes);
+  }
+  dropBody(body) { for (const t of ["files", "parts"]) this.sql.exec(`DELETE FROM ${t} WHERE item = ?`, body); this.sql.exec("DELETE FROM arriving WHERE body = ?", body); }
+  putUpload(id, body, { name, type, size, w, h }) {
+    this.ctx.storage.transactionSync(() => {
+      if (this.upload(id)) return this.dropBody(body);
+      this.sql.exec("UPDATE files SET type = ? WHERE item = ? AND name = 'file'", type, body);
+      this.sql.exec("INSERT INTO uploads (id, name, type, size, w, h, at, body) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", id, name, type, size, w, h, Date.now(), body);
+      this.sql.exec("DELETE FROM arriving WHERE body = ?", body);
     });
     this.prune();
   }
-  // Files are kept for a month and up to 1 GB in all, the oldest going first. The row stays, so the message can say the file is gone.
+  bodyOf(id) { return this.sql.exec("SELECT body FROM uploads WHERE id = ? AND gone = 0", id).toArray()[0]?.body ?? ""; }
+  // Files are kept for a month and up to 250 MB in all, the oldest going first. The row stays, so the message can say the file is gone.
   // One that was never sent goes after a day, row and all.
   prune() {
     const test = this.env.FILE_DAYS || this.env.FILE_TOTAL, now = Date.now();
     if (!test && now - (this.pruned ?? 0) < HOUR) return;
     this.pruned = now;
-    const drop = (id) => { this.sql.exec("DELETE FROM files WHERE item = ?", "up:" + id); this.sql.exec("DELETE FROM parts WHERE item = ?", "up:" + id); };
     this.ctx.storage.transactionSync(() => {
-      for (const { id } of this.sql.exec("SELECT id FROM uploads WHERE used = 0 AND at < ?", now - DAY).toArray()) { drop(id); this.sql.exec("DELETE FROM uploads WHERE id = ?", id); }
+      for (const { body } of this.sql.exec("SELECT body FROM arriving WHERE at < ?", now - DAY).toArray()) this.dropBody(body); // cut off halfway
+      for (const { id, body } of this.sql.exec("SELECT id, body FROM uploads WHERE used = 0 AND at < ?", now - DAY).toArray()) { this.dropBody(body); this.sql.exec("DELETE FROM uploads WHERE id = ?", id); }
       const oldest = now - (Number(this.env.FILE_DAYS) || KEEP_DAYS) * DAY;
       let over = this.sql.exec("SELECT coalesce(sum(size), 0) AS n FROM uploads WHERE gone = 0").one().n - (Number(this.env.FILE_TOTAL) || KEEP_BYTES);
-      for (const u of this.sql.exec("SELECT id, size, at FROM uploads WHERE gone = 0 ORDER BY at, rowid").toArray()) {
+      for (const u of this.sql.exec("SELECT id, size, at, body FROM uploads WHERE gone = 0 ORDER BY at, rowid").toArray()) {
         if (u.at >= oldest && over <= 0) break;
-        drop(u.id); this.sql.exec("UPDATE uploads SET gone = 1 WHERE id = ?", u.id); over -= u.size;
+        this.dropBody(u.body); this.sql.exec("UPDATE uploads SET gone = 1 WHERE id = ?", u.id); over -= u.size;
       }
     });
   }
@@ -500,12 +509,49 @@ async function sendFile(request, board, item, name, more = {}) {
   return new Response(body.pipeThrough(new FixedLengthStream(to - from + 1)), { status: partial ? 206 : 200, headers });
 }
 
+// Reads a file part by part and saves each one at once: a small server has no room for a few big files in memory.
+async function takeUpload(request, board, id, q) {
+  if (await board.upload(id)) { await request.body?.cancel(); return json({ ok: true }); }
+  const body = "up:" + crypto.randomUUID(), text = new TextDecoder("utf-8", { fatal: true });
+  let part = new Uint8Array(PART), full = 0, n = 0, size = 0, kind;
+  const no = async (error, status) => { if (n) await board.dropBody(body); return json({ error }, status); };
+  const save = async () => {
+    const bytes = part.subarray(0, full);
+    kind ??= sniff(bytes);
+    if (kind?.[0] === "text/plain") { if (bytes.includes(0)) kind = null; else try { text.decode(bytes, { stream: true }); } catch { kind = null; } }
+    if (!kind) return false;
+    await board.putPart(body, n++, bytes.slice().buffer);
+    full = 0;
+    return true;
+  };
+  const wrong = "that kind of file can't be sent";
+  try {
+    for await (const chunk of request.body ?? []) {
+      size += chunk.byteLength;
+      if (size > MAX_FILE) return await no("file over 25 MB", 413);
+      for (let at = 0; at < chunk.byteLength; ) {
+        const some = chunk.subarray(at, at + PART - full);
+        part.set(some, full); full += some.byteLength; at += some.byteLength;
+        if (full === PART && !(await save())) return await no(wrong, 415);
+      }
+    }
+  } catch (e) { await no("", 400); throw e; } // the line was cut
+  if (!size) return json({ error: "empty file" }, 400);
+  if (full && !(await save())) return await no(wrong, 415);
+  if (kind[0] === "text/plain") try { text.decode(); } catch { return await no(wrong, 415); }
+  const said = request.headers.get("content-length");
+  if (said && Number(said) !== size) return await no("only part of the file arrived", 400);
+  const side = (k) => Math.min(100_000, Math.max(0, Math.round(Number(q.get(k)) || 0)));
+  await board.putUpload(id, body, { name: cleanName(q.get("name") ?? "", kind), type: kind[0], size, w: side("w"), h: side("h") });
+  return json({ ok: true });
+}
+
 // A file sent with a message. It is never cached, and only pictures and videos open in the page.
 async function sendUpload(request, board, id) {
   const u = FID.test(id ?? "") ? await board.upload(id) : null;
   if (!u || u.gone) return html("Not found", 404);
   const shown = /^(image|video)\//.test(u.type);
-  return sendFile(request, board, "up:" + id, "file", { "cache-control": SECURE["cache-control"], "content-disposition": `${shown ? "inline" : "attachment"}; filename="${u.name}"`,
+  return sendFile(request, board, await board.bodyOf(id), "file", { "cache-control": SECURE["cache-control"], "content-disposition": `${shown ? "inline" : "attachment"}; filename="${u.name}"`,
     ...(u.type === "text/plain" ? { "content-type": "text/plain; charset=utf-8" } : {}) });
 }
 
@@ -667,14 +713,7 @@ async function handle(request, env, ctx) {
       if (request.method === "GET" || request.method === "HEAD") return sendUpload(request, board, parts[2]);
       if (request.method !== "PUT" || !FID.test(parts[2])) return html("Not found", 404);
       if (Number(request.headers.get("content-length") ?? 0) > MAX_FILE) return json({ error: "file over 25 MB" }, 413);
-      const body = await request.arrayBuffer();
-      if (body.byteLength > MAX_FILE) return json({ error: "file over 25 MB" }, 413);
-      if (!body.byteLength) return json({ error: "empty file" }, 400);
-      const kind = sniff(new Uint8Array(body));
-      if (!kind) return json({ error: "that kind of file can't be sent" }, 415);
-      const side = (k) => Math.min(100_000, Math.max(0, Math.round(Number(url.searchParams.get(k)) || 0)));
-      await board.putUpload(parts[2], cleanName(url.searchParams.get("name") ?? "", kind), kind[0], body, side("w"), side("h"));
-      return json({ ok: true });
+      return takeUpload(request, board, parts[2], url.searchParams);
     }
     if (parts[0] === "chat") {
       if (request.method === "POST") {

@@ -2,7 +2,8 @@
 Usage: BASE=http://localhost:8799 python3 test/files_api.py
 Also reads src/index.js and asks SQLite how it would run the queries for files (no board needed for that).
 Pruning: start wrangler dev with --var FILE_DAYS:0.0002 --var FILE_TOTAL:3000000, then python3 test/files_api.py prune"""
-import hashlib, hmac, json, os, re, sqlite3, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+import hashlib, hmac, json, os, re, socket, sqlite3, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 BASE, CONF = os.environ.get("BASE", "http://localhost:8799"), Path.home() / ".config/review-board"
@@ -168,6 +169,29 @@ def answers():
     for i in [*made, "f-three"]: api("DELETE", "items/" + i)
 
 
+# A big file is saved part by part, so whatever goes wrong halfway may leave nothing that looks like a file.
+def parts():
+    PART = 1_900_000
+    late = b"a" * PART + b"\0" + b"a" * 10
+    check("a bad byte in a later part still refuses the file", put(late, "log.txt")[1] == 415 and put(b"a" * PART + b"\xff\xfe", "log.txt")[1] == 415)
+    cross = b"a" * (PART - 1) + "\u20ac".encode() + b"b" * 10
+    fid, s = put(cross, "log.txt")
+    check("a letter split over two parts is fine", s == 200 and get(fid)[2] == cross, s)
+    check("half a letter at the end is not", put(b"abc" + "\u20ac".encode()[:2], "log.txt")[1] == 415)
+    for size in (PART, 2 * PART, 2 * PART + 1):
+        body = PNG + os.urandom(size - len(PNG)); fid, s = put(body)
+        check(f"{size} bytes come back whole", s == 200 and get(fid)[2] == body and laptop(fid)[2] == body, s)
+    fid, body = str(uuid.uuid4()), PNG + os.urandom(6_000_000)
+    u = urllib.parse.urlparse(BASE); c = socket.create_connection((u.hostname, u.port), timeout=20)
+    c.sendall((f"PUT /chat/files/{fid}?name=a.png HTTP/1.1\r\nHost: {u.netloc}\r\nOrigin: {BASE}\r\nCookie: {COOKIE}\r\nContent-Length: {len(body)}\r\n\r\n").encode() + body[:4_500_000])
+    time.sleep(1); c.close(); time.sleep(1)
+    check("cut off halfway: no file, and a message can't name it", get(fid)[0] == 404 and send("half", [fid])[0] == 409, get(fid)[0])
+    check("sent again it is whole", put(body, fid=fid)[1] == 200 and get(fid)[2] == body)
+    fid = str(uuid.uuid4())
+    with ThreadPoolExecutor(3) as p: got = list(p.map(lambda _: put(body, fid=fid)[1], range(3)))
+    check("three tries at the same moment leave one whole file", got == [200] * 3 and get(fid)[2] == body and laptop(fid)[2] == body, got)
+
+
 def prune():
     two = lambda: PNG + os.urandom(2_000_000)
     a = put(two(), "old.png")[0]; send("old", [a])
@@ -190,7 +214,7 @@ def plans():
     check("Chat's files: a range of attached's key, then uploads by key", re.search(r"SEARCH a .*message>\?", chat) and re.search(r"SEARCH u .*id=\?", chat) and "SCAN" not in chat, chat)
     quote = plan(one("SELECT u.* FROM attached"))
     check("one message's files: by key", "SCAN" not in quote, quote)
-    for q in ("SELECT id FROM uploads WHERE used = 0", "SELECT coalesce(sum(size)", "SELECT id, size, at FROM uploads"):
+    for q in ("SELECT id, body FROM uploads WHERE used = 0", "SELECT coalesce(sum(size)", "SELECT id, size, at, body FROM uploads"):
         p = plan(one(q))
         check(f"tidying up reads an index, not the table: {q[:30]}", "COVERING INDEX uploads_" in p, p)
     inbox = src[src.index("  inbox(after, machine) {"):src.index("  setBusy(")]
@@ -199,6 +223,6 @@ def plans():
     print("     ", chat)
 
 
-for part in ([prune] if sys.argv[1:] == ["prune"] else [plans, types, routes, chat, answers]): part()
+for part in ([prune] if sys.argv[1:] == ["prune"] else [plans, types, parts, routes, chat, answers]): part()
 print("FAILED" if fails else "ALL PASS", fails)
 sys.exit(bool(fails))
