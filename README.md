@@ -41,7 +41,7 @@ the board runs. The setup asks once, and suggests Cloudflare.
 |---|---|---|
 | Suits | Almost everyone | People who already run a small Linux server |
 | Cost | Free | What your server costs. On AWS about 9 to 13 USD a month ([prices](#what-a-server-costs)) |
-| Limits | [Free limits per day](#cloudflares-free-limits). A full day of use takes about 15% of them | None per day. One small machine, so nothing takes over when it is down |
+| Limits | [Free limits per day](#cloudflares-free-limits). A full day of use takes up to 16% of one | None per day. One small machine, so nothing takes over when it is down |
 | Upkeep | None | Yours: system updates, disk space, and a copy kept somewhere else |
 | You need | A free [Cloudflare](https://dash.cloudflare.com/sign-up) account with its email confirmed | A server that `ssh` can reach, and a domain on Cloudflare or a free Tailscale account |
 
@@ -291,7 +291,13 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 A day with one laptop, a phone and one Chat open for 24 hours each, 100 messages, 300 changed tasks and 300 opened pages, measured on a
 local board with 400 tasks on 28 December 2026 (`test/budget.py`):
 
-@@TABLE@@
+| What Cloudflare counts | Used in that day | Free limit per day | Share |
+|---|---|---|---|
+| Requests to the page | 15,185 | 100,000 | 15.2% |
+| Requests to its storage | 15,505 | 100,000 | 15.5% |
+| Rows read | 633,379 | 5,000,000 | 12.7% |
+| Rows written | 8,336 | 100,000 | 8.3% |
+| Time the storage is awake | 3 GB-s | 13,000 GB-s | under 0.1% |
 
 The limits are from Cloudflare's pages on [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) and
 [Workers](https://developers.cloudflare.com/workers/platform/limits/), and start again at 00:00 UTC. Each more session that waits for an

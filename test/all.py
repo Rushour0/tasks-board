@@ -1,7 +1,8 @@
 """Run test files, each on its own empty local board, and stop every program they started, also after Ctrl+C or a crash.
 Usage: python3 test/all.py             every test, 4 at a time
        python3 test/all.py home look   only these
-JOBS sets how many run at once, PORT the first port, LOGS a folder for what they print. Nothing here touches the live board."""
+JOBS sets how many run at once, PORT the first port, LOGS a folder for what they print.
+budget and server take several minutes each, and server needs Docker. Nothing here touches the live board."""
 import os, re, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -60,7 +61,8 @@ def one(name, port):
                     return name, False, "the local board did not start, see " + str(noise.name)
                 time.sleep(.3)
             python = ["uv", "run", "--with", "playwright==1.58.0", "python"] if "playwright" in test.read_text() else [sys.executable]
-            t = start([*python, str(test)], out, {**os.environ, "BASE": f"http://localhost:{port}", "PYTHONUNBUFFERED": "1", **({"TZ": ZONE} if name == "later" else {})})
+            env = {k: v for k, v in os.environ.items() if k not in ("PORT", "JOBS")}  # budget.py starts its own boards on its own ports
+            t = start([*python, str(test)], out, {**env, "BASE": f"http://localhost:{port}", "PYTHONUNBUFFERED": "1", **({"TZ": ZONE} if name == "later" else {}), **({"SECONDS": "60", "JOBS": "3"} if name == "budget" else {})})
             try:
                 code = t.wait(600)
             except subprocess.TimeoutExpired:
