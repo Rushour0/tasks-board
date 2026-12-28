@@ -44,7 +44,8 @@ Set up my own task board from https://github.com/Rushour0/tasks-board
    settings, which keys it makes, and what it puts online. Ask for my first name, and wait for my OK.
 2. Leave Chat off unless I say yes. If I ask, explain that it lets my phone start work on this laptop, and that anyone with my
    sign-in link could do the same.
-3. Run: python3 setup.py --owner "<my name>" --chat no
+3. Ask if I want the "save usage" rules, and tell me what they say. Then run, with yes or no for my answer:
+   python3 setup.py --owner "<my name>" --chat no --save-usage yes
    It can take a few minutes. If Cloudflare opens in my browser, I will sign in myself.
 4. Never open, print or send the files in ~/.config/review-board, and never show my sign-in link. When the setup is done, tell me
    to run this in my own terminal and scan the code with my phone:
@@ -90,6 +91,29 @@ Running `python3 setup.py` again is always safe. It keeps your keys, your tasks 
 cd ~/tasks-board && git pull && python3 setup.py
 ```
 
+## Use less of your Claude plan
+
+A board makes it easy to keep many sessions going, and that can use up a weekly limit in days. The setup asks if you want a few more
+rules in your `CLAUDE.md`: at most 3 subagents at once, Sonnet for writing code, one slow timer per job, and fewer messages between
+sessions. To change your answer, run `python3 setup.py --save-usage no` (or `yes`).
+
+Rules can be forgotten. Settings hold better, and the setup does not touch these. To use them, add this to `~/.claude/settings.json`:
+
+```json
+{
+  "model": "opus",
+  "availableModels": ["opus", "sonnet", "haiku"],
+  "env": { "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet" }
+}
+```
+
+- `model` is what new sessions start on.
+- `availableModels` lists what may run at all. Leave out a model and sessions and subagents that ask for it get another one.
+- `CLAUDE_CODE_SUBAGENT_MODEL` is for subagents started without a named model. A session can still name another one from the list.
+
+Something still eats your limit? Look for a timer that runs twice, and for sessions that have been open for days: each turn reads the
+whole conversation again.
+
 ## How it works
 
 | Part | What it does |
@@ -97,7 +121,7 @@ cd ~/tasks-board && git pull && python3 setup.py
 | The page (`src`, `public`) | A small Cloudflare Worker with its own storage. Yours alone. |
 | `bin/review` | The command sessions use to ask, list, and wait for your answer. It refuses asks with no suggested answer or no research. |
 | `hooks/review-link.py` | Stops a session from ending on a question without a link to it. |
-| A section in `~/.claude/CLAUDE.md` | Tells every session how to use the board. |
+| A section in `~/.claude/CLAUDE.md` | Tells every session how to use the board, and how to save usage if you said yes. |
 | `agent/` (optional) | An always-on assistant behind the Chat box. It answers, passes messages and tapped answers to running sessions, starts new ones, and sends the list of open sessions: names and states, never messages or folder paths. |
 
 ## Rules it keeps
@@ -145,8 +169,8 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 ## Test a change
 
 Run `npm install` once. Then `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
-`uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py`, `test/hook.py`
-and `test/sessions.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
+`uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py`, `test/hook.py`,
+`test/setup.py` and `test/sessions.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
 port. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
 `test/demo.py` makes the pictures above again.
 

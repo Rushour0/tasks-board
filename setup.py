@@ -26,7 +26,18 @@ RULES = """{start}
 - Keep the board current: `review ask` for what needs them, `review task` for what is building or up next,
   `review done` when finished. Run `review wait <id>` in the background so the answer wakes you.
 - An answer on the board is {owner}'s decision. Pushes, deploys, sent mail and deletes still need their yes in chat.
-{end}
+{usage}{end}
+"""
+USAGE = """
+### Save usage
+
+- At most 3 subagents running at once per session, counting ones they start. Go over 3 only when {owner} says so in that session.
+- Subagents that write code run on Sonnet. Keep the bigger model for planning, coordinating and review. If Sonnet fails the same piece
+  twice, work out the cause and hand it a clearer task.
+- Timers: one per job, hourly unless {owner} asks for less. Look at the timer list before adding one and after a restart, and
+  delete doubles. Delete a timer when its job is over. When nothing is new, end the turn in one line.
+- Every message to another session wakes it with its whole conversation. Put what it must act on in one message. Send no thanks or
+  heads-ups.
 """
 
 
@@ -170,6 +181,7 @@ def main():
     p.add_argument("--owner", help="your first name"); p.add_argument("--domain", help="your own address, such as tasks.example.com")
     p.add_argument("--timezone"); p.add_argument("--name", help="the Worker's name on Cloudflare")
     p.add_argument("--chat", choices=["yes", "no"], help="the always-on assistant behind the Chat box")
+    p.add_argument("--save-usage", choices=["yes", "no"], help="also tell every Claude session how to use less of your plan")
     p.add_argument("--no-deploy", metavar="URL", help="write everything for a board that already runs at URL")
     p.add_argument("--link", action="store_true", help="show your private sign-in link again")
     p.add_argument("--uninstall", action="store_true")
@@ -199,15 +211,22 @@ def main():
     else:
         say("\nThe Chat box lets you start work on this laptop from your phone. Anyone holding your sign-in link could do the same.")
         chat = ask("Turn it on? yes or no", "yes" if old.get("chat") else "no").lower().startswith("y")
+    if a.save_usage: save = a.save_usage == "yes"
+    elif not sys.stdin.isatty(): save = old.get("save_usage", False)  # nobody to ask: add nothing new
+    else:
+        say("\nSeveral sessions at once can use up a week of your Claude plan in days. A few extra rules in your CLAUDE.md keep that down:\n"
+            "at most 3 subagents at once, Sonnet for writing code, and slow timers.")
+        save = ask("Add them? yes or no", "yes" if old.get("save_usage", True) else "no").lower().startswith("y")
     CONF.mkdir(parents=True, exist_ok=True); CONF.chmod(0o700)
     keys()
     if not (HERE / "node_modules").exists() and not a.no_deploy:
         say("Installing..."); run("npm", "ci", "--silent", check=True)
     url = (a.no_deploy or deploy(name, domain, timezone)).rstrip("/")
-    write(f, json.dumps({**old, "owner": owner, "url": url, "worker": name, "domain": domain, "timezone": timezone, "chat": chat, "bin": old.get("bin") or str(HERE / "bin")}, indent=2) + "\n")
+    write(f, json.dumps({**old, "owner": owner, "url": url, "worker": name, "domain": domain, "timezone": timezone, "chat": chat, "save_usage": save, "bin": old.get("bin") or str(HERE / "bin")}, indent=2) + "\n")
     for n in ("settings.json", "CLAUDE.md"): backup(CLAUDE / n)
     hook(True)
-    rules(RULES.format(start=START, end=END, owner=owner, url=url, bin=old.get("bin") or HERE / "bin"))
+    rules(RULES.format(start=START, end=END, owner=owner, url=url, bin=old.get("bin") or HERE / "bin",
+                       usage=USAGE.format(owner=owner) if save else ""))
     agent(chat, old.get("awake_on_battery", False))
     if not reachable(url):
         say(f"\n{url} does not answer yet. A new address can take a few minutes.")
