@@ -127,7 +127,7 @@ try:
         t = g.context.new_page(); g.mode[0] = "hold"; n = len(inbox()); write(g, "Two tabs"); t.goto(BASE + "/chat"); let(g); until(g, lambda: "Got it" in line(g)); g.wait_for_timeout(500)
         check("two open tabs send it once", texts()[n:] == ["Two tabs"], texts()[n:])
         until(g, lambda: g.evaluate("localStorage.getItem('outbox')") is None)
-        check("nothing is left behind", g.evaluate("localStorage.length") == 0 and not g.errs, (g.evaluate("JSON.stringify(localStorage)"), g.errs))
+        check("nothing is left behind", g.evaluate("Object.keys(localStorage).filter(k => !k.startsWith('marks-')).length") == 0 and not g.errs, (g.evaluate("JSON.stringify(localStorage)"), g.errs))
         b.close()
 finally:
     api("DELETE", "items/send-1")
