@@ -5,7 +5,7 @@ on your phone, so you can answer with a tap and the work carries on.
 
 <img src="docs/demo.gif" width="320" alt="A question arrives, one tap answers it, a swipe moves to the next one, and a chat message starts new work">
 
-*Made-up tasks.*
+*Made-up tasks.* [Watch the 43-second video](docs/demo.mp4) for a walk through each step.
 
 ## What it helps you with
 
