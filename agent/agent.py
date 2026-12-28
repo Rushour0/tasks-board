@@ -22,7 +22,7 @@ EVERY, TURN_LIMIT = float(os.environ.get("AGENT_EVERY", 4)), 30 * 60
 BEAT, MOST, WAIT = float(os.environ.get("AGENT_BEAT", 20)), 15, 12  # during a turn; between failed polls; for one answer
 LOOK, GRACE = float(os.environ.get("AGENT_LOOK", 15)), float(os.environ.get("AGENT_GRACE", 90))  # how often to look for answers; how long the session that asked has to take its own
 NAME = "Tasks chat"
-SESSIONS, USAGE = float(os.environ.get("AGENT_SESSIONS", 20)), float(os.environ.get("AGENT_USAGE", 600))  # usage: 0 never looks
+SESSIONS, USAGE = float(os.environ.get("AGENT_SESSIONS", 20)), float(os.environ.get("AGENT_USAGE", 300))  # usage: 0 never looks
 LOST = (OSError, http.client.HTTPException, ValueError)
 KEY = (CONF / "publish.key").read_text().strip()
 
@@ -102,7 +102,7 @@ def run(text, session):
         sent = None
         while True:
             try:
-                call("POST", "/api/agent", {"busy": busy[0]})
+                call("POST", "/api/agent", {"busy": busy[0], "machine": sessions.machine()["id"]})
                 sent = busy[0]
             except LOST:
                 pass

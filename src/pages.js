@@ -121,6 +121,7 @@ main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:0;z-index:
 .pic{grid-row:span 2;height:clamp(168px,42cqh,248px);padding:0;overflow:hidden}.pic img{flex:1;min-height:0;width:100%;object-fit:cover;object-position:top}.pic span{margin:10px 14px 13px;font-size:16px;font-weight:600}.fin,.grid:not(:has(>.later:not([hidden]))) .pic,.grid:not(:has(>.pic:not([hidden]))) .later{grid-column:1/-1}
 .day{display:block;margin-top:16px}.rail{display:block;position:relative;height:3px;margin:0 11px;border-radius:var(--r-xs);background:var(--line)}.rail i{position:absolute;top:50%;width:22px;height:22px;margin:-11px;border-radius:50%;background:var(--soft)}.rail .i{display:block;width:22px;height:22px}.rail .end path{stroke:var(--soft)}.day small{display:flex;justify-content:space-between;margin-top:13px;font-size:13px}
 .use{grid-column:1/-1;min-height:0;gap:8px;color:inherit;text-decoration:none}section.use{margin:0 0 12px;gap:14px}.use h2{margin:0;font-size:20px}.acc{display:grid;grid-template-columns:88px 1fr auto;align-items:center;gap:12px;font-size:16px}.tile .acc b{margin:0;min-width:74px;text-align:right;font:600 15px/1.3 system-ui,sans-serif}.gauge{display:block;height:8px;border-radius:var(--r-xs);background:var(--line);overflow:hidden}.gauge i{display:block;height:100%;border-radius:var(--r-xs);background:var(--go)}.gauge.low i{background:var(--warn)}.use b.low{color:var(--warn)}.use .limit{display:grid;gap:5px}.use .limit .acc{grid-template-columns:1fr auto;gap:6px 12px}.use .limit .gauge{grid-area:2/1/auto/-1}.acc>small{grid-column:2/-1;text-align:right}
+nav:has(.left-line){flex-wrap:wrap;row-gap:0}nav .left-line{flex:0 0 100%;min-height:32px;gap:6px 14px;font-size:14px;white-space:nowrap;overflow:hidden}.left-line b{color:var(--ink);font-weight:600}.left-line b.low{color:var(--warn)}
 /* What waits for a typed yes. */
 .yes{flex:none;border:2px solid var(--go);border-radius:var(--r-m);padding:12px 14px;margin:4px 0 10px}.yes p{margin:0}.yes>a.two{margin:0 0 4px;text-decoration:none;color:var(--muted);font-size:15px;line-height:1.35}.yes .words{margin:0;overflow-wrap:anywhere;font-size:20px;line-height:1.3;font-weight:650;user-select:none;-webkit-user-select:none}.yes-box{display:flex;gap:8px;margin:10px 0 0}.word{flex:1;min-width:0;min-height:44px;font:inherit;font-size:16px;color:inherit;background:var(--soft);border:1.5px solid transparent;border-radius:var(--r-m);padding:0 14px}.yes-go{min-height:44px;font-family:inherit;font-weight:600;font-size:16px;line-height:1;color:var(--on-do);background:var(--do);border:0;border-radius:var(--r-m);padding:0 18px;cursor:pointer}
 #yes .yes{padding:8px 12px;margin:0 0 8px;border-width:1.5px}#yes .words{font-size:17px}#yes .words a{color:inherit;text-decoration:none}#yes .yes-box{margin-top:6px}.yes-more{display:flex;align-items:center;min-height:36px;color:var(--go);font-size:15px;font-weight:600;text-decoration:none}
@@ -179,9 +180,10 @@ const pickOf = (i) => (Number.isInteger(i.pick) ? i.pick : i.options.findIndex((
 const said = (a) => [plain(a.choice), a.note].filter(Boolean).join(". ");
 
 // Every page offers the next setup step (install, then notifications) until it is done. Question pages say why in a line of their own.
-const nav = (left, vapid, setup = false) => {
+// "machines" adds the line with what is left on the Claude accounts, on every page that does not show it already.
+const nav = (left, vapid, setup = false, machines = []) => {
   const buttons = `<button id="install" type="button" hidden>Install app</button><button id="bell" type="button" hidden data-key="${esc(vapid)}">${setup ? "Notify me" : "Turn on"}</button>`;
-  return `<nav>${left}<span class="right">${setup ? buttons : ""}<a href="/chat" class="go">${icon("chat")}Chat</a></span></nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
+  return `<nav>${left}<span class="right">${setup ? buttons : ""}<a href="/chat" class="go">${icon("chat")}Chat</a></span>${usageLine(machines)}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
 };
 const toast = (i) => (i?.back ? `<div class="toast" role="status"><span>Back ${esc(i.back)}</span><form method="post" action="/t/${i.id}/later"><button name="in" value="now">Undo</button></form></div>` : i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
 const ICONS = {
@@ -305,7 +307,7 @@ ${m.sessions.length ? `<ul>${m.sessions.toSorted((a, b) => b.busy - a.busy || b.
 export function allPage(items, vapid, only, machines = [], { midnight = 0 } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
-  return page("Everything", nav('<a href="/">Back</a>', vapid, true) + lanes(items, running(items, machines), only, midnight, isOff(machines)) + (only ? "" : machinesFold(machines, items)), { count: items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length, wide: true });
+  return page("Everything", nav('<a href="/">Back</a>', vapid, true, only ? [] : machines) + lanes(items, running(items, machines), only, midnight, isOff(machines)) + (only ? "" : machinesFold(machines, items)), { count: items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length, wide: true });
 }
 const isOff = (machines) => machines.length > 0 && !machines.some((m) => m.online);
 // What is running now: the busy sessions, each with its newest task. A task can say Working long after its session stopped, so the
@@ -367,14 +369,20 @@ const accounts = (machines) => {
   return [...best.values()].map((u) => ({ ...u, name: u.account ? u.account[0].toUpperCase() + u.account.slice(1) : "Claude", limits: u.limits.filter((l) => l.resets > Date.now()) }));
 };
 const bar = (left) => `<span class="gauge${left <= 20 ? " low" : ""}" aria-hidden="true"><i style="width:${left}%"></i></span>`;
-// The number that counts is the tightest limit for all models. The rest is a tap away.
+// The number that counts is the tightest limit for all models, named, so nobody has to guess which one it is. The rest is a tap away.
+const tightest = (u) => u.limits.filter((l) => !l.of).sort((a, b) => a.left - b.left)[0];
+const limitName = (l) => (l.kind === "session" ? "5 hours" : "Week");
+function usageLine(machines) {
+  const list = accounts(machines).map((u) => [u.name, tightest(u)]).filter(([, l]) => l).slice(0, 3);
+  return list.length ? `<a class="left-line" href="/usage"><span>Claude left</span>${list.map(([name, l]) => `<span>${esc(name)} <b${l.left <= 20 ? ' class="low"' : ""}>${l.left}%</b></span>`).join("")}</a>` : "";
+}
 function usageTile(machines) {
   const list = accounts(machines);
   if (!list.length) return "";
   const old = Date.now() - Math.min(...list.map((u) => u.at)) > 3600_000;
   return `<a class="tile use" href="/usage"${drop(22)}><span class="sr">Claude usage left</span>${list.slice(0, 3).map((u) => {
-    const all = u.limits.filter((l) => !l.of), left = Math.min(...all.map((l) => l.left));
-    return `<span class="acc"><span class="one">${esc(u.name)}</span>${all.length ? `${bar(left)}<b${left <= 20 ? ' class="low"' : ""}>${left}% left</b>` : "<small>Not known yet</small>"}</span>`;
+    const limit = tightest(u), left = limit?.left;
+    return `<span class="acc"><span><span class="one">${esc(u.name)}</span>${limit ? `<small>${limitName(limit)}</small>` : ""}</span>${limit ? `${bar(left)}<b${left <= 20 ? ' class="low"' : ""}>${left}% left</b>` : "<small>Not known yet</small>"}</span>`;
   }).join("")}${old ? `<small>From ${ago(Math.min(...list.map((u) => u.at)))}</small>` : ""}</a>`;
 }
 export function usagePage(machines, zone, vapid) {
@@ -384,7 +392,7 @@ export function usagePage(machines, zone, vapid) {
     return `${day(at) === day(Date.now()) ? "today" : day(at) === day(Date.now() + 86400_000) ? "tomorrow" : f({ weekday: "short", day: "numeric", month: "short" }).format(at)}, ${f({ hour: "numeric", minute: "2-digit" }).format(at)} ${name}`;
   };
   const list = accounts(machines);
-  return page("Claude usage", `${nav('<a href="/">Back</a>', vapid)}<h1>Claude usage left</h1>${list.map((u) => `<section class="tile use"><h2>${esc(u.name)}</h2>${u.limits.map((l) => `<div class="limit"><span class="acc"><span class="one">${l.kind === "session" ? "5 hours" : "Week"}${l.of ? `, ${esc(l.of)} only` : ""}</span>${bar(l.left)}<b${l.left <= 20 ? ' class="low"' : ""}>${l.left}% left</b></span><small>Full again ${clock(l.resets)}</small></div>`).join("") || "<p>Not known yet. The limits were reset since the last look.</p>"}<small>Checked ${ago(u.at)}</small></section>`).join("") || '<p class="sum">Nothing here yet. Your laptop sends this every 10 minutes while the assistant runs.</p>'}`);
+  return page("Claude usage", `${nav('<a href="/">Back</a>', vapid)}<h1>Claude usage left</h1>${list.map((u) => `<section class="tile use"><h2>${esc(u.name)}</h2>${u.limits.map((l) => `<div class="limit"><span class="acc"><span class="one">${limitName(l)}${l.of ? `, ${esc(l.of)} only` : ""}</span>${bar(l.left)}<b${l.left <= 20 ? ' class="low"' : ""}>${l.left}% left</b></span><small>${100 - l.left}% used. Full again ${clock(l.resets)}</small></div>`).join("") || "<p>Not known yet. The limits were reset since the last look.</p>"}<small>Checked ${ago(u.at)}</small></section>`).join("") || '<p class="sum">Nothing here yet. Your laptop sends this every 5 minutes while the assistant runs.</p>'}`);
 }
 // The three ways to look at it. The tiles come first; the others are a swipe or a dot away.
 function tilesView({ work, title, note, finished, today, later, machines, midnight, all }) {
@@ -429,7 +437,7 @@ export function chatLog({ list, about, waiting, busy, awake, marks = [] }) {
 // A text box you can also speak into (voice.js).
 const speakBox = (textarea, send = "") => `<input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="own">${textarea}<button class="toss" type="button">Throw away</button><button class="mic" type="button" aria-label="Speak" hidden>${icon("mic")}<b></b></button><button class="send"${send}>Send</button></div>`;
 const chatBox = (placeholder, about = "", more = "") => `<form class="talk" method="post" action="/chat">${more}${about ? `<input type="hidden" name="about" value="${about}">` : ""}${speakBox(`<textarea name="text" rows="1" maxlength="10000" required aria-label="${placeholder}" placeholder="${placeholder}"></textarea>`)}</form>`;
-export const chatPage = (chat, vapid) => page("Chat", `${nav(`<a href="/" class="back">${icon("back")}Back</a>`, vapid)}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", yesBar(chat.yes ?? []) + '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}<form id="yes-form" method="post" action="/yes"></form>`, { chat: true });
+export const chatPage = (chat, vapid) => page("Chat", `${nav(`<a href="/" class="back">${icon("back")}Back</a>`, vapid, false, chat.machines)}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", yesBar(chat.yes ?? []) + '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}<form id="yes-form" method="post" action="/yes"></form>`, { chat: true });
 
 // Your answer, then how far it has got.
 function answerCard(i) {
@@ -466,7 +474,7 @@ ${speakBox(`<textarea name="note" rows="1" maxlength="5000" aria-label="Your own
   const fold = (name, body, isOpen) => (body ? `<details${isOpen ? " open" : ""}><summary>${name}</summary><div class="body">${body}</div></details>` : "");
   const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
-  return page(i.title || i.id, `${nav(asking ? `<a href="/all">${at < 0 || open.length < 2 ? "Everything" : `${open.length} left`}</a>` : '<a href="/">Back</a>', vapid)}${toast(sent)}
+  return page(i.title || i.id, `${nav(asking ? `<a href="/all">${at < 0 || open.length < 2 ? "Everything" : `${open.length} left`}</a>` : '<a href="/">Back</a>', vapid, false, machines)}${toast(sent)}
 <div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${factsBox(i.facts)}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${talk}${next}${form}
 <div class="folds">${fold(asking ? "Tell me more" : "Details", (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length });
 }

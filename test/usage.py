@@ -65,12 +65,16 @@ with sync_playwright() as p:
     g.goto(BASE + "/usage"); check("and the page says why", "Nothing here yet" in g.locator("main").inner_text())
     personal, work = account("personal", ("session", "", 94, 4), ("week", "", 51, 27)), account("work", ("week", "", 12, 160), ("week", "Fable", 3, 160))
     report(personal, work, sessions=busy[:2]); g.goto(BASE + "/"); g.wait_for_timeout(300); rows = g.locator(".tile.use .acc")
-    check("the home page shows both accounts, the tightest limit for all models", [" ".join(t.split()) for t in rows.all_inner_texts()] == ["Personal 51% left", "Work 12% left"], rows.all_inner_texts())
+    check("the home page shows both accounts, the tightest limit for all models", [" ".join(t.split()) for t in rows.all_inner_texts()] == ["Personal Week 51% left", "Work Week 12% left"], rows.all_inner_texts())
     g_ = [(x["width"], x["height"]) for x in g.locator(".tile.use .gauge, .tile.use .gauge i").evaluate_all("l => l.map(e => ({ width: e.getBoundingClientRect().width, height: e.getBoundingClientRect().height }))")]
     check("the bars are thin and as long as the numbers", all(abs(h - 8) < .5 for _, h in g_) and abs(g_[1][0] / g_[0][0] - .51) < .02 and abs(g_[3][0] / g_[2][0] - .12) < .02, g_)
     check("little left is marked, the other is not", g.locator(".tile.use b.low").all_inner_texts() == ["12% left"]); OUT and g.screenshot(path=f"{OUT}/usage-home.png")
     g.locator(".tile.use").tap(); g.wait_for_url("**/usage"); text = g.locator("main").inner_text()
-    check("a tap shows every limit and when it is full again", all(t in text for t in ("5 hours", "94% left", "51% left", "Week, Fable only", "3% left", "Full again tomorrow", "Checked")), text); OUT and g.screenshot(path=f"{OUT}/usage-page.png")
+    check("a tap shows every limit and when it is full again", all(t in text for t in ("5 hours", "94% left", "51% left", "Week, Fable only", "3% left", "49% used. Full again tomorrow", "Checked")), text); OUT and g.screenshot(path=f"{OUT}/usage-page.png")
+    api("PUT", "items/q", {"project": "Recipe site", "title": "Which colour?", "state": "review", "options": ["Blue", "Red"], "pick": 0, "why": "w", "silent": True})
+    for where in ("/", "/t/q", "/chat", "/all"):
+        g.goto(BASE + where); g.wait_for_timeout(200); line = g.locator(".left-line"); check(f"{where} with a question open: the numbers are at the top, one tap from the details", " ".join(line.inner_text().split()) == "Claude left Personal 51% Work 12%" and line.get_attribute("href") == "/usage" and line.bounding_box()["y"] < 100, line.all_inner_texts()); OUT and g.screenshot(path=f"{OUT}/line{where.replace('/', '-')}.png")
+    api("DELETE", "items/q"); g.goto(BASE + "/"); check("the home page has them once", not g.locator(".left-line").count() and g.locator(".tile.use").count() == 1)
     report(account("personal", ("week", "", 40, 27), ago=1), machine="bbbbbbbbbbbb"); g.goto(BASE + "/"); check("two laptops, one account: the newest reading counts", "51% left" in rows.first.inner_text())
     report(account("personal", ("session", "", 0, -1), ("week", "", 51, 27), ago=3), account("<b>x</b>", ("week", "", 70, 27)), machine="bbbbbbbbbbbb"); report()
     g.goto(BASE + "/"); text = g.locator(".tile.use").inner_text(); check("a limit that was reset since does not count, an old reading says so, html stays text", "51% left" in text and "From 3 h" in text and "<b>x</b>" in text, text)

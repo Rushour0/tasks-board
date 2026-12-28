@@ -23,7 +23,7 @@ on your phone, so you can answer with a tap and the work carries on.
 - **Reply to one message.** Swipe a message in Chat to the right. On a computer, double-click it or press the up arrow in the empty box.
 - **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
   project at a time, or for every session with its latest note. At the bottom of Everything is a list of the open Claude sessions on your laptop (with Chat on).
-- **See how much Claude usage is left.** The home page shows it for each account. Tap it for every limit and when it is full again (with Chat on).
+- **See how much Claude usage is left.** The home page and the top of every other page show it for each account. Tap it for every limit and when it is full again (with Chat on).
 
 | One question | Everything | Chat |
 |---|---|---|
@@ -123,7 +123,7 @@ whole conversation again.
 | `bin/review` | The command sessions use to ask, list, and wait for your answer. It refuses asks with no suggested answer or no research. |
 | `hooks/review-link.py` | Stops a session from ending on a question without a link to it. |
 | A section in `~/.claude/CLAUDE.md` | Tells every session how to use the board, and how to save usage if you said yes. |
-| `agent/` (optional) | An always-on assistant behind the Chat box. It answers, passes messages and tapped answers to running sessions, starts new ones, and sends the list of open sessions: names and states, never messages or folder paths. Every 10 minutes it also sends how much is left on each Claude account, in percent. |
+| `agent/` (optional) | An always-on assistant behind the Chat box. It answers, passes messages and tapped answers to running sessions, starts new ones, and sends the list of open sessions: names and states, never messages or folder paths. Every 5 minutes it also sends how much is left on each Claude account, in percent. |
 
 ## Rules it keeps
 

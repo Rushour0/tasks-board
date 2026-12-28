@@ -128,12 +128,13 @@ export class Board extends DurableObject {
   // The laptop asks this every few seconds, which also tells us it is awake. Kept in memory: no storage used.
   inbox(after, machine) {
     this.alive = Date.now();
-    if (machine) (this.seen ??= {})[machine] = this.alive;
+    if (machine) (this.seen ??= {})[this.here = machine] = this.alive;
     return this.sql.exec("SELECT id, text, about, id IN (SELECT message FROM spoken) AS spoken FROM messages WHERE id > ? AND who = 'you' ORDER BY id LIMIT 20", after).toArray()
       .map((m) => ({ ...m, q: this.quoteOf(m.id) }))
       .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, quote: m.q && { who: m.q.who, text: m.q.text.slice(0, 6000), spoken: m.q.spoken === 1 }, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
   }
-  setBusy(text) { this.alive = Date.now(); this.busy = text; }
+  // Sent during a long turn, when nothing else calls. It has to keep the machine online too, or the page says "Laptop offline" while it works.
+  setBusy(text, machine = this.here) { this.alive = Date.now(); this.busy = text; if (machine) (this.seen ??= {})[machine] = this.alive; }
   chat(read) {
     const list = this.sql.exec("SELECT *, id IN (SELECT message FROM spoken) AS spoken, (SELECT cid FROM sent WHERE message = messages.id) AS cid FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse().map((m) => ({ ...m, quote: m.who === "you" ? this.quoteOf(m.id) : null }));
     const last = list.at(-1);
@@ -422,7 +423,7 @@ async function api(request, env, ctx, board, parts) {
   if (parts[1] === "push" && request.method === "GET") return json(await board.pushStatus());
   if ((parts[1] === "messages" || parts[1] === "agent") && request.method === "POST") {
     const input = await request.json().catch(() => ({}));
-    if (parts[1] === "agent") { await board.setBusy(String(input.busy ?? "").slice(0, 120)); return json({ ok: true }); }
+    if (parts[1] === "agent") { await board.setBusy(String(input.busy ?? "").slice(0, 120), MACHINE.exec(input.machine ?? "")?.[0]); return json({ ok: true }); }
     const text = String(input.text ?? "").trim().slice(0, 20000);
     if (!text) return json({ error: "empty" }, 400);
     await board.say("agent", text, String(Number(input.upto) || 0));
@@ -551,7 +552,7 @@ async function handle(request, env, ctx) {
         if (text) await board.say("you", text, ID.test(about) && (await board.get(about)) ? about : null, { spoken: form.get("spoken") === "1", cid, quote: Number(form.get("quote")) || 0 });
         return cid ? json({ ok: true }) : go("/chat");
       }
-      const open = await board.list(0), chat = { ...(await board.chat(true)), yes: open, marks: marks([...open, ...(await board.finished())], await board.machines()) };
+      const open = await board.list(0), machines = await board.machines(), chat = { ...(await board.chat(true)), yes: open, machines, marks: marks([...open, ...(await board.finished())], machines) };
       return html(parts[1] === "log" ? chatLog(chat) + yesBar(open) : chatPage(chat, vapid));
     }
     if (url.pathname === "/usage") return html(usagePage(await board.machines(), env.TIMEZONE || "UTC", vapid));
