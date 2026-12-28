@@ -4,6 +4,7 @@ import { replies } from "./reply.js";
 import * as files from "./files.js";
 import "./marks.js";
 import "./pick.js";
+import "./toast.js";
 import { keep, leave, restore } from "./keys.js";
 
 // Answering works without this file. It adds notifications, the app badge and a refresh when the list is empty.

@@ -199,7 +199,7 @@ try:
         # digits
         go("/t/q1"); answers("2")
         check("2 presses the second answer as it is drawn, the pick being first", answer("q1") == "Blue" and "sent=q1" in here(), (answer("q1"), here()))
-        check("with the same Undo as a tap", g.locator(".toast button").inner_text() == "Undo")
+        check("with the same Undo as a tap", g.locator(".toast form button").inner_text() == "Undo")
         question("q1"); go("/t/q1"); answers("1"); check("1 is the suggested one", answer("q1") == "Red", answer("q1"))
         for n, want in ((3, "C"), (4, "D"), (5, "E"), (6, "F")):
             question("q1", "BACDEF"); go("/t/q1"); answers(str(n))

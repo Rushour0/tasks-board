@@ -29,7 +29,7 @@ function keyList() {
   if (rows().length) { add(["↑", "↓", "k", "j"], "Move"); add(["Enter"], "Open"); }
   add(["/"], $("form.talk textarea") ? "Write a message" : "Go to Chat");
   for (const [key, [path, name]] of Object.entries(PAGES)) if (here !== path) add([key], name);
-  if ($("nav a.back")) add(["Esc"], "Close, or go back"); else if ($(".machines")) add(["Esc"], "Close");
+  if ($("nav a.back")) add(["Esc"], "Close, or go back"); else if ($(".machines, .toast")) add(["Esc"], "Close");
   add(["?"], "This list");
   return out;
 }
