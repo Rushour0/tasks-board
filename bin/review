@@ -26,6 +26,9 @@
           --image    other pictures, when nothing is being compared.
                      All three also take a short video (mp4, mov, webm; 25 MB at most). Use one when movement is the point.
         --body-file is folded under Details. Show an image inside it with ![caption](name.png).
+        --yes "Put the back button live"   for a release, a sent mail or a delete, on ask or task. A tap is never a yes for those. The
+                     board shows these exact words under "To say yes, type this in Chat" on the home page, on the task and above the box in Chat,
+                     until they are typed. The options are then only the other ways out: "Change something", "Not now". No --pick.
   review wait ID [ID ...] [--timeout SECONDS]
         Block until one of them is answered, print the answer as JSON and mark it picked up.
         Run it in the background so the answer wakes your session. Exit 3 means timed out.
@@ -128,9 +131,10 @@ def check_ask(a):
     bad = []
     if len(a.title) > 80: bad.append(f"--title is {len(a.title)} characters, 80 at most")
     if not a.summary or len(a.summary) > 160: bad.append("--summary is needed, 160 characters at most")
-    if not 2 <= len(a.option or []) <= 4: bad.append("give 2 to 4 --option")
+    if not (1 if a.yes else 2) <= len(a.option or []) <= 4: bad.append("give 1 to 4 --option next to --yes" if a.yes else "give 2 to 4 --option")
+    if a.yes and any(o.lower().startswith(("yes", "looks right", "go")) for o in a.option or []): bad.append("with --yes, an --option is another way out (\"Not now\", \"Change something\"): only the typed words are the yes")
     bad += [f"option is {len(o)} characters, 60 at most: {o}" for o in a.option or [] if len(o) > 60]
-    if not a.pick or not 1 <= a.pick <= len(a.option or []): bad.append("--pick is needed: the number of the option you suggest")
+    if not (a.yes and not a.pick) and (not a.pick or not 1 <= a.pick <= len(a.option or [])): bad.append("--pick is needed: the number of the option you suggest")
     if not a.why or len(a.why) > 160: bad.append("--why is needed: the reason for your pick, 160 characters at most")
     if not a.research_file or len(Path(a.research_file).read_text().strip()) < 300: bad.append("--research-file is needed: what you checked, 300 characters or more")
     now, new = a.now or [], a.proposed or []
@@ -156,12 +160,16 @@ def publish(a, state):
     if a.summary is not None:
         data["summary"] = a.summary
     if state == "review":
-        data.update(pick=a.pick - 1, why=a.why, research=Path(a.research_file).read_text())
+        data.update(pick=a.pick - 1 if a.pick else -1, why=a.why, research=Path(a.research_file).read_text())
         data.setdefault("body", "")
         data["facts"] = {k: getattr(a, k).strip() for k in FACTS if getattr(a, k)}  # always sent, so old facts never stay on a new question
         if not data["facts"] and CHANGE.search(" ".join([a.title, *a.option])):
             print("review: sent, but this looks like a change to code or a live page. Ask again with --tests --size --risk --undo, "
                   f"so {OWNER} can say yes without opening the code.", file=sys.stderr)
+    if a.yes is not None:
+        if len(a.yes) > 80 or (a.yes and len(a.yes.split()) < 2):
+            sys.exit("review: not sent. --yes is the exact words to type in Chat, 2 words or more, 80 characters at most, and names the thing: \"Put the back button live\"")
+        data["yes"] = a.yes
     if a.body_file:
         data["body"] = sys.stdin.read() if a.body_file == "-" else Path(a.body_file).read_text()
     if getattr(a, "option", None):
@@ -230,6 +238,7 @@ def main():
     for name in ("ask", "task"):
         c = s.add_parser(name)
         c.add_argument("id"); c.add_argument("--title", required=True); c.add_argument("--summary"); c.add_argument("--body-file"); c.add_argument("--project")
+        c.add_argument("--yes", metavar="WORDS", help="a release, a mail or a delete needs these exact words typed in Chat; the board shows them. An empty one takes them away")
         if name == "ask":
             c.add_argument("--option", action="append"); c.add_argument("--image", action="append")
             c.add_argument("--now", action="append"); c.add_argument("--proposed", action="append")

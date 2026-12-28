@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar } from "./pages.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 
 const device = (agent) => (/iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer");
@@ -97,6 +97,16 @@ export class Board extends DurableObject {
     if (cid) this.sql.exec("INSERT INTO sent (cid, message) VALUES (?, ?)", cid, id);
     if (quote && this.message(quote)) this.sql.exec("INSERT INTO quotes (message, quoted) VALUES (?, ?)", id, quote);
     if (who === "agent") this.busy = "";
+    if (who === "you" && !spoken) this.typedYes(text);
+  }
+  // Only the typed words themselves count, whatever the capitals, the quote marks or the full stop. The assistant still reads the message
+  // and does the work; this takes the request off the list, so that nobody types it twice.
+  typedYes(text) {
+    const plain = (t) => t.toLowerCase().replace(/["'“”‘’*.!]/g, "").replace(/\s+/g, " ").trim();
+    for (const i of this.list(0).filter((i) => needsYes(i) && plain(i.yes) === plain(text))) {
+      const { id, state, version: _v, updated: _u, files: _f, back: _b, ...data } = i;
+      this.save(id, state === "review" ? "building" : state, { ...data, typed: Date.now(), ...(state === "building" ? {} : { begun: Date.now() }) });
+    }
   }
   message(id) { return this.sql.exec("SELECT id, who, text, id IN (SELECT message FROM spoken) AS spoken FROM messages WHERE id = ?", id).toArray()[0]; }
   quoteOf(id) {
@@ -238,6 +248,10 @@ export class Board extends DurableObject {
     // Pictures of a change: which one is today's and which is the proposal.
     data.shots = (Array.isArray(input.shots) ? input.shots : old?.shots ?? []).slice(0, 12)
       .filter((s) => FILE.test(s?.file ?? "") && ["now", "proposed"].includes(s.kind)).map((s) => ({ file: s.file, kind: s.kind, wide: s.wide === true }));
+    // The exact words that have to be typed in Chat before this goes on (a release, a mail, a delete). "typed" is when they were.
+    data.yes = input.state === "done" ? "" : String(input.yes ?? old?.yes ?? "").trim().slice(0, 80);
+    if (data.yes) data.yesAt = input.yes === undefined ? old.yesAt : Date.now();
+    if (data.yes && old?.typed && input.yes === undefined) data.typed = old.typed;
     // What a reviewer checks first. An empty set takes the box away; a set with gaps shows them as "Not checked".
     const facts = input.facts ?? old?.facts ?? {};
     data.facts = Object.fromEntries(["tests", "size", "risk", "undo"].filter((k) => facts[k]).map((k) => [k, String(facts[k]).slice(0, 80)]));
@@ -515,8 +529,8 @@ async function handle(request, env, ctx) {
         if (text) await board.say("you", text, ID.test(about) && (await board.get(about)) ? about : null, { spoken: form.get("spoken") === "1", cid, quote: Number(form.get("quote")) || 0 });
         return cid ? json({ ok: true }) : go("/chat");
       }
-      const chat = { ...(await board.chat(true)), marks: marks([...(await board.list(0)), ...(await board.finished())], await board.machines()) };
-      return html(parts[1] === "log" ? chatLog(chat) : chatPage(chat, vapid));
+      const open = await board.list(0), chat = { ...(await board.chat(true)), yes: open, marks: marks([...open, ...(await board.finished())], await board.machines()) };
+      return html(parts[1] === "log" ? chatLog(chat) + yesBar(open) : chatPage(chat, vapid));
     }
     if (url.pathname === "/marks") return html(marksList(marks([...(await board.list(0)), ...(await board.finished())], await board.machines())));
     if (url.pathname === "/all") return html(allPage([...(await board.list(0)), ...(await board.finished())], vapid, url.searchParams.get("project"), await board.machines(), { midnight: dayAt(0, 0, env) }));

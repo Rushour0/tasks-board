@@ -120,6 +120,9 @@ main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:0;z-index:
 .work{grid-column:1/-1;min-width:0;background:var(--live);color:var(--on-live);min-height:0}.work h2{color:var(--live-title);font:650 24px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}.work p{margin:4px 0 0}.work>a{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}.work .head{margin-bottom:10px}.work time{color:inherit}.work>a .one{flex:1}.work>a .i{flex:none;color:inherit;opacity:.6}.work>.new .one{font-weight:650}.work>:is(.new,.ended) .i{color:var(--live-title);opacity:1}.work>.ended>:is(.one,time){opacity:.72}.work>.ended .i path{stroke:var(--live)}
 .pic{grid-row:span 2;height:clamp(168px,42cqh,248px);padding:0;overflow:hidden}.pic img{flex:1;min-height:0;width:100%;object-fit:cover;object-position:top}.pic span{margin:10px 14px 13px;font-size:16px;font-weight:600}.fin,.grid:not(:has(>.later:not([hidden]))) .pic,.grid:not(:has(>.pic:not([hidden]))) .later{grid-column:1/-1}
 .day{display:block;margin-top:16px}.rail{display:block;position:relative;height:3px;margin:0 11px;border-radius:2px;background:var(--line)}.rail i{position:absolute;top:50%;width:22px;height:22px;margin:-11px;border-radius:50%;background:var(--soft)}.rail .i{display:block;width:22px;height:22px}.rail .end path{stroke:var(--soft)}.day small{display:flex;justify-content:space-between;margin-top:13px;font-size:13px}
+/* Words that must be typed in Chat. */
+.yes{flex:none;border:2px solid var(--go);border-radius:var(--r-m);padding:12px 14px;margin:4px 0 10px}.yes p{margin:0}.yes-head{display:flex;align-items:center;gap:8px;color:var(--go);font-size:15px;font-weight:650}.yes>a.two{margin-top:4px;text-decoration:none;color:var(--muted);font-size:15px;line-height:1.35}.yes .words{margin:6px 0 0;font-size:20px;line-height:1.3;font-weight:650;user-select:none;-webkit-user-select:none}.yes .send{margin-top:10px;min-height:44px}
+#yes .yes{padding:8px 12px;margin:0 0 8px;border-width:1.5px}#yes .yes-head span{flex:none}#yes .yes-head a{color:var(--muted);font-weight:400;text-decoration:none}#yes .words{margin-top:1px;font-size:17px}.yes-more{display:flex;align-items:center;min-height:36px;color:var(--go);font-size:15px;font-weight:600;text-decoration:none}
 /* The other quiet marks (marks.js): the count in the bar with its list, the note above the box, and the circles. */
 .ev{display:flex;align-items:center;gap:10px;min-height:44px;text-decoration:none}.ev .i{flex:none;color:var(--go)}.ev .one{flex:1}.ev time{flex:none;font-size:14px;color:var(--muted)}#log .ev{min-height:32px;padding:0 4px;color:var(--muted);font-size:15px}#log .ev+.ev{margin-top:-8px}#log .ev.rest-of{justify-content:center;text-align:center;font-weight:600;color:var(--go)}
 nav .count{gap:8px;min-height:44px;font-weight:600}.count span{display:inline-flex;align-items:center;gap:3px}.count .i{width:20px;height:20px}.right:has(.count){gap:12px}nav>a{white-space:nowrap}@media (max-width:374px){.right:has(#bell:not([hidden])):has(.count:not([hidden])) .go:not(.off){font-size:0;gap:0}}
@@ -233,6 +236,16 @@ const hue = (name) => [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 36
 const initials = (name) => name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const project = (name, more = "") => (name ? `<span class="proj" style="--h:${hue(name)}"><i aria-hidden="true">${esc(initials(name))}</i>${esc(name)}${more}</span>` : "");
 
+// What waits for words typed in Chat: a release, a mail, a delete. A tap never counts for those, so the page says what to type and where.
+// A tapped answer given since then is another way out ("Not now"), so it ends the wait.
+export const needsYes = (i) => Boolean(i.yes) && !i.typed && i.state !== "done" && !i.back && !(i.answer?.at > i.yesAt);
+const oldest = (items) => items.filter(needsYes).sort((a, b) => a.updated - b.updated);
+const yesCard = (i, { title = true } = {}) => `<section class="yes" aria-label="To say yes, type this in Chat"><p class="yes-head">${icon("chat")}To say yes, type this in Chat</p>${title ? `<a class="two" href="/t/${i.id}">${esc(i.title || i.id)}</a>` : ""}<p class="words">${esc(i.yes)}</p><a class="send" href="/chat">Open Chat</a></section>`;
+// Above the box in Chat, where the words are typed. Always there, so that app.js can fill or empty it.
+export function yesBar(items) {
+  const list = oldest(items);
+  return `<div id="yes">${list.slice(0, 2).map((i) => `<div class="yes"><p class="yes-head"><span>Type this</span><a class="one" href="/t/${i.id}">${esc(i.title || i.id)}</a></p><p class="words">${esc(i.yes)}</p></div>`).join("")}${list.length > 2 ? `<a class="yes-more" href="/all">${list.length - 2} more waiting for a typed yes</a>` : ""}</div>`;
+}
 // Side by side: swipe on a phone, all four at once on a wide screen.
 const card = (i) => `<a class="card ${i.back ? "queued" : i.state}" href="${esc(i.href ?? `/t/${i.id}`)}">${project(i.project)}<strong>${esc(i.title || i.id)}</strong>${i.answer && i.state !== "review" ? `<span class="ans">${icon("tick")}<span>${esc(said(i.answer))}</span></span>` : ""}${i.back ? `<span class="ans">${icon("next")}<span>Back ${esc(i.back)}</span></span>` : ""}</a>`;
 const SHOWN = 6;
@@ -245,9 +258,10 @@ const doneToday = (i, midnight) => (i.finished ?? i.created) >= midnight;
 const byDone = (a, b) => doneAt(b) - doneAt(a);
 // What each lane holds. Every open task is in exactly one. "work" is what running() says, so Working is the same here and on the home page.
 function sort(items, work, midnight) {
-  const open = items.toSorted((a, b) => b.updated - a.updated), at = (state) => (i) => state.includes(i.state) && !work.some((w) => w.task?.id === i.id);
+  const open = items.filter((i) => !needsYes(i)).toSorted((a, b) => b.updated - a.updated), at = (state) => (i) => state.includes(i.state) && !work.some((w) => w.task?.id === i.id);
   const done = items.filter((i) => i.state === "done").sort(byDone);
   return {
+    yes: oldest(items),
     ask: open.filter((i) => i.state === "review" && !i.back).sort((a, b) => a.created - b.created),
     working: work.map((w) => w.task ?? { id: "", href: w.href, state: "building", project: w.project, title: w.title }),
     next: [["Back later", open.filter((i) => i.state === "review" && i.back)], ["Started", open.filter(at(["answered", "building"]))], ["Not started", open.filter(at(["queued"]))]],
@@ -265,7 +279,7 @@ function lanes(all, work, only, midnight, off) {
   const cards = (list) => list.slice(0, SHOWN).map(card).join("") + (list.length > SHOWN ? `<details class="older"><summary>${list.length - SHOWN} more</summary>${list.slice(SHOWN, LISTED).map(card).join("")}${list.length > LISTED ? none(`Only the last ${LISTED} are listed.`) : ""}</details>` : "");
   const groups = (all, empty) => { const some = all.filter(([, list]) => list.length); return [some.reduce((n, [, list]) => n + list.length, 0), some.map(([name, list]) => `<h3>${name}<span>${list.length}</span></h3>${cards(list)}`).join("") || none(empty)]; };
   const show = {
-    ask: [l.ask.length, cards(l.ask) || none("Nothing needs you.")],
+    ask: [l.yes.length + l.ask.length, l.yes.map((i) => yesCard(i)).join("") + cards(l.ask) || none("Nothing needs you.")],
     working: [l.working.length, cards(l.working) || none(off ? "Laptop offline." : "Nothing is being worked on.")],
     next: groups(l.next, "Nothing is waiting."), done: groups(l.done, "Nothing is finished yet."),
   };
@@ -288,13 +302,13 @@ ${m.sessions.length ? `<ul>${m.sessions.toSorted((a, b) => b.busy - a.busy || b.
 export function allPage(items, vapid, only, machines = [], { midnight = 0 } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
-  return page("Everything", nav('<a href="/">Back</a>', vapid, true) + lanes(items, running(items, machines), only, midnight, isOff(machines)) + (only ? "" : machinesFold(machines, items)), { count: items.filter((i) => i.state === "review" && !i.back).length, wide: true });
+  return page("Everything", nav('<a href="/">Back</a>', vapid, true) + lanes(items, running(items, machines), only, midnight, isOff(machines)) + (only ? "" : machinesFold(machines, items)), { count: items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length, wide: true });
 }
 const isOff = (machines) => machines.length > 0 && !machines.some((m) => m.online);
 // What is running now: the busy sessions, each with its newest task. A task can say Working long after its session stopped, so the
 // tasks alone are only used on a board that gets no sessions list.
 function running(items, machines) {
-  const tasks = items.filter((i) => i.state === "building").sort((a, b) => b.updated - a.updated);
+  const tasks = items.filter((i) => i.state === "building" && !needsYes(i)).sort((a, b) => b.updated - a.updated);
   const row = (t, s) => ({ task: t, project: t?.project || s?.project || "", title: t?.title || s?.name || t?.id, note: t ? t.summary : "No task on the board yet", at: t?.updated ?? 0, since: t ? t.begun ?? t.updated : s.started, fresh: t ? t.begun ?? 0 : s.started,
     href: t ? `/t/${t.id}` : s.chat ? `https://claude.ai/code/${s.chat}` : "/all" });
   if (!machines.length) return tasks.filter((t, n) => Date.now() - t.updated < 86400_000 && tasks.findIndex((o) => o.session === t.session) === n).map((t) => row(t));
@@ -366,11 +380,11 @@ function sessionsView({ work, title, note, finished, today, midnight }) {
 // Shown when no question is open. "midnight" is when today began on the person's clock.
 export function homePage(items, { sent, vapid, machines = [], midnight = 0, done = items }) {
   const work = running(items, machines), finished = items.filter((i) => i.state === "done").sort(byDone);
-  const off = isOff(machines);
+  const off = isOff(machines), waits = oldest(items);
   const about = { work, finished, machines, all: [...items.filter((i) => i.state !== "done"), ...done.filter((i) => i.state === "done")], midnight, today: done.filter((i) => i.state === "done" && doneToday(i, midnight)).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
     title: off ? "Laptop offline" : work.length ? `${work.length} ${work.length === 1 ? "session" : "sessions"} working` : "Nothing running", note: off ? `Last seen ${ago(machines[0].seen)}` : "" };
   const views = [["tiles", "Overview", tilesView], ["projects", "Projects", projectsView], ["sessions", "Sessions", sessionsView]];
-  return page("Tasks", `${nav('<a href="/all">Everything</a>', vapid, true)}${toast(sent)}<h1 class="sr">Nothing needs you</h1><div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div><nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>${chatBox("Ask for something")}`, { empty: true });
+  return page("Tasks", `${nav('<a href="/all">Everything</a>', vapid, true)}${toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div><nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>${chatBox("Ask for something")}`, { empty: true, count: waits.length });
 }
 
 // The start of a message as plain text, for a quote.
@@ -385,7 +399,7 @@ export function chatLog({ list, about, waiting, busy, awake, marks = [] }) {
 // A text box you can also speak into (voice.js).
 const speakBox = (textarea, send = "") => `<input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="own">${textarea}<button class="toss" type="button">Throw away</button><button class="mic" type="button" aria-label="Speak" hidden>${icon("mic")}<b></b></button><button class="send"${send}>Send</button></div>`;
 const chatBox = (placeholder, about = "", more = "") => `<form class="talk" method="post" action="/chat">${more}${about ? `<input type="hidden" name="about" value="${about}">` : ""}${speakBox(`<textarea name="text" rows="1" maxlength="10000" required aria-label="${placeholder}" placeholder="${placeholder}"></textarea>`)}</form>`;
-export const chatPage = (chat, vapid) => page("Chat", `${nav(`<a href="/" class="back">${icon("back")}Back</a>`, vapid)}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}`, { chat: true });
+export const chatPage = (chat, vapid) => page("Chat", `${nav(`<a href="/" class="back">${icon("back")}Back</a>`, vapid)}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", yesBar(chat.yes ?? []) + '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}`, { chat: true });
 
 // Your answer, then how far it has got.
 function answerCard(i) {
@@ -400,8 +414,8 @@ export function itemPage(i, { arrived = false, evening = true, open = [], all = 
   const asking = i.state === "review";
   const at = open.findIndex((o) => o.id === i.id);
   // A swipe moves to the neighbour in the same lane, in the order the lane shows.
-  const { ask, working, next: waiting, done } = sort(all, running(all, machines), midnight);
-  const lane = [ask, working.filter((o) => o.id), ...[waiting, done].map((g) => g.flatMap(([, l]) => l))].find((l) => l.some((o) => o.id === i.id)) ?? [];
+  const { yes, ask, working, next: waiting, done } = sort(all, running(all, machines), midnight);
+  const lane = [[...yes, ...ask], working.filter((o) => o.id), ...[waiting, done].map((g) => g.flatMap(([, l]) => l))].find((l) => l.some((o) => o.id === i.id)) ?? [];
   const here = lane.findIndex((o) => o.id === i.id);
   const near = [["prev", lane[here - 1]], ["next", lane[here + 1]]].map(([k, o]) => (o && here >= 0 ? ` data-${k}="/t/${o.id}"` : "")).join("");
   const pick = pickOf(i);
@@ -423,7 +437,7 @@ ${speakBox(`<textarea name="note" rows="1" maxlength="5000" aria-label="Your own
   const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
   return page(i.title || i.id, `${nav(asking ? `<a href="/all">${at < 0 || open.length < 2 ? "Everything" : `${open.length} left`}</a>` : '<a href="/">Back</a>', vapid)}${toast(sent)}
-<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${factsBox(i.facts)}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${talk}${next}${form}
+<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${factsBox(i.facts)}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${talk}${next}${form}
 <div class="folds">${fold(asking ? "Tell me more" : "Details", (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length });
 }
 

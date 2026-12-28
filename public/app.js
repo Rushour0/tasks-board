@@ -121,8 +121,10 @@ if (chatting) {
     const done = new Set(outbox.list().filter((m) => m.sent).map((m) => m.cid)); // the board had these before it was asked
     const r = await fetch("/chat/log", { cache: "no-store" }).catch(() => null);
     if (!r?.ok) return;
-    const fresh = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("#log");
+    const doc = new DOMParser().parseFromString(await r.text(), "text/html"), fresh = doc.querySelector("#log");
     if (!fresh) return;
+    const yes = document.querySelector("#yes"), now = doc.querySelector("#yes"); // what waits for typed words
+    if (yes && now && !yes.isEqualNode(now)) yes.replaceWith(now);
     known = [...fresh.children]; waiting = fresh.dataset.waiting;
     outbox.drop((m) => done.has(m.cid));
     draw();
