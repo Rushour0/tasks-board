@@ -182,6 +182,7 @@ port. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says 
 that nothing big is bright in dark mode, and that every corner is one of four sizes. `test/top.py` checks that the three views start at the same line, and
 `test/numbers.py` that every number is what its list holds. `test/repeat.py` checks that a question sent twice over a bad connection keeps
 its answer, and `test/lanes.py` that Everything opens on a list with something in it.
+`test/reads.py` counts the rows each page reads from storage (start its board with `--var COUNT_READS:1`): the free plan stops at 5 million a day.
 They all need an
 empty board and run like `test/swipe.py`.
 
