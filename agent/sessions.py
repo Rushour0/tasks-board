@@ -1,10 +1,10 @@
 """The Claude sessions open on this machine, for the quiet list under Everything. Names and states only: never message text or paths."""
-import hashlib, json, os, sys, time, uuid
+import hashlib, json, os, re, shutil, sys, time, uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
 sys.dont_write_bytecode = True
-from board import ACCOUNTS, CONF, H
+from board import ACCOUNTS, CONF, H, account_for
 
 OPENED = CONF / "opened.json"  # sessions the Chat assistant started: kept for a while after they end
 KEEP = 7 * 86400
@@ -53,6 +53,31 @@ def remember(sid, name):
 def homes():
     """The folder of each Claude account on this machine, and what to call it."""
     return [(H / ".claude", "personal" if ACCOUNTS else "")] + [(a, a.name.split("-", 1)[-1].strip(".")) for a in dict.fromkeys(ACCOUNTS.values())]
+
+
+def carry(folder, session):
+    """The assistant's Claude account, as the environment it needs. Its conversation and its notes are per account, so after a change of
+    account the newest copy comes along. The other account keeps its own, which is also the way back."""
+    mine = account_for(folder) or H / ".claude"
+    for home, _ in homes():
+        if home == mine:
+            continue
+        for d in (folder, *folder.parents):  # the notes are kept under the project, a folder further up
+            if H not in d.parents:
+                break
+            name = "projects/" + re.sub(r"[^A-Za-z0-9]", "-", str(d))
+            here = d == folder and session
+            for f in [*(home / name / "memory").rglob("*"), *([home / name / f"{session}.jsonl", *(home / name / session).rglob("*")] if here else [])]:
+                to = mine / f.relative_to(home)
+                if not f.is_file() or f.is_symlink() or (to.exists() and to.stat().st_mtime >= f.stat().st_mtime):
+                    continue
+                to.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                tmp = to.with_name(f"{to.name}.{os.getpid()}")
+                shutil.copy2(f, tmp)  # with its time, so nothing is copied twice
+                tmp.replace(to)
+            if (d / ".git").exists():
+                break
+    return {"CLAUDE_CONFIG_DIR": str(mine)} if account_for(folder) else {}
 
 
 def scan():

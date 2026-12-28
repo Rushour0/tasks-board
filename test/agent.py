@@ -1,6 +1,6 @@
 """The Chat assistant stays in touch: during a long silent turn, and through a run of dropped connections.
 Usage: python3 test/agent.py   (about 50 seconds; starts its own pretend board and pretend Claude)"""
-import json, os, socket, struct, subprocess, sys, tempfile, threading, time
+import json, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -59,7 +59,7 @@ def gap(a, b):
 
 
 ask = [False]
-home = Path(tempfile.mkdtemp()); (home / "slow").write_text("12")
+home = Path(tempfile.mkdtemp()).resolve(); (home / "slow").write_text("12")
 prompts = lambda: [json.loads(x) for x in (home / "prompts").read_text().splitlines()] if (home / "prompts").exists() else []
 
 
@@ -72,7 +72,8 @@ def until(ok, most=20):
 conf = home / ".config/review-board"; conf.mkdir(parents=True); (conf / "publish.key").write_text("k")
 claude = home / "claude"
 claude.write_text(f"""#!{sys.executable}
-import json, sys, time
+import json, os, sys, time
+open({str(home / "account")!r}, "w").write(os.environ.get("CLAUDE_CONFIG_DIR", "usual") + " " + " ".join(sys.argv[1:]))
 open({str(home / "prompts")!r}, "a").write(json.dumps(sys.stdin.read()) + "\\n")
 print(json.dumps({{"type": "assistant", "session_id": "s", "message": {{"content": [{{"type": "tool_use", "input": {{"description": "One long command"}}}}]}}}}), flush=True)
 import os
@@ -149,8 +150,35 @@ try:
     check("when that cannot be saved, it is not said again at every start", len(replies) == r, replies[r:])
     conf.chmod(0o755); p = start_agent(); until(lambda: len(replies) > r); p.kill(); p.wait(); p = start_agent(); time.sleep(3)
     check("and it is said once when it can", len(replies) == r + 1 and "Pick a size" in replies[r], replies[r:])
+    p.kill(); p.wait(); check("without a setting it is on the usual account", (home / "account").read_text().startswith("usual "))
 finally:
     p.terminate()
+# Another Claude account for the assistant, and back: on a copy of the code inside the test's home, as it is for a person.
+app = home / "app"; [shutil.copytree(HERE / d, app / d, ignore=shutil.ignore_patterns("CLAUDE.md", "__pycache__")) for d in ("agent", "bin")]; (app / ".git").mkdir()
+slug = lambda d: "projects/" + re.sub(r"[^A-Za-z0-9]", "-", str(d)); here, notes = slug(app / "agent"), slug(app) + "/memory"
+old, new = home / ".claude", home / ".claude-work"
+def put(f, t, at): f.parent.mkdir(parents=True, exist_ok=True); f.write_text(t); os.utime(f, (at, at))
+now = time.time()
+put(old / here / "s.jsonl", "talk", now - 90); put(old / here / "s/tool-results/a.txt", "big", now - 90); put(old / notes / "MEMORY.md", "notes", now - 90); put(old / here / "other.jsonl", "x", now - 90)
+put(old / slug(home / "game") / "memory/MEMORY.md", "game", now - 90); put(new / notes / "work.md", "its own", now - 90); put(old / notes / "work.md", "older", now - 200)
+def turn(accounts):
+    (conf / "config.json").write_text(json.dumps({"accounts": accounts})); (conf / "agent.json").write_text(json.dumps({**json.loads((conf / "agent.json").read_text()), "working": False, "session": "s"}))
+    k, i = len(prompts()), max(m["id"] for m in extra) + 1
+    q = subprocess.Popen([sys.executable, str(app / "agent/agent.py")], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    extra.append({"id": i, "text": "still there?", "about": None, "spoken": False}); until(lambda: len(prompts()) > k); until(lambda: json.loads((conf / "agent.json").read_text()).get("working") is False); q.kill(); q.wait()
+    return (home / "account").read_text()
+try:
+    was = turn({"~/app": "~/.claude-work"})
+    check("with one, it answers from that account and goes on with the same conversation", was.startswith(str(new) + " ") and "--resume s" in was, was)
+    check("its conversation and notes came along", (new / here / "s.jsonl").read_text() == "talk" and (new / here / "s/tool-results/a.txt").read_text() == "big" and (new / notes / "MEMORY.md").read_text() == "notes")
+    check("nothing else did, and newer notes there are kept", not (new / here / "other.jsonl").exists() and not (new / slug(home / "game")).exists() and (new / notes / "work.md").read_text() == "its own")
+    check("the first account still has everything", (old / here / "s.jsonl").read_text() == "talk" and (old / notes / "work.md").read_text() == "older")
+    put(new / here / "s.jsonl", "talk and more", time.time()); turn({"~/app": "~/.claude-work"})
+    check("a restart does not put the older one back", (new / here / "s.jsonl").read_text() == "talk and more")
+    was = turn({"~/elsewhere": "~/.claude-work"})
+    check("the way back takes what was said since", was.startswith("usual ") and (old / here / "s.jsonl").read_text() == "talk and more", was)
+except BaseException:
+    fails += 1; raise
 print(p.communicate()[0])
 print("FAILED" if fails else "ALL PASS", fails)
 sys.exit(bool(fails))
