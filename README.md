@@ -34,7 +34,7 @@ on your phone, so you can answer with a tap and the work carries on.
 
 ## Install
 
-You need a Mac or Linux laptop with [Claude Code](https://code.claude.com), Node 22 or newer and Python 3.9 or newer. Then pick where
+You need a Mac or Linux laptop with [Claude Code](https://code.claude.com), Node 22.19 or newer and Python 3.9 or newer. Then pick where
 the board runs. The setup asks once, and suggests Cloudflare.
 
 | | Cloudflare | Your own server |
