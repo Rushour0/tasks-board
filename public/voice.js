@@ -22,12 +22,12 @@ export function voice(form) {
   // Each question keeps its own words, so they never turn up under another one.
   const answering = box.name === "note", key = "spoken:" + (answering ? new URL(form.action).pathname : form.elements.about?.value ?? ""), hint = box.placeholder;
   const most = box.maxLength * .95; // stop a little before the box is full
-  const say = (text, undo) => {
+  const say = (text, undo, word = "Undo") => {
     line.textContent = text;
     line.hidden = !text;
     if (!undo) return;
     const b = document.createElement("button");
-    b.type = "button"; b.textContent = "Undo"; b.onclick = undo;
+    b.type = "button"; b.textContent = word; b.onclick = undo;
     line.append(b);
   };
   const store = (text) => { try { text ? localStorage.setItem(key, text) : localStorage.removeItem(key); } catch {} };

@@ -200,7 +200,7 @@ try:
         check("the same try twice is one message, the same words again are two", [m["text"] for m in got_].count("one time") == had + 2 and all(r[0] == 200 and json.loads(r[1])["ok"] for r in two))
         http("POST", "/chat", {"text": "that one", "quote": str(got_[0]["id"])}, Origin=BASE, Cookie=cookie); http("POST", "/chat", {"text": "no such one", "quote": "999999"}, Origin=BASE, Cookie=cookie)
         got_ = json.loads(http("GET", "/api/messages?after=0", **auth)[1])
-        check("a reply carries what it quotes, and only a real message", got_[-2]["quote"] == {"who": "you", "text": got_[0]["text"], "spoken": False} and got_[-1]["quote"] is None)
+        check("a reply carries what it quotes, and only a real message", got_[-2]["quote"] == {"who": "you", "text": got_[0]["text"], "spoken": False, "files": []} and got_[-1]["quote"] is None)
         http("POST", "/api/agent", b'{"busy": "Reading files"}', **auth)
         c = http("GET", "/chat", Cookie=cookie)[1].decode()
         check("chat shows what it is doing", "Reading files" in c and "do &lt;b&gt;it" in c and "offline" not in c)

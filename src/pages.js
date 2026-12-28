@@ -74,7 +74,7 @@ textarea,input[type=password]{flex:1;width:100%;min-height:52px;font:inherit;col
 textarea::placeholder{color:var(--muted);opacity:1}
 .send,.mic{min-height:52px;font-family:inherit;font-weight:600;font-size:16px;line-height:1;color:var(--on-do);background:var(--do);border:0;border-radius:var(--r-m);padding:0 18px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 /* Speaking. An empty box has the mic where Send will be; a spoken message gets the full width with its buttons below. */
-.own:has(textarea:placeholder-shown) .send,.toss,.live .send{display:none}.mic{gap:8px;min-width:52px;padding:0 14px}.mic b{font:inherit}.mic b:empty,.live .mic .i{display:none}
+form:not(.with) .own:has(textarea:placeholder-shown) .send,.toss,.live .send,.live .clip,.with .clip{display:none}.mic{gap:8px;min-width:52px;padding:0 14px}.mic b{font:inherit}.mic b:empty,.live .mic .i{display:none}
 .own:not(.spoken):has(textarea:not(:placeholder-shown)) .mic{display:none}
 .spoken{flex-wrap:wrap}.spoken textarea{flex:1 0 100%}.spoken .toss{display:inline-flex;align-items:center;min-height:52px;margin-right:auto;padding:0 8px 0 0;border:0;background:none;color:var(--muted);font:600 16px system-ui;cursor:pointer}
 .spoken:not(.live) .mic{background:var(--soft);color:var(--go)}.live textarea{border-color:var(--go)}.live .mic{padding:0 22px}.live .mic::before{content:"";width:12px;height:12px;border-radius:var(--r-xs);background:currentColor;animation:live 1.2s ease-in-out infinite alternate}@keyframes live{to{opacity:.35}}
@@ -165,10 +165,24 @@ form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.wide .talk{max-widt
 .said{background:var(--soft);border-left:5px solid var(--go);border-radius:var(--r-xs) var(--r-m) var(--r-m) var(--r-xs);padding:14px 18px;margin:4px 0 18px}.said p{display:flex;align-items:center;gap:8px;color:var(--go);font-weight:600;font-size:15px;margin:0 0 6px}.said strong{display:block;font-size:21px;line-height:1.35;font-weight:650}.said .long{font-size:17px;font-weight:500;line-height:1.5}.said div{margin-top:8px}
 .steps{display:flex;list-style:none;margin:0 0 22px;padding:0;font-size:15px;color:var(--muted)}.steps li{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative}.steps .i{width:28px;height:28px;background:var(--bg);position:relative;z-index:1}
 .steps li+li::before{content:"";position:absolute;top:13px;right:50%;width:100%;height:2px;background:var(--line)}.steps .past,.steps .here{color:var(--go)}.steps .here{font-weight:700}.steps li.past+li::before{background:var(--go)}
+/* A small phone: the words in the empty box stay on one line beside the buttons. */
+@media (max-width:374px){.own{gap:4px}.own textarea{padding-left:10px;padding-right:10px}.own:not(.live) .mic{min-width:44px;padding:0 10px}.own .send{padding:0 10px}.own .clip{margin:0 -6px}.with .own textarea{padding-left:8px;padding-right:6px}.with .own .send{padding:0 8px}}
+/* Pictures and files (files.js): the button, the row above the box, and how a message shows them. */
+.clip{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:52px;padding:0;border:0;border-radius:var(--r-m);background:none;color:var(--muted);cursor:pointer}
+.tray{display:flex;gap:12px;overflow-x:auto;padding:8px 8px 8px 0;scrollbar-width:none}.att,.plus{position:relative;flex:none;width:64px;height:64px;border-radius:var(--r-s);background:var(--soft)}
+.att>:is(img,video){display:block;width:100%;height:100%;object-fit:cover;border-radius:var(--r-s)}.att>span{display:grid;justify-items:center;align-content:center;gap:3px;height:100%;padding:4px}.att>span b{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:600 11px/1.2 system-ui}
+.att.wait{animation:live 1s ease-in-out infinite alternate}.play{position:absolute;left:50%;top:50%;margin:-8px 0 0 -5px;border:solid transparent;border-width:8px 0 8px 13px;border-left-color:#fff;filter:drop-shadow(0 0 3px #000)}
+.shut{position:absolute;top:-8px;right:-8px;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;color:#fff;font:400 20px/1 system-ui;cursor:pointer;isolation:isolate}.shut::before{content:"";position:absolute;inset:6px;z-index:-1;border-radius:50%;background:rgb(0 0 0/.62)}
+.plus{border:1.5px dashed var(--muted);background:none;cursor:pointer}.plus::before,.plus::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:2px;margin:-1px 0 0 -9px;background:var(--muted)}.plus::after{transform:rotate(90deg)}
+.drop{position:fixed;inset:0;z-index:20;display:grid;place-items:center;pointer-events:none;background:color-mix(in srgb,var(--bg) 82%,transparent)}.drop::before{content:"";position:absolute;inset:12px;border:2px dashed var(--go);border-radius:var(--r-l)}.drop b{position:relative;padding:8px 18px;border-radius:var(--r-l);background:var(--bg);color:var(--go);font-size:20px}
+.files{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:2px 0 8px}.files .view{display:block;max-width:100%}.files :is(img,video){display:block;max-width:100%;height:auto;object-fit:cover;border-radius:var(--r-m);background:var(--soft)}
+.files.many{display:grid;grid-template-columns:repeat(2,minmax(0,108px))}.files.many :is(img,video){width:100%;aspect-ratio:1}.files.many>.doc{grid-column:1/-1}.files .view::after{pointer-events:none}
+.msg>.files{margin:-5px -10px 8px}.msg>.files:last-child{margin-bottom:-5px}.msg>.ref+.files,.msg>.q+.files{margin-top:2px}
+.files a.doc{display:flex;align-items:center;gap:8px;min-height:44px;max-width:100%;padding:0 10px;color:inherit}.doc span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-decoration:underline}.doc.gone{padding:4px 10px;font-size:15px;opacity:.8}.said .files{margin:8px 0 0}.said .files a.doc{padding:0}.said div.files{margin-top:10px}
 @media (min-width:700px){form.answer{margin-top:8px}.from{margin-top:7dvh}}
-@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}.opt:active{transform:none}.live .mic::before{animation:none}}
+@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}.opt:active{transform:none}.live .mic::before,.att.wait{animation:none}}
 `;
-const page = (title, body, { count = 0, empty = false, wide = false, chat = false } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#fbfcfb" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#131514" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Tasks"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-192.png">${chat || empty ? '<link rel="modulepreload" href="/voice.js"><link rel="modulepreload" href="/outbox.js"><link rel="modulepreload" href="/reply.js"><script src="/app.js" type="module" blocking="render"></script>' : ""}<title>${esc(title)}</title><style>${CSS}</style></head><body${chat ? "" : ` data-count="${count}"`}${wide ? ' class="wide"' : chat ? ' class="chat"' : ""}${empty ? ' data-empty="1"' : ""}><main>${body}</main>${chat || empty ? "" : '<script src="/app.js" type="module"></script>'}</body></html>`;
+const page = (title, body, { count = 0, empty = false, wide = false, chat = false } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#fbfcfb" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#131514" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Tasks"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-192.png">${chat || empty ? '<link rel="modulepreload" href="/voice.js"><link rel="modulepreload" href="/outbox.js"><link rel="modulepreload" href="/reply.js"><link rel="modulepreload" href="/files.js"><script src="/app.js" type="module" blocking="render"></script>' : ""}<title>${esc(title)}</title><style>${CSS}</style></head><body${chat ? "" : ` data-count="${count}"`}${wide ? ' class="wide"' : chat ? ' class="chat"' : ""}${empty ? ' data-empty="1"' : ""}><main>${body}</main>${chat || empty ? "" : '<script src="/app.js" type="module"></script>'}</body></html>`;
 
 function ago(ms) {
   const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
@@ -179,7 +193,20 @@ function ago(ms) {
 const TAG = /\s*\((?:recommended|suggested)\)\s*$/i; // older asks marked the pick in the option's own text
 const plain = (o) => String(o ?? "").replace(TAG, "");
 const pickOf = (i) => (Number.isInteger(i.pick) ? i.pick : i.options.findIndex((o) => TAG.test(o)));
-const said = (a) => [plain(a.choice), a.note].filter(Boolean).join(". ");
+const said = (a) => [plain(a.choice), a.note].filter(Boolean).join(". ") || fileWord(a.files?.[0]);
+
+// Files in a message or an answer. drawFiles() in files.js draws the same, so nothing moves when one takes the place of the other.
+const seen = (f) => /^(image|video)\//.test(f.type);
+const kindOf = (f) => (/^image\//.test(f.type) ? "Picture" : /^video\//.test(f.type) ? "Video" : "");
+const fileWord = (f) => (f ? kindOf(f) || f.name : "");
+function fileHtml(f) {
+  if (f.gone) return `<span class="doc gone">${kindOf(f) || "File"} removed after 30 days</span>`;
+  const href = "/chat/files/" + esc(f.id), name = esc(f.name);
+  if (!seen(f)) return `<a class="doc" href="${href}" download="${name}">${icon("file")}<span>${name}</span></a>`;
+  const w = f.w || 220, h = f.h || 165, k = Math.min(1, 220 / w, 260 / h), size = ` width="${Math.max(44, Math.round(w * k))}" height="${Math.max(44, Math.round(h * k))}"`;
+  return `<a class="view" href="${href}">${kindOf(f) === "Video" ? `<video src="${href}#t=0.1" preload="metadata" muted playsinline aria-label="${name}"${size}></video>` : `<img src="${href}" loading="lazy" alt="${name}"${size}>`}</a>`;
+}
+const filesHtml = (files = []) => (files.length ? `<div class="files${files.filter((f) => !f.gone && seen(f)).length > 1 ? " many" : ""}">${files.map(fileHtml).join("")}</div>` : "");
 
 // Every page offers the next setup step (install, then notifications) until it is done. Question pages say why in a line of their own.
 // "machines" adds the line with what is left on the Claude accounts, on every page that does not show it already.
@@ -200,6 +227,8 @@ const ICONS = {
   done: '<circle cx="12" cy="12" r="9" fill="currentColor"/><path d="m8 12.3 2.8 2.7L16 9.6" stroke="var(--bg)"/>',
   tick: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   todo: '<circle cx="12" cy="12" r="9"/>',
+  clip: '<path d="m20 11.5-7.8 7.8a5 5 0 0 1-7-7l8.3-8.4a3.3 3.3 0 0 1 4.7 4.7l-8.3 8.3a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/>',
+  file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>',
 };
 // One way back on every page: same place, same word, same look. app.js points it at the list the person came from.
 const back = (href) => `<a href="${href}" class="back">${icon("back")}Back</a>`;
@@ -427,11 +456,11 @@ const snippet = (text) => text.replace(/\]\([^)]*\)|^\s*[-#>]+ |[*_`#[]/gm, "").
 const between = (list) => (list.length > 3 ? `<a class="ev rest-of" href="/all">${list.length - 3} more started or ended</a>` : "") + list.slice(-3).map(markLine).join("");
 export function chatLog({ list, about, waiting, busy, awake, marks = [] }) {
   const old = marks.toReversed(), until = (at, from) => between(old.filter((m) => m.at >= from && m.at < at));
-  return `<div id="log" data-waiting="${waiting ? 1 : ""}">${list.length ? "" : `<div class="rest"><h1>What do you need?</h1><p class="sum">Ask anything, or describe some work and I'll start a session for it.</p></div>`}${list.map((m, n) => `${n ? until(m.at, list[n - 1].at) : ""}<div class="msg ${m.who}" id="m${m.id}" data-id="${m.id}" data-text="${esc(snippet(m.text))}"${m.cid ? ` data-cid="${m.cid}"` : ""}>${m.about && m.who === "you" ? `<a class="ref" href="/t/${m.about}">${esc(about[m.about])}</a>` : ""}${m.quote ? `<a class="q" href="#m${m.quote.id}"><b>${m.quote.who === "agent" ? "Claude" : "You"}</b><span>${esc(snippet(m.quote.text))}</span></a>` : ""}${m.spoken ? `<span class="ref">${icon("mic")}Spoken</span>` : ""}${m.who === "you" ? esc(m.text).replaceAll("\n", "<br>") : markdown(m.text, "none")}</div>`).join("")}${list.length ? until(Infinity, list.at(-1).at) : ""}${
+  return `<div id="log" data-waiting="${waiting ? 1 : ""}">${list.length ? "" : `<div class="rest"><h1>What do you need?</h1><p class="sum">Ask anything, or describe some work and I'll start a session for it.</p></div>`}${list.map((m, n) => `${n ? until(m.at, list[n - 1].at) : ""}<div class="msg ${m.who}" id="m${m.id}" data-id="${m.id}" data-text="${esc(snippet(m.text) || fileWord(m.files?.[0]))}"${m.cid ? ` data-cid="${m.cid}"` : ""}>${m.about && m.who === "you" ? `<a class="ref" href="/t/${m.about}">${esc(about[m.about])}</a>` : ""}${m.quote ? `<a class="q" href="#m${m.quote.id}"><b>${m.quote.who === "agent" ? "Claude" : "You"}</b><span>${esc(snippet(m.quote.text) || fileWord(m.quote.files?.[0]))}</span></a>` : ""}${m.spoken ? `<span class="ref">${icon("mic")}Spoken</span>` : ""}${filesHtml(m.files)}${m.who === "you" ? esc(m.text).replaceAll("\n", "<br>") : m.text ? markdown(m.text, "none") : ""}</div>`).join("")}${list.length ? until(Infinity, list.at(-1).at) : ""}${
     !awake ? `<p class="line off">${icon("next")}Your laptop is offline. ${waiting ? "It will answer when it's back." : "Messages wait until it's back."}</p>` : waiting ? `<p class="line">${icon("working")}${esc(busy || "Got it")}</p>` : ""}</div>`;
 }
 // A text box you can also speak into (voice.js).
-const speakBox = (textarea, send = "") => `<input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="own">${textarea}<button class="toss" type="button">Throw away</button><button class="mic" type="button" aria-label="Speak" hidden>${icon("mic")}<b></b></button><button class="send"${send}>Send</button></div>`;
+const speakBox = (textarea, send = "") => `<input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="tray" hidden></div><template class="file-icon">${icon("file")}</template><div class="own">${textarea}<button class="toss" type="button">Throw away</button><button class="clip" type="button" aria-label="Add a picture or file" hidden>${icon("clip")}</button><input class="pick-file" type="file" multiple accept="image/*,video/*,application/pdf,text/plain,.md,.csv,.log,.json" hidden><button class="mic" type="button" aria-label="Speak" hidden>${icon("mic")}<b></b></button><button class="send"${send}>Send</button></div>`;
 const chatBox = (placeholder, about = "", more = "") => `<form class="talk" method="post" action="/chat">${more}${about ? `<input type="hidden" name="about" value="${about}">` : ""}${speakBox(`<textarea name="text" rows="1" maxlength="10000" required aria-label="${placeholder}" placeholder="${placeholder}"></textarea>`)}</form>`;
 export const chatPage = (chat, vapid) => page("Chat", `${nav(back("/"), vapid, false, chat.machines)}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", yesBar(chat.yes ?? []) + '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}<form id="yes-form" method="post" action="/yes"></form>`, { chat: true });
 
@@ -440,7 +469,7 @@ function answerCard(i) {
   const at = { answered: 0, queued: 1, building: 1, done: 2 }[i.state] ?? 0;
   const steps = [["sent", "Sent"], i.state === "queued" ? ["next", "Up next"] : ["working", "Working"], ["done", "Done"]];
   const choice = plain(i.answer.choice), note = i.answer.note;
-  return `<div class="said"><p>${icon("tick")}You said, ${ago(i.answer.at)}${i.answer.spoken ? `<span class="ref">${icon("mic")}Spoken</span>` : ""}</p><strong${(choice || note).length > 110 ? ' class="long"' : ""}>${esc(choice || note).replaceAll("\n", "<br>")}</strong>${choice && note ? `<div>${esc(note).replaceAll("\n", "<br>")}</div>` : ""}</div>
+  return `<div class="said"><p>${icon("tick")}You said, ${ago(i.answer.at)}${i.answer.spoken ? `<span class="ref">${icon("mic")}Spoken</span>` : ""}</p>${choice || note ? `<strong${(choice || note).length > 110 ? ' class="long"' : ""}>${esc(choice || note).replaceAll("\n", "<br>")}</strong>` : ""}${choice && note ? `<div>${esc(note).replaceAll("\n", "<br>")}</div>` : ""}${filesHtml(i.answer.files)}</div>
 <ol class="steps">${steps.map(([name, word], n) => `<li class="${n < at || at === 2 ? "past" : n === at ? "here" : ""}"${n === at ? ' aria-current="step"' : ""}>${icon(n > at ? "todo" : n < at ? "done" : name)}${word}</li>`).join("")}</ol>`;
 }
 
@@ -461,7 +490,7 @@ ${speakBox(`<textarea name="note" rows="1" maxlength="5000" aria-label="Your own
   const later = !asking ? "" : i.back ? `<form class="later" method="post" action="/t/${i.id}/later"><p>This comes back ${esc(i.back)}.</p>${time("now", "Bring it back now")}</form>`
     : `<details><summary>Remind me later</summary><form class="later" method="post" action="/t/${i.id}/later">${time("1h", "In 1 hour")}${time("8h", "In 8 hours")}${evening ? time("tonight", "Tonight at 20:00") : ""}${time("morning", "Tomorrow at 09:00")}<div><label>Another time<input type="datetime-local" name="at"></label>${time("", "Set")}</div></form></details>`;
   const answered = i.answer ? answerCard(i) : asking ? "" : `<p>${status(i)}</p>`;
-  const talk = asking ? "" : chatBox(i.state === "done" ? "Say something about this" : "Add something to this", i.id);
+  const talk = asking ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
   const next = !asking && open.length ? `<a class="opt nextq" href="/">Next question</a>` : "";
   const pairs = pairsOf(i);
   const shots = pairs.length ? `<div class="pair${pairs[0].some((s) => s.wide) ? " wide" : ""}">${pairs[0].map((s) => shot(i, s)).join("")}</div>${pairs.length > 1 ? `<a class="more" href="/t/${i.id}/see/${pairs[1][0].file}">More pictures</a><template id="rest">${pairs.slice(1).flat().map((s) => shot(i, s)).join("")}</template>` : ""}` : i.files.length && asking ? `<div class="shots">${i.files.map((f) => `<a class="view" href="/t/${i.id}/see/${f}">${media(i.id, f, f.replace(/\.\w+$/, "").replaceAll("-", " "))}</a>`).join("")}</div>` : "";

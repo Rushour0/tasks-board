@@ -1,6 +1,7 @@
 import { voice } from "./voice.js";
 import * as outbox from "./outbox.js";
 import { replies } from "./reply.js";
+import * as files from "./files.js";
 import "./marks.js";
 
 // Answering works without this file. It adds notifications, the app badge and a refresh when the list is empty.
@@ -35,7 +36,7 @@ document.addEventListener("visibilitychange", tapped);
 addEventListener("pageshow", tapped);
 
 if (document.body.dataset.empty) {
-  const typing = () => [...document.querySelectorAll("textarea")].some((t) => t.value || t.readOnly || t === document.activeElement);
+  const typing = () => !!document.querySelector("form.with") || [...document.querySelectorAll("textarea")].some((t) => t.value || t.readOnly || t === document.activeElement); // "with": files are on the box
   const idle = () => document.visibilityState === "visible" && !typing();
   // The home page shows the first open question, if there is one. "sent" keeps the Undo of the last answer.
   const fresh = () => {
@@ -73,24 +74,77 @@ const talk = document.querySelector("form.talk");
 const own = talk ?? document.querySelector("form.answer");
 const answered = new URLSearchParams(location.search).get("sent");
 if (answered) try { localStorage.removeItem(`spoken:/t/${answered}/answer`); } catch {} // it arrived, so its draft can go
+const arrived = answered ? files.clear(`/t/${answered}/answer`) : null;
 const speech = own && voice(own);
-if (own && !talk) own.addEventListener("submit", () => speech.begin()); // the words stay on this device until the next page says they arrived
+const outgoing = () => new Set(outbox.list().flatMap((m) => m.files ?? []).map((f) => f.id));
+const tray = own && files.tray(own, speech.say, outgoing, arrived);
+// An answer with files: they go first, then the form, with the button that was pressed. Without files it is sent as ever.
+if (own && !talk) {
+  let going = false;
+  const buttons = () => own.querySelectorAll("button"), free = () => { going = false; buttons().forEach((b) => (b.disabled = false)); };
+  const extra = (name, value) => {
+    let input = own.querySelector(`input[type=hidden][name=${name}]`);
+    if (!input) own.append((input = Object.assign(document.createElement("input"), { type: "hidden", name })));
+    input.value = value;
+  };
+  own.addEventListener("submit", async (e) => {
+    speech.begin(); // the words stay on this device until the next page says they arrived
+    if (!tray.count && !going) return;
+    e.preventDefault();
+    if (going) return;
+    going = true;
+    const by = e.submitter, choice = by?.name === "choice" ? by.value : "";
+    buttons().forEach((b) => (b.disabled = true));
+    if (!(await tray.settled())) return free();
+    const list = tray.list();
+    for (const [n, f] of list.entries()) {
+      speech.say(`Sending file ${n + 1} of ${list.length}`);
+      const file = await files.get(f.id), got = file ? await outbox.upload(file) : "lost";
+      if (got === "sent") continue;
+      free();
+      if (got === "lost") return speech.say("Not sent: a file is no longer on this device.");
+      if (got === "refused") return speech.say("Not sent: that file can't be sent.");
+      return speech.say(got === "signed out" ? "Not sent: sign in again first." : "Not sent.", () => own.requestSubmit(by), "Try again");
+    }
+    speech.say("Sending");
+    extra("files", list.map((f) => f.id).join(","));
+    extra("choice", choice);
+    try { sessionStorage.removeItem("note:" + own.action); } catch {}
+    own.submit();
+  });
+  addEventListener("pageshow", (e) => { if (e.persisted && going) { free(); speech.say(""); } });
+}
 // Takes the message out of the box. It is stored before the box is emptied.
 function take(quote) {
   const { text, about, spoken } = talk.elements;
   speech.begin();
-  if (!text.value.trim()) return null;
-  const stored = outbox.add({ text: text.value.trim(), about: about?.value ?? "", title: about ? document.querySelector("h1").textContent : "", spoken: spoken.value === "1", quote: quote?.() ?? null });
+  const list = tray.list();
+  if (!text.value.trim() && !list.length) return null;
+  if (list.length > files.MOST) { speech.say(`Up to ${files.MOST} files in one message.`); return null; }
+  const stored = outbox.add({ text: text.value.trim(), about: about?.value ?? "", title: about ? document.querySelector("h1").textContent : "", spoken: spoken.value === "1", quote: quote?.() ?? null, ...(list.length && { files: list }) });
   text.value = "";
   speech.sent();
-  return { stored };
+  tray.release();
+  return { stored, files: list.length };
+}
+// Send waits for a file that is still being made ready; nothing goes without it.
+let waits = false;
+async function ready() {
+  if (waits) return false;
+  if (!tray.busy) return true;
+  waits = true;
+  const all = await tray.settled();
+  waits = false;
+  return all;
 }
 const chatting = document.body.classList.contains("chat");
 if (talk && !chatting) talk.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (tray.busy && !(await ready())) return;
   const first = !outbox.list().length, took = take();
   if (!took) return;
-  if (first || !took.stored) { const trip = outbox.post(outbox.list()[0]); if (!took.stored) await trip; } // a head start; Chat tries again with the same id
+  // A head start; Chat tries again with the same id. Files are sent from Chat, where their progress shows.
+  if (!took.stored || (first && !took.files)) { const trip = outbox.post(outbox.list()[0]); if (!took.stored) await trip; }
   location.assign("/chat");
 });
 // A message that did not get through is not forgotten on the other pages.
@@ -110,17 +164,31 @@ if (chatting) {
     if (m.about) { const a = make("a", "ref", m.title); a.setAttribute("href", "/t/" + m.about); n.append(a); }
     if (m.quote) n.append(reply.draw(m.quote));
     if (m.spoken) n.append(make("span", "ref", clone(".mic .i"), "Spoken"));
-    m.text.split("\n").forEach((t, k) => n.append(...(k ? [document.createElement("br")] : []), t));
+    if (m.files) n.append(files.drawFiles(m.files));
+    m.text.split("\n").forEach((t, k) => n.append(...(k ? [document.createElement("br")] : []), ...(t ? [t] : [])));
     return n;
   }
   const button = (text, what) => { const b = make("button", "", text); b.type = "button"; b.dataset.do = what; return b; };
+  // A message the board has leaves the chat's list at once, and the outbox only after its files are off this device: leaving the
+  // page in between must not turn them back into a draft.
+  const left = new Set(), pending = () => outbox.list().filter((m) => !left.has(m.cid));
+  function arrivedAll(which) {
+    const going = pending().filter(which);
+    going.forEach((m) => left.add(m.cid));
+    const used = new Set(pending().flatMap((m) => m.files ?? []).map((f) => f.id));
+    const ids = going.flatMap((m) => m.files ?? []).map((f) => f.id).filter((id) => !used.has(id) && !tray.keeps(id));
+    const off = () => outbox.drop((m) => left.has(m.cid));
+    if (ids.length) files.forget(ids).then(off); else off();
+  }
   function draw() {
     if (reply.touched()) return setTimeout(draw, 300);
     const there = new Set(known.map((n) => n.dataset?.cid).filter(Boolean));
-    outbox.drop((m) => there.has(m.cid));
-    const own = outbox.list(), stuck = own.some((m) => !m.sent) && out.problem;
+    arrivedAll((m) => there.has(m.cid));
+    const own = pending(), cold = own.flatMap((m) => m.files ?? []).map((f) => f.id).filter((id) => files.src(id) === undefined);
+    if (cold.length) files.warm(cold).then(draw);
+    const stuck = own.some((m) => !m.sent) && out.problem;
     const want = own.length ? [...known.filter((n) => !n.matches(".rest, .line")), ...own.map(bubble),
-      stuck ? make("p", "line off", make("span", "", stuck), button("Edit", "edit"), button("Try again", "retry")) : make("p", "line", clone(".going").content.firstElementChild, "Sending")] : known;
+      stuck ? make("p", "line off", make("span", "", stuck), button("Edit", "edit"), ...(out.final ? [] : [button("Try again", "retry")])) : make("p", "line", clone(".going").content.firstElementChild, out.step || "Sending")] : known;
     const atEnd = innerHeight + scrollY > document.body.scrollHeight - 80;
     let moved = false;
     want.forEach((n, k) => { const old = log.children[k]; if (old?.isEqualNode(n)) return; moved = true; old ? old.replaceWith(n.cloneNode(true)) : log.append(n.cloneNode(true)); });
@@ -139,7 +207,7 @@ if (chatting) {
     const left = document.querySelector(".left-line"), read = doc.querySelector(".left-line"); // the numbers at the top
     if (!read) left?.remove(); else if (!left) document.querySelector("main>nav").append(read); else if (!left.isEqualNode(read)) left.replaceWith(read);
     known = [...fresh.children]; waiting = fresh.dataset.waiting;
-    outbox.drop((m) => done.has(m.cid));
+    arrivedAll((m) => done.has(m.cid));
     draw();
   };
   let timer;
@@ -153,9 +221,10 @@ if (chatting) {
   const out = outbox.sender((arrived) => { draw(); if (arrived) loop(); });
   document.addEventListener("visibilitychange", loop);
   addEventListener("online", () => !outbox.stale() && outbox.list().length && out.go());
-  talk.addEventListener("submit", (e) => {
+  talk.addEventListener("submit", async (e) => {
     e.preventDefault();
     const typed = !talk.elements.spoken.value;
+    if (tray.busy && !(await ready())) return;
     if (!take(reply.take)) return;
     out.go(true);
     draw();
@@ -166,9 +235,10 @@ if (chatting) {
     const what = e.target.dataset.do;
     if (what === "retry") out.go(true);
     if (what === "edit") {
-      const last = outbox.list().filter((m) => !m.sent).at(-1);
+      const waiting = pending().filter((m) => !m.sent), last = out.final ? waiting[0] : waiting.at(-1); // the one that can never go, else the newest
       outbox.drop((m) => m.cid === last?.cid);
-      if (last) { speech.back(last.text, last.spoken); if (last.quote) reply.set(last.quote); }
+      if (last) { speech.back(last.text, last.spoken); if (last.files) tray.restore(last.files); if (last.quote) reply.set(last.quote); }
+      out.problem = ""; out.final = false;
       draw();
     }
   });
@@ -275,7 +345,7 @@ if (note) {
   const key = "note:" + (note.form.elements.about?.value ?? note.form.action);
   note.value ||= sessionStorage.getItem(key) ?? "";
   note.addEventListener("input", () => note.form.elements.spoken?.value || sessionStorage.setItem(key, note.value)); // spoken words are kept by voice.js
-  note.form.addEventListener("submit", () => sessionStorage.removeItem(key));
+  note.form.addEventListener("submit", (e) => (e.defaultPrevented && note.name === "note") || sessionStorage.removeItem(key)); // an answer with files may still fail
 }
 
 // Swipe left for the next task in the same list, right for the one before. It only moves; it never answers.
@@ -289,7 +359,7 @@ if (place) {
     if (from) return settle(); // a second finger
     const t = e.touches[0];
     // The screen edges belong to the phone's own Back swipe.
-    if (e.touches.length > 1 || t.clientX < 24 || t.clientX > innerWidth - 24 || visualViewport.scale > 1.01 || !getSelection().isCollapsed || e.target.closest(".own, select, video") || scrollsSideways(e.target)) return;
+    if (e.touches.length > 1 || t.clientX < 24 || t.clientX > innerWidth - 24 || visualViewport.scale > 1.01 || !getSelection().isCollapsed || e.target.closest(".own, .tray, select, video") || scrollsSideways(e.target)) return;
     from = { x: t.clientX, y: t.clientY, at: e.timeStamp, side: false };
   }, { passive: true });
   main.addEventListener("touchmove", (e) => {
@@ -320,23 +390,32 @@ if (place) {
 }
 
 // Pictures and videos open over the page: swipe or use the arrow keys to move, tap a picture to zoom.
-const links = [...document.querySelectorAll("a.view"), ...(document.querySelector("#rest")?.content.querySelectorAll("a.view") ?? [])]
+// Gathered at each opening: Chat gets new pictures while it is open.
+const gather = () => [...document.querySelectorAll("a.view"), ...(document.querySelector("#rest")?.content.querySelectorAll("a.view") ?? [])]
   .sort((a, b) => !!b.dataset.kind - !!a.dataset.kind) // labelled ones first, so their copies under Details are the ones dropped
   .filter((a, n, all) => all.findIndex((b) => b.getAttribute("href") === a.getAttribute("href")) === n);
+let links = [], opened = 0;
 let viewer;
 function build() {
   viewer = document.createElement("dialog");
   viewer.setAttribute("aria-label", "Pictures");
   viewer.innerHTML = '<div class="bar"><b></b><span></span><button type="button" autofocus>Close</button></div><div class="track"></div>';
   const [bar, track] = viewer.children;
-  for (const a of links) {
-    const slide = document.createElement("div");
-    slide.className = "slide";
-    const m = a.querySelector("img,video").cloneNode();
-    if (m.tagName === "VIDEO") m.controls = true;
-    slide.append(m);
-    track.append(slide);
-  }
+  let drawn = "";
+  const fill = () => {
+    const now = links.map((a) => a.querySelector("img,video").getAttribute("src")).join(" ");
+    if (now === drawn) return;
+    drawn = now;
+    track.replaceChildren(...links.map((a) => {
+      const slide = document.createElement("div");
+      slide.className = "slide";
+      const m = a.querySelector("img,video").cloneNode();
+      if (a.closest(".files")) ["width", "height", "muted"].forEach((k) => m.removeAttribute(k)); // a message's: full size, with sound
+      if (m.tagName === "VIDEO") m.controls = true;
+      slide.append(m);
+      return slide;
+    }));
+  };
   const at = () => Math.round(track.scrollLeft / track.clientWidth);
   const label = () => {
     const n = at(), a = links[n];
@@ -348,6 +427,7 @@ function build() {
   const to = (n, smooth) => { track.classList.remove("zoomed"); track.scrollTo({ left: n * track.clientWidth, behavior: smooth ? "smooth" : "instant" }); };
   track.addEventListener("scroll", label);
   track.addEventListener("click", (e) => {
+    if (e.detail > 1 && Date.now() - opened < 500) return; // the second click of the double-click that opened it
     if (e.target.tagName !== "IMG") return e.target.tagName === "VIDEO" || history.back();
     const n = at(), slide = track.children[n], box = e.target.getBoundingClientRect();
     const x = (e.clientX - box.left) / box.width, y = (e.clientY - box.top) / box.height;
@@ -363,12 +443,13 @@ function build() {
   viewer.addEventListener("cancel", (e) => { e.preventDefault(); history.back(); });
   addEventListener("popstate", () => { if (viewer.open) { viewer.close(); viewer.querySelectorAll("video").forEach((v) => v.pause()); } });
   addEventListener("resize", () => viewer.open && to(at()));
-  viewer.show_ = (n) => { viewer.showModal(); to(n); label(); };
+  viewer.show_ = (n) => { fill(); opened = Date.now(); viewer.showModal(); to(n); label(); };
   document.body.append(viewer);
 }
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a.view, a.more");
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  links = gather();
   const n = links.findIndex((l) => l.getAttribute("href") === a.getAttribute("href"));
   if (n < 0) return;
   e.preventDefault();
@@ -377,6 +458,13 @@ document.addEventListener("click", (e) => {
   viewer.show_(n);
   if (links[n].querySelector("video")) viewer.querySelectorAll(".slide")[n].firstChild.play().catch(() => {});
 });
+
+// An answer's picture that the board no longer keeps says so.
+for (const m of document.querySelectorAll(".said .files :is(img,video)")) {
+  const gone = () => { const n = document.createElement("span"); n.className = "doc gone"; n.textContent = `${m.tagName === "IMG" ? "Picture" : "Video"} removed after 30 days`; m.closest("a").replaceWith(n); };
+  m.addEventListener("error", gone);
+  if (m.tagName === "IMG" && m.complete && !m.naturalWidth) gone();
+}
 
 const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);

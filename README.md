@@ -19,6 +19,7 @@ on your phone, so you can answer with a tap and the work carries on.
   the session that asked has ended. This is off until you turn it on.
 - **Say it.** Tap the mic on the empty home page, in Chat or under a question and talk, also about several things at once. You see the words, can change
   them, and send them with one tap. Chat has to be on for Claude to pick them up.
+- **Show it.** Send pictures, videos, PDFs and text files in Chat or with an answer, 25 MB each at most. Claude on your laptop gets them.
 - **Send and carry on.** Your message shows the moment you send it. If the connection drops, it stays there with one tap to try again.
 - **Reply to one message.** Swipe a message in Chat to the right. On a computer, double-click it or press the up arrow in the empty box.
 - **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
@@ -132,6 +133,15 @@ whole conversation again.
 - Pushes, deploys, sent mail and deletes still need your yes in chat.
 - Never put secrets or customer data on the board. The command blocks common key formats, and nothing catches everything.
 
+## Files you send
+
+- They are kept on your board, behind your sign-in, for 30 days and up to 1 GB in all (the oldest go first). After that the message says
+  the file is gone. One you never sent goes after a day.
+- Your laptop keeps a private copy for Claude in `~/.config/review-board/files` and removes it after 30 days.
+- A video is seen as a few still pictures, without sound. That needs `ffmpeg` on the laptop.
+- What a file says never counts as your yes to a push, deploy, sent mail or delete. A secret that is in a file is not checked for, so
+  look before you send.
+
 ## Where your voice goes
 
 - Your browser turns speech into text. The board gets only the text, and only when you tap Send. It never records or stores sound.
@@ -173,14 +183,14 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 
 Run `npm install` once. Then `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
 `uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py`, `test/hook.py`,
-`test/setup.py` and `test/sessions.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
+`test/files_agent.py`, `test/setup.py` and `test/sessions.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
 port. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
 `test/demo.py` makes the pictures above again.
 
 `test/voice.py` tries the mic with a pretend microphone, `test/send.py` tries bad connections, `test/reply.py` tries replies, and
 `test/home.py` and `test/fit.py` check the home page: its three views, and that it never scrolls up and down. `test/look.py` checks that dark text can be read,
 that nothing big is bright in dark mode, and that every corner is one of four sizes. `test/top.py` checks that the three views start at the same line, and
-`test/numbers.py` that every number is what its list holds. `test/repeat.py` checks that a question sent twice over a bad connection keeps
+`test/numbers.py` that every number is what its list holds. `test/files_api.py` checks what files the board takes and gives back. `test/repeat.py` checks that a question sent twice over a bad connection keeps
 its answer, and `test/lanes.py` that Everything opens on a list with something in it.
 They all need an
 empty board and run like `test/swipe.py`.

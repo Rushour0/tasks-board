@@ -16,6 +16,36 @@ const YEAR = 31536000;
 const UNDO_MS = 8000; // sessions see an answer only after this, so a wrong tap can be taken back
 const DAY = 86400_000;
 const HOUR = 60 * 60_000;
+const FID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/; // a file sent with a message, named by the browser
+const KEEP_DAYS = 30, KEEP_BYTES = 1e9;
+
+// What a file is, from its bytes alone: [type, the extensions that fit it]. Anything that reads as text is plain text, so SVG and HTML never run.
+const HARMLESS = "txt md csv tsv json log yaml yml toml ini".split(" ");
+const STILL = ["heic", "heix", "heim", "heis", "hevc", "hevx", "hevm", "hevs", "mif1", "msf1", "avif", "avis"];
+function sniff(b) {
+  const at = (from, text) => [...text].every((c, n) => b[from + n] === c.charCodeAt(0));
+  if (at(0, "\x89PNG\r\n\x1a\n")) return ["image/png", ["png"]];
+  if (at(0, "\xff\xd8\xff")) return ["image/jpeg", ["jpg", "jpeg"]];
+  if (at(0, "GIF87a") || at(0, "GIF89a")) return ["image/gif", ["gif"]];
+  if (at(0, "RIFF") && at(8, "WEBP")) return ["image/webp", ["webp"]];
+  if (at(4, "ftyp")) {
+    const brand = String.fromCharCode(...b.subarray(8, 12));
+    return STILL.includes(brand) ? null : brand === "qt  " ? ["video/quicktime", ["mov"]] : ["video/mp4", ["mp4", "m4v"]];
+  }
+  if (at(0, "\x1a\x45\xdf\xa3")) return ["video/webm", ["webm"]];
+  if (at(0, "%PDF-")) return ["application/pdf", ["pdf"]];
+  if (b.includes(0)) return null;
+  try { new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { return null; }
+  return ["text/plain", HARMLESS];
+}
+// A name that is safe in a header and on a disk, ending the way its content says.
+function cleanName(name, [type, fits]) {
+  const safe = String(name).replace(/[^A-Za-z0-9._-]/g, "-").replace(/^[.-]+/, ""), dot = safe.lastIndexOf(".");
+  const old = dot > 0 ? safe.slice(dot + 1).toLowerCase() : "", ext = fits.includes(old) ? old : type === "text/plain" ? "txt" : fits[0];
+  return `${(dot > 0 ? safe.slice(0, dot) : safe).slice(0, 59 - ext.length) || "file"}.${ext}`;
+}
+const meta = (u) => ({ id: u.id, name: u.name, type: u.type, size: u.size, w: u.w, h: u.h, gone: u.gone === 1 });
+const fids = (form) => [...new Set(String(form.get("files") ?? "").split(",").filter(Boolean))].slice(0, 10);
 
 // Times on the person's own clock.
 const wall = (at, env) => Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: env.TIMEZONE || "UTC", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(at).map((p) => [p.type, Number(p.value)]));
@@ -64,7 +94,11 @@ export class Board extends DurableObject {
       CREATE TABLE IF NOT EXISTS machines (id TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS reminded (item TEXT PRIMARY KEY, round INTEGER NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS pushlog (kind TEXT PRIMARY KEY, data TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS uploads (id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, w INTEGER NOT NULL, h INTEGER NOT NULL, at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, gone INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS attached (message INTEGER NOT NULL, upload TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (message, upload));
+      CREATE INDEX IF NOT EXISTS uploads_kept ON uploads (at, size, id) WHERE gone = 0;
+      CREATE INDEX IF NOT EXISTS uploads_unsent ON uploads (at, id) WHERE used = 0;`);
   }
   get(id) {
     const row = this.sql.exec("SELECT * FROM items WHERE id = ?", id).toArray()[0];
@@ -89,15 +123,20 @@ export class Board extends DurableObject {
   // Chat with the always-on assistant. who is "you" (only the signed-in page) or "agent".
   // "spoken" marks words a phone turned from speech into text: names can be wrong, and they are never a typed yes.
   // "cid" is the phone's own id for a message: a second try with the same one changes nothing.
-  // "quote" is the id of the message this one replies to.
-  say(who, text, about = null, { spoken = false, cid = "", quote = 0 } = {}) {
+  // "quote" is the id of the message this one replies to. "files" are ids of uploads; one that is not here saves nothing.
+  say(who, text, about = null, { spoken = false, cid = "", quote = 0, files = [] } = {}) {
     if (cid && this.sql.exec("SELECT 1 FROM sent WHERE cid = ?", cid).toArray().length) return;
-    const { id } = this.sql.exec("INSERT INTO messages (who, text, about, at) VALUES (?, ?, ?, ?) RETURNING id", who, text, about, Date.now()).one();
-    if (spoken) this.sql.exec("INSERT INTO spoken (message) VALUES (?)", id);
-    if (cid) this.sql.exec("INSERT INTO sent (cid, message) VALUES (?, ?)", cid, id);
-    if (quote && this.message(quote)) this.sql.exec("INSERT INTO quotes (message, quoted) VALUES (?, ?)", id, quote);
+    const missing = files.filter((f) => !this.upload(f));
+    if (missing.length) return { missing };
+    this.ctx.storage.transactionSync(() => {
+      const { id } = this.sql.exec("INSERT INTO messages (who, text, about, at) VALUES (?, ?, ?, ?) RETURNING id", who, text, about, Date.now()).one();
+      if (spoken) this.sql.exec("INSERT INTO spoken (message) VALUES (?)", id);
+      if (cid) this.sql.exec("INSERT INTO sent (cid, message) VALUES (?, ?)", cid, id);
+      if (quote && this.message(quote)) this.sql.exec("INSERT INTO quotes (message, quoted) VALUES (?, ?)", id, quote);
+      files.forEach((f, n) => { this.sql.exec("INSERT INTO attached (message, upload, n) VALUES (?, ?, ?)", id, f, n); this.sql.exec("UPDATE uploads SET used = 1 WHERE id = ?", f); });
+    });
     if (who === "agent") this.busy = "";
-    if (who === "you" && !spoken) this.typedYes(text);
+    if (who === "you" && !spoken && text) this.typedYes(text);
   }
   // Only the typed words themselves count, whatever the capitals, the quote marks or the full stop. The assistant still reads the message
   // and does the work; this takes the request off the list, so that nobody types it twice.
@@ -121,22 +160,63 @@ export class Board extends DurableObject {
     }
   }
   message(id) { return this.sql.exec("SELECT id, who, text, id IN (SELECT message FROM spoken) AS spoken FROM messages WHERE id = ?", id).toArray()[0]; }
-  quoteOf(id) {
-    const row = this.sql.exec("SELECT quoted FROM quotes WHERE message = ?", id).toArray()[0];
-    return (row && this.message(row.quoted)) ?? null;
+  quoteOf(id, files = (of) => this.filesOf(of)) {
+    const row = this.sql.exec("SELECT quoted FROM quotes WHERE message = ?", id).toArray()[0], m = row && this.message(row.quoted);
+    return m ? { ...m, files: files(m.id) } : null;
+  }
+  // Files sent with messages and answers. The body sits in "files" and "parts" under the item "up:<id>".
+  upload(id) {
+    const u = this.sql.exec("SELECT * FROM uploads WHERE id = ?", id).toArray()[0];
+    return u ? meta(u) : null;
+  }
+  filesOf(message) { return this.sql.exec("SELECT u.* FROM attached a CROSS JOIN uploads u ON u.id = a.upload WHERE a.message = ? ORDER BY a.n", message).toArray().map(meta); }
+  // The files of every message from this one on, in one read of "attached". CROSS JOIN keeps it from ever walking "uploads".
+  filesFrom(first) {
+    const by = new Map();
+    for (const r of this.sql.exec("SELECT a.message, u.* FROM attached a CROSS JOIN uploads u ON u.id = a.upload WHERE a.message >= ? ORDER BY a.message, a.n", first).toArray()) by.set(r.message, [...(by.get(r.message) ?? []), meta(r)]);
+    return by;
+  }
+  putUpload(id, name, type, body, w, h) {
+    if (!this.upload(id)) this.ctx.storage.transactionSync(() => {
+      this.sql.exec("INSERT INTO uploads (id, name, type, size, w, h, at) VALUES (?, ?, ?, ?, ?, ?, ?)", id, name, type, body.byteLength, w, h, Date.now());
+      this.sql.exec("INSERT INTO files (item, name, type, body) VALUES (?, 'file', ?, ?)", "up:" + id, type, body.slice(0, PART));
+      for (let n = 1; n * PART < body.byteLength; n++) this.sql.exec("INSERT INTO parts (item, name, n, body) VALUES (?, 'file', ?, ?)", "up:" + id, n, body.slice(n * PART, (n + 1) * PART));
+    });
+    this.prune();
+  }
+  // Files are kept for a month and up to 1 GB in all, the oldest going first. The row stays, so the message can say the file is gone.
+  // One that was never sent goes after a day, row and all.
+  prune() {
+    const test = this.env.FILE_DAYS || this.env.FILE_TOTAL, now = Date.now();
+    if (!test && now - (this.pruned ?? 0) < HOUR) return;
+    this.pruned = now;
+    const drop = (id) => { this.sql.exec("DELETE FROM files WHERE item = ?", "up:" + id); this.sql.exec("DELETE FROM parts WHERE item = ?", "up:" + id); };
+    this.ctx.storage.transactionSync(() => {
+      for (const { id } of this.sql.exec("SELECT id FROM uploads WHERE used = 0 AND at < ?", now - DAY).toArray()) { drop(id); this.sql.exec("DELETE FROM uploads WHERE id = ?", id); }
+      const oldest = now - (Number(this.env.FILE_DAYS) || KEEP_DAYS) * DAY;
+      let over = this.sql.exec("SELECT coalesce(sum(size), 0) AS n FROM uploads WHERE gone = 0").one().n - (Number(this.env.FILE_TOTAL) || KEEP_BYTES);
+      for (const u of this.sql.exec("SELECT id, size, at FROM uploads WHERE gone = 0 ORDER BY at, rowid").toArray()) {
+        if (u.at >= oldest && over <= 0) break;
+        drop(u.id); this.sql.exec("UPDATE uploads SET gone = 1 WHERE id = ?", u.id); over -= u.size;
+      }
+    });
   }
   // The laptop asks this every few seconds, which also tells us it is awake. Kept in memory: no storage used.
   inbox(after, machine) {
     this.alive = Date.now();
     if (machine) (this.seen ??= {})[this.here = machine] = this.alive;
+    this.prune();
     return this.sql.exec("SELECT id, text, about, id IN (SELECT message FROM spoken) AS spoken FROM messages WHERE id > ? AND who = 'you' ORDER BY id LIMIT 20", after).toArray()
-      .map((m) => ({ ...m, q: this.quoteOf(m.id) }))
-      .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, quote: m.q && { who: m.q.who, text: m.q.text.slice(0, 6000), spoken: m.q.spoken === 1 }, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
+      .map((m) => ({ ...m, q: this.quoteOf(m.id), files: this.filesOf(m.id) }))
+      .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, files: m.files, quote: m.q && { who: m.q.who, text: m.q.text.slice(0, 6000), spoken: m.q.spoken === 1, files: m.q.files }, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
   }
   // Sent during a long turn, when nothing else calls. It has to keep the machine online too, or the page says "Laptop offline" while it works.
   setBusy(text, machine = this.here) { this.alive = Date.now(); this.busy = text; if (machine) (this.seen ??= {})[machine] = this.alive; }
   chat(read) {
-    const list = this.sql.exec("SELECT *, id IN (SELECT message FROM spoken) AS spoken, (SELECT cid FROM sent WHERE message = messages.id) AS cid FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse().map((m) => ({ ...m, quote: m.who === "you" ? this.quoteOf(m.id) : null }));
+    const rows = this.sql.exec("SELECT *, id IN (SELECT message FROM spoken) AS spoken, (SELECT cid FROM sent WHERE message = messages.id) AS cid FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse();
+    const first = rows[0]?.id ?? 0, files = rows.length ? this.filesFrom(first) : new Map();
+    const quoted = (of) => (of >= first ? files.get(of) ?? [] : this.filesOf(of)); // only an older quoted message costs another look
+    const list = rows.map((m) => ({ ...m, quote: m.who === "you" ? this.quoteOf(m.id, quoted) : null, files: files.get(m.id) ?? [] }));
     const last = list.at(-1);
     if (read && last && last.id > this.lastSeen()) this.sql.exec("INSERT OR REPLACE INTO seen (one, message) VALUES (1, ?)", last.id);
     const about = Object.fromEntries(list.filter((m) => m.about && m.who === "you").map((m) => [m.about, this.get(m.about)?.title ?? m.about]));
@@ -288,13 +368,16 @@ export class Board extends DurableObject {
     // "quiet" is for relabelling: the item keeps its place in the lists.
     return { item: this.save(id, state, data, input.quiet === true && old ? old.updated : undefined), asked: state === "review" && old?.state !== "review" };
   }
-  answer(id, version, choice, note, spoken = false) {
+  answer(id, version, choice, note, spoken = false, files = []) {
     const old = this.get(id);
     if (!old) return { error: 404 };
     if (old.version !== version || old.state !== "review") return { error: 409 };
     const { id: _i, state: _s, version: _v, updated: _u, files: _f, back: _b, ...data } = old;
     delete data.later;
-    data.answer = { choice, note, at: Date.now(), ...(spoken && note ? { spoken: true } : {}) };
+    const sent = files.map((f) => this.upload(f));
+    if (sent.includes(null)) return { error: "missing" };
+    data.answer = { choice, note, at: Date.now(), ...(spoken && note ? { spoken: true } : {}), ...(sent.length ? { files: sent.map(({ gone: _g, ...f }) => f) } : {}) };
+    for (const f of files) this.sql.exec("UPDATE uploads SET used = 1 WHERE id = ?", f);
     return { item: this.save(id, "answered", data) };
   }
   // Answers nobody has taken yet, past the undo time. Asked every few seconds, so it reads only the answered rows.
@@ -358,7 +441,7 @@ async function cookieValue(env) {
 }
 
 const SECURE = {
-  "content-security-policy": "default-src 'none'; script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "content-security-policy": "default-src 'none'; script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob:; media-src 'self' blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "referrer-policy": "same-origin", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow", "cache-control": "no-store, no-transform",
 };
 const html = (body, status = 200, extra = {}) => new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8", ...SECURE, ...extra } });
@@ -367,10 +450,10 @@ const go = (to, extra = {}) => new Response(null, { status: 303, headers: { loca
 const safeNext = (p) => (/^\/(all|chat|t\/[a-z0-9-]+)?$/.test(p ?? "") ? p : "/");
 
 // iPhones play a video only if the server answers byte ranges.
-async function sendFile(request, board, item, name) {
+async function sendFile(request, board, item, name, more = {}) {
   const info = await board.fileInfo(item, name);
   if (!info) return html("Not found", 404);
-  const headers = { ...SECURE, "content-type": info.type, "accept-ranges": "bytes", "cache-control": "private, max-age=300, no-transform" };
+  const headers = { ...SECURE, "content-type": info.type, "accept-ranges": "bytes", "cache-control": "private, max-age=300, no-transform", ...more };
   const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "");
   const partial = !!range && !!(range[1] || range[2]);
   let from = 0, to = info.size - 1;
@@ -392,6 +475,15 @@ async function sendFile(request, board, item, name) {
   return new Response(body.pipeThrough(new FixedLengthStream(to - from + 1)), { status: partial ? 206 : 200, headers });
 }
 
+// A file sent with a message. It is never cached, and only pictures and videos open in the page.
+async function sendUpload(request, board, id) {
+  const u = FID.test(id ?? "") ? await board.upload(id) : null;
+  if (!u || u.gone) return html("Not found", 404);
+  const shown = /^(image|video)\//.test(u.type);
+  return sendFile(request, board, "up:" + id, "file", { "cache-control": SECURE["cache-control"], "content-disposition": `${shown ? "inline" : "attachment"}; filename="${u.name}"`,
+    ...(u.type === "text/plain" ? { "content-type": "text/plain; charset=utf-8" } : {}) });
+}
+
 async function signIn(env, key, next) {
   if (!(await same(key, env.VIEW_KEY))) return html(loginPage(next, true), 401);
   return welcome(env, next);
@@ -409,6 +501,7 @@ async function api(request, env, ctx, board, parts) {
   const [, , id, sub, name] = parts;
   if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(new URL(request.url).searchParams.get("after")) || 0, MACHINE.exec(new URL(request.url).searchParams.get("machine") ?? "")?.[0]));
   if (parts[1] === "answers" && request.method === "GET") return json(await board.untaken());
+  if (parts[1] === "uploads" && parts.length === 3 && request.method === "GET") return sendUpload(request, board, parts[2]);
   if (parts[1] === "sessions" && request.method === "POST") {
     const input = await request.json().catch(() => ({}));
     if (!MACHINE.test(input.machine?.id ?? "")) return json({ error: "machine id needed" }, 400);
@@ -498,7 +591,7 @@ async function handle(request, env, ctx) {
     const signedIn = await same(cookie, await cookieValue(env));
     if (parts[0] === "start") return signedIn || !(await board.useTicket(parts[1] ?? "")) ? go("/") : welcome(env, "/");
     if (!signedIn) return html(loginPage(safeNext(url.pathname)), 401);
-    if (request.method === "POST" && request.headers.get("origin") !== url.origin) return html("Blocked", 403);
+    if (!["GET", "HEAD"].includes(request.method) && request.headers.get("origin") !== url.origin) return html("Blocked", 403);
 
     const vapid = publicKey(env);
     if (url.pathname === "/manifest.webmanifest") {
@@ -544,12 +637,27 @@ async function handle(request, env, ctx) {
       if (!ID.test(f("id"))) return html("Not found", 404);
       return go((await board.yes(f("id"), f("words"), f("word"))) ? "/chat" : `/t/${f("id")}`); // not taken: the task shows what it says now
     }
+    if (parts[0] === "chat" && parts[1] === "files" && parts.length === 3) {
+      if (request.method === "GET" || request.method === "HEAD") return sendUpload(request, board, parts[2]);
+      if (request.method !== "PUT" || !FID.test(parts[2])) return html("Not found", 404);
+      if (Number(request.headers.get("content-length") ?? 0) > MAX_FILE) return json({ error: "file over 25 MB" }, 413);
+      const body = await request.arrayBuffer();
+      if (body.byteLength > MAX_FILE) return json({ error: "file over 25 MB" }, 413);
+      if (!body.byteLength) return json({ error: "empty file" }, 400);
+      const kind = sniff(new Uint8Array(body));
+      if (!kind) return json({ error: "that kind of file can't be sent" }, 415);
+      const side = (k) => Math.min(100_000, Math.max(0, Math.round(Number(url.searchParams.get(k)) || 0)));
+      await board.putUpload(parts[2], cleanName(url.searchParams.get("name") ?? "", kind), kind[0], body, side("w"), side("h"));
+      return json({ ok: true });
+    }
     if (parts[0] === "chat") {
       if (request.method === "POST") {
         const form = await request.formData();
         const text = String(form.get("text") ?? "").trim().slice(0, 10000);
         const about = String(form.get("about") ?? ""), cid = /^[A-Za-z0-9-]{8,64}$/.exec(String(form.get("cid") ?? ""))?.[0];
-        if (text) await board.say("you", text, ID.test(about) && (await board.get(about)) ? about : null, { spoken: form.get("spoken") === "1", cid, quote: Number(form.get("quote")) || 0 });
+        const files = fids(form);
+        const res = text || files.length ? await board.say("you", text, ID.test(about) && (await board.get(about)) ? about : null, { spoken: form.get("spoken") === "1", cid, quote: Number(form.get("quote")) || 0, files }) : null;
+        if (res?.missing) return json({ missing: res.missing }, 409);
         return cid ? json({ ok: true }) : go("/chat");
       }
       const open = await board.list(0), machines = await board.machines(), chat = { ...(await board.chat(true)), yes: open, machines, marks: marks([...open, ...(await board.finished())], machines) };
@@ -567,7 +675,7 @@ async function handle(request, env, ctx) {
       const item = open[at % open.length], machines = await board.machines(), midnight = dayAt(0, 0, env);
       return html(item ? itemPage(item, { open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines, midnight, done: await board.finished() }));
     }
-    if (parts[0] === "f" && parts.length === 3) {
+    if (parts[0] === "f" && parts.length === 3 && ID.test(parts[1])) {
       return sendFile(request, board, parts[1], parts[2]);
     }
     if (parts[0] === "t" && ID.test(parts[1] ?? "")) {
@@ -590,12 +698,13 @@ async function handle(request, env, ctx) {
         const form = await request.formData();
         const pick = String(form.get("choice") ?? "");
         const choice = pick === "" ? "" : item.options[Number(pick)];
-        const note = String(form.get("note") ?? "").trim().slice(0, 5000);
-        if (choice === undefined || (!choice && !note)) return show({ error: "Pick an answer or write one first." }, 400);
+        const note = String(form.get("note") ?? "").trim().slice(0, 5000), files = fids(form);
+        if (choice === undefined || (!choice && !note && !files.length)) return show({ error: "Pick an answer or write one first." }, 400);
         const at = Math.max(0, (await board.waiting()).findIndex((i) => i.id === item.id));
         const done = go(`/?sent=${item.id}&at=${at}`);
-        if (item.answer && item.answer.choice === choice && item.answer.note === note) return done; // a double tap
-        const res = await board.answer(item.id, Number(form.get("version")), choice, note, form.get("spoken") === "1");
+        if (item.answer && item.answer.choice === choice && item.answer.note === note && String((item.answer.files ?? []).map((f) => f.id)) === String(files)) return done; // a double tap
+        const res = await board.answer(item.id, Number(form.get("version")), choice, note, form.get("spoken") === "1", files);
+        if (res.error === "missing") return show({ error: "A file did not arrive, so nothing was sent. Add it again.", note }, 409);
         if (res.error) return show({ error: "This changed while you had it open, so nothing was sent. Read it again, then answer.", note }, 409);
         return done;
       }
