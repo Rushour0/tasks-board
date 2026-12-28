@@ -142,6 +142,13 @@ try:
     (home / "slow").write_text("8"); answers["cut"] = {"session": "Tasks chat", "age": 0}; until(lambda: len(prompts()) == n + 5); p.kill(); p.wait(); (home / "slow").write_text("1")
     r = len(replies); p = start_agent(); until(lambda: len(replies) > r); time.sleep(3)
     check("stopped halfway: it says so and does not repeat it", len(prompts()) == n + 5 and "Pick a colour" in replies[r])
+    check("and blames no laptop: only the assistant is known to have restarted", replies[r].startswith("I was restarted while I was on") and "laptop" not in replies[r], replies[r])
+    p.kill(); p.wait(); st = json.loads((conf / "agent.json").read_text()); (conf / "agent.json").write_text(json.dumps({**st, "working": "Pick a size"})); r = len(replies)
+    conf.chmod(0o555)  # nothing can be saved, like on a full disk
+    for _ in range(3): p = start_agent(); time.sleep(1.5); p.kill(); p.wait()
+    check("when that cannot be saved, it is not said again at every start", len(replies) == r, replies[r:])
+    conf.chmod(0o755); p = start_agent(); until(lambda: len(replies) > r); p.kill(); p.wait(); p = start_agent(); time.sleep(3)
+    check("and it is said once when it can", len(replies) == r + 1 and "Pick a size" in replies[r], replies[r:])
 finally:
     p.terminate()
 print(p.communicate()[0])

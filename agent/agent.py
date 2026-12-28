@@ -237,9 +237,14 @@ def main():
     s = load()
     what = f"your answer to \"{s['working']}\"" if isinstance(s.get("working"), str) else "your last message"
     if s.get("working"):  # stopped halfway: never repeat work on its own
-        call("POST", "/api/messages", {"text": f"The laptop restarted while I was on {what}. Some of it may be done. Tell me if I should carry on.", "upto": s.get("last", 0)}, tries=8)
-        s["working"] = False
-        save(s)
+        was, s["working"] = s["working"], False
+        save(s)  # before it is said: if this fails, nothing is sent, and a restart in a loop cannot fill Chat with it
+        try:
+            call("POST", "/api/messages", {"text": f"I was restarted while I was on {what}. Some of it may be done. Tell me if I should carry on.", "upto": s.get("last", 0)}, tries=8)
+        except LOST:
+            s["working"] = was
+            save(s)
+            raise
     me = sessions.machine()["id"]
     used = usage.Usage(CLAUDE, sessions.homes(), ENV, USAGE, CONF)
     reporter = sessions.Reporter(call, used, checks.Checks(used))
