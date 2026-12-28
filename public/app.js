@@ -164,7 +164,7 @@ if (chatting) {
     if (m.about) { const a = make("a", "ref", m.title); a.setAttribute("href", "/t/" + m.about); n.append(a); }
     if (m.quote) n.append(reply.draw(m.quote));
     if (m.spoken) n.append(make("span", "ref", clone(".mic .i"), "Spoken"));
-    if (m.files) n.append(files.drawFiles(m.files));
+    if (m.files) n.append(files.drawFiles(m.files, !m.text));
     m.text.split("\n").forEach((t, k) => n.append(...(k ? [document.createElement("br")] : []), ...(t ? [t] : [])));
     return n;
   }

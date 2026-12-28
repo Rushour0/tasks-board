@@ -146,9 +146,10 @@ const make = (tag, attrs = {}, ...inside) => {
 };
 const icon = () => document.querySelector(".file-icon").content.firstElementChild.cloneNode(true);
 // The same as filesHtml() in pages.js draws them, so nothing moves when the board's own message takes the place of this one.
-export function drawFiles(files) {
+export function drawFiles(files, alone) {
   const seen = (f) => /^(image|video)\//.test(f.type);
   const div = make("div", { class: files.filter(seen).length > 1 ? "files many" : "files" });
+  if (alone) div.classList.add("alone"); // no words under them
   for (const f of files) {
     const href = "/chat/files/" + f.id, url = src(f.id);
     if (!seen(f)) { div.append(make("a", { class: "doc", href, download: f.name }, icon(), make("span", {}, f.name))); continue; }

@@ -162,6 +162,9 @@ try:
                 until(g, lambda: g.held); g.wait_for_timeout(300); boxes = lambda: g.locator(".msg.you").last.bounding_box(); before = boxes(); shot(g, f"sending-{tag}")
                 let(g); arrived(g, n + 2); until(g, lambda: g.locator(".msg.you[data-id]").last.locator("img[src^='/chat/files/']").count() == 3); g.wait_for_timeout(400)
                 after = boxes(); shot(g, f"sent-{tag}")
+                under = g.evaluate("""() => { const m = [...document.querySelectorAll('.msg.you[data-id]')].at(-2), r = document.createRange(); r.selectNodeContents(m.lastChild);
+                    return r.getBoundingClientRect().top - m.querySelector('.files').getBoundingClientRect().bottom }""")
+                check(f"{tag}: the words stand clear of the picture above them", under >= 4, under)
                 check(f"{tag}: the board's own message takes its place without a jump", abs(after["height"] - before["height"]) < 1 and abs(after["width"] - before["width"]) < 1 and fits(g), (before, after))
                 check(f"{tag}: nothing stays on the device", until(g, lambda: empty(g), 4000) and not g.errs, (stored(g), g.errs))
                 g.context.close()
