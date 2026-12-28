@@ -119,9 +119,9 @@ main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:0;z-index:
 .views>section{position:relative;container-type:size;flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden auto;padding:10px 20px 12px}.views>.fits{overflow:hidden}.head{display:flex;align-items:center;justify-content:space-between;gap:10px}.more-of{flex:none;display:flex;align-items:center;min-height:44px;margin:-8px 0;font-size:15px;font-weight:600}.views a{text-decoration:none}.views h2{margin:0}
 .views time{flex:none;font-size:15px;color:var(--muted);white-space:nowrap}.views .i{color:var(--go)}.one,.two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;min-width:0}.two{-webkit-line-clamp:2}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tile{display:flex;flex-direction:column;min-width:0;min-height:112px;border-radius:var(--r-l);padding:15px 16px;background:var(--soft);line-height:1.3}.tile b{font:650 34px/1 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;margin-bottom:6px}.tile b.long{font-size:22px;line-height:1.15}.tile small{font-size:15px;color:var(--muted)}
-.work{grid-column:1/-1;min-width:0;background:var(--live);color:var(--on-live);min-height:0}.work h2{color:var(--live-title);font:650 24px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}.work p{margin:4px 0 0}.work .sum-up b{font:inherit;font-weight:650}.work>a{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}.work .head{margin-bottom:10px}.work time{color:inherit}.work>a .one{flex:1}.work>a .i{flex:none;color:inherit;opacity:.6}.work>.new .one{font-weight:650}.work>:is(.new,.ended) .i{color:var(--live-title);opacity:1}.work>.ended>:is(.one,time){opacity:.72}.work>:is(.ended,.fin)>.i path:last-child{stroke:var(--live)}
-.day{display:block;flex:0 0 100%;margin:4px 0 12px}.rail{display:block;position:relative;height:3px;margin:0 11px;border-radius:var(--r-xs);background:color-mix(in srgb,currentColor 25%,transparent)}.rail i{position:absolute;top:50%;width:22px;height:22px;margin:-11px;border-radius:50%;background:var(--live)}.rail .i{display:block;width:22px;height:22px}.rail .end path{stroke:var(--live)}.work .day small{color:inherit}.day small{display:flex;justify-content:space-between;margin-top:13px;font-size:13px}
-.work>.fin{flex-wrap:wrap;padding-top:10px}.work>.fin .rail .i{opacity:1;color:var(--live-title)}
+.work{grid-column:1/-1;min-width:0;background:var(--live);color:var(--on-live);min-height:0}.work h2{color:var(--live-title);font:650 24px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}.work p{margin:4px 0 0}.work>a{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}.work .head{margin-bottom:10px}.work time{color:inherit}.work>a .one{flex:1}.work>a .i{flex:none;color:inherit;opacity:.6}.work>.new .one{font-weight:650}.work>.new .i{color:var(--live-title);opacity:1}
+.day{display:block;margin-top:16px}.rail{display:block;position:relative;height:3px;margin:0 11px;border-radius:var(--r-xs);background:var(--line)}.rail i{position:absolute;top:50%;width:22px;height:22px;margin:-11px;border-radius:50%;background:var(--soft)}.rail .i{display:block;width:22px;height:22px}.rail .end path{stroke:var(--soft)}.day small{display:flex;justify-content:space-between;margin-top:13px;font-size:13px}
+.fin,.set{grid-column:1/-1}.tile.set{flex-direction:row;align-items:center;gap:10px;min-height:48px;padding-block:8px}.set .one{flex:1}.set .i{flex:none;color:var(--muted)}
 .use{grid-column:1/-1;min-height:0;gap:8px;color:inherit;text-decoration:none}section.use{margin:0 0 12px;gap:14px}.use h2{margin:0;font-size:20px}.acc{display:grid;grid-template-columns:88px 1fr auto;align-items:center;gap:12px;font-size:16px}.tile .acc b{margin:0;min-width:74px;text-align:right;font:600 15px/1.3 system-ui,sans-serif}.gauge{display:block;height:8px;border-radius:var(--r-xs);background:var(--line);overflow:hidden}.gauge i{display:block;height:100%;border-radius:var(--r-xs);background:var(--go)}.gauge.low i{background:var(--warn)}.use b.low{color:var(--warn)}.use .limit{display:grid;gap:5px}.use .limit .acc{grid-template-columns:1fr auto;gap:6px 12px}.use .limit .gauge{grid-area:2/1/auto/-1}.acc>small{grid-column:2/-1;text-align:right}
 nav:has(.left-line){flex-wrap:wrap;row-gap:0}nav .left-line{flex:0 0 100%;min-height:32px;flex-wrap:wrap;align-content:center;gap:0 14px;font-size:13px;white-space:nowrap;color:var(--muted)}.left-line b{color:inherit;font-weight:600}.left-line b.low{color:var(--warn)}
 /* What waits for a typed yes. */
@@ -150,6 +150,8 @@ ${Array.from({ length: 8 }, (_, n) => `.projects:has(#p${n}:checked) #panel${n}{
 nav:has(.checks-line){flex-wrap:wrap;row-gap:0}.checks-line,nav a.checks-line{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:14px;color:var(--muted);text-decoration:none;white-space:nowrap}.checks-line::after{content:"";position:absolute;inset:-6px 0}.checks-line.warn,nav a.checks-line.warn{color:var(--warn);font-weight:600}.checks-line .i{width:17px;height:17px}
 nav .checks-line{flex:0 0 100%}@media (min-width:700px){nav:has(.checks-line) .left-line{flex:1 1 calc(100% - 220px)}nav .left-line+.checks-line{flex:none}}
 .foot{position:relative}.foot .checks-line{position:absolute;right:0;top:calc(50% - 16px)}
+/* The short note stays clear of the checks: always on a tall screen, and on a small one when a check needs a look. */
+@media (min-height:700px){main:has(.foot) .note{bottom:calc(100% + 56px)}}main:has(.foot .warn) .note{bottom:calc(100% + 56px)}
 @media (max-width:479px){.foot .checks-line{font-size:13px;gap:4px}.foot .checks-line .c{display:none}}
 @media (max-width:359px){.foot .checks-line.warn .c{display:inline}.foot .checks-line :is(.look,.u){display:none}.foot .checks-line .un{display:inline-block}.foot .checks-line .un::first-letter{text-transform:uppercase}.foot .checks-line .i{width:15px;height:15px}}
 .check summary{gap:10px;padding:4px 0}.check .words{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;column-gap:10px}.check strong{min-width:0;font-weight:600;color:var(--ink)}.check .found{flex:1 1 auto;min-width:0;display:flex;align-items:center;font-size:15px}.check .found span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.check a.found{min-height:44px;margin:-4px 0;color:var(--go);font-weight:600;text-decoration:none}.check time{flex:none;font-size:15px}.check summary::after{width:14px;flex:none;text-align:right}
@@ -408,17 +410,11 @@ function dayLine(list, midnight) {
   for (const m of day) { const x = ((m.at - from) / long) * 100; if (!spots.length || spots.at(-1).x - x >= 9) spots.push({ x, kind: m.kind }); }
   return `<span class="day" aria-hidden="true"${drop(5)}><span class="rail">${spots.map((m) => `<i class="${m.kind}" style="left:${m.x.toFixed(1)}%">${icon(m.kind === "end" ? "done" : "run")}</i>`).join("")}</span><small><span>${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}</span><span>Now</span></small></span>`;
 }
-// Running and just ended in one list, newest first. What began in the last half hour is bold; what ended stays for an hour.
-// A closed session is listed by name unless a task of it is there already.
-const NEW = 1800_000, STAYS = 3600_000, ROWS = 7, ENDED = 3;
-function liveList(work, finished, machines) {
-  const within = (at, ms) => Date.now() - at < ms;
-  const done = finished.filter((i) => (i.finished ?? 0) && within(i.finished, STAYS));
-  const closed = machines.flatMap((m) => m.ended ?? []).filter((s) => within(s.ended, STAYS) && !done.some((i) => i.session === s.name) && !work.some((w) => w.task?.session === s.name));
-  const ended = [...done.map((i) => ({ href: `/t/${i.id}`, title: i.title || i.id, since: i.finished })), ...closed.map((s) => ({ href: "/all", title: s.name, since: s.ended }))].sort((a, b) => b.since - a.since).slice(0, ENDED);
-  const now = work.toSorted((a, b) => b.since - a.since).slice(0, Math.max(4, ROWS - ended.length));
-  const rows = [...now.map((w, n) => ({ ...w, kind: within(w.fresh, NEW) ? "new" : "", drop: n ? 20 - n : 24 })), ...ended.slice(0, ROWS - now.length).map((e, n) => ({ ...e, kind: "ended", drop: 12 - n }))].sort((a, b) => b.since - a.since);
-  return { shown: now.length, html: rows.map((r) => `<a href="${esc(r.href)}"${r.kind ? ` class="${r.kind}"` : ""}${r.kind === "ended" ? "" : " data-row"}${drop(r.drop)}>${icon(r.kind === "ended" ? "done" : "run")}<span class="sr">${r.kind === "ended" ? "Ended" : "Working"}: </span><span class="one">${esc(r.title)}</span>${time(r.since)}</a>`).join("") };
+// Only what runs now, newest first, so the number in the title is what the rows and "N more" add up to. What began in the last half hour is bold.
+const NEW = 1800_000, ROWS = 4;
+function liveList(work) {
+  const now = work.toSorted((a, b) => b.since - a.since).slice(0, ROWS);
+  return { shown: now.length, html: now.map((w, n) => `<a href="${esc(w.href)}"${Date.now() - w.fresh < NEW ? ' class="new"' : ""} data-row${drop(n ? 20 - n : 24)}>${icon("run")}<span class="sr">Working: </span><span class="one">${esc(w.title)}</span>${time(w.since)}</a>`).join("") };
 }
 // How much is left on each Claude account. Two machines can use the same account: the newest reading counts. A limit whose reset time has
 // passed is left out, since nobody looked at it after that.
@@ -489,9 +485,10 @@ export function checksPage(machines, zone, vapid, tasks) {
   return page("Checks", `${nav(back("/"), vapid)}<h1>Checks</h1>${all.length ? all.filter(stopped).map(block).join("") + all.filter((x) => x.state === "ok").map(row).join("") + lost : '<p class="sum">Nothing here yet.</p>'}`);
 }
 // The three ways to look at it. The tiles come first; the others are a swipe or a dot away.
-function tilesView({ work, title, note, finished, today, later, machines, midnight, all }) {
-  const list = liveList(work, finished, machines), day = dayLine(marks(all, machines), midnight);
-  return `<div class="grid"><div class="tile work"><div class="head"><h2>${title}</h2>${moreOf(work, list.shown)}</div>${note ? `<p>${note}</p>` : ""}${list.html}${later ? `<a class="sum-up set" href="/t/${later.id}"${drop(23)}>${icon("next")}<span class="one">${esc(later.title || later.id)}</span><time>${esc(later.back.replace(/^at /, ""))}</time></a>` : ""}${today || day ? `<a class="sum-up fin" href="/all#lane3"${drop(13)}>${icon("done")}<span class="one"><b>${today}</b> finished today</span>${day}</a>` : ""}</div></div>`;
+function tilesView({ work, title, note, today, later, machines, midnight, all }) {
+  const list = liveList(work);
+  return `<div class="grid"><div class="tile work"><div class="head"><h2>${title}</h2>${moreOf(work, list.shown)}</div>${note ? `<p>${note}</p>` : ""}${list.html}</div><a class="tile fin" href="/all#lane3"><b>${today}</b><small>finished today</small>${dayLine(marks(all, machines), midnight)}</a>${
+    later ? `<a class="tile set" href="/t/${later.id}"${drop(23)}>${icon("next")}<span class="one">${esc(later.title || later.id)}</span><time>${esc(later.back.replace(/^at /, ""))}</time></a>` : ""}</div>`;
 }
 function projectsView({ work, finished }) {
   const names = [...new Set([...work, ...finished].map((i) => i.project).filter(Boolean))].slice(0, 8);

@@ -36,7 +36,7 @@ try:
     check("after its reply nothing changed", row() and row()[1] == before == "Ready" and "2 open" in fold(), fold())
     check("no mark says it started or ended, and others still get theirs", "Tasks chat" not in page("/marks") and "Old one" in page("/marks"), page("/marks"))
     home = page("/")
-    check("home: only the steady row", home.count("Tasks chat</strong>") == 1 and home.count("Tasks chat") == 1 and "Old one" in home)
+    check("home: only the steady row", home.count("Tasks chat</strong>") == 1 and home.count("Tasks chat") == 1, home.count("Tasks chat"))
     send("agent", {"busy": "Reading files", "machine": "testmachine1"})
     check("with a message to answer it says so", row()[1] == "Answering", row())
     send("messages", {"text": "Done.", "upto": 1})
