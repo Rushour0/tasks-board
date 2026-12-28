@@ -39,6 +39,7 @@ sheet.addEventListener("close", draw);
 
 // Said once, for four seconds, and only where a message box is at the bottom. It never takes a tap.
 function note() {
+  if (document.querySelector(".toast")) return; // one note at a time: this one comes at the next look
   const talk = document.querySelector("form.talk"), since = Math.max(load(NOTED, 0), Date.now() - 120_000), news = after(since);
   if (!news.length || sheet.open) return;
   save(NOTED, at(news[0]));

@@ -325,6 +325,7 @@ that nothing big is bright in dark mode, and that every corner is one of four si
 `test/files_whole.py` sends one all the way to a stand-in assistant. `test/repeat.py` checks that a question sent twice over a bad connection keeps
 its answer, and `test/lanes.py` that Everything opens on a list with something in it, and
 `test/steady.py` that the assistant never looks closed. `test/checks_page.py` tries the Checks page.
+`test/toast.py` checks that nothing on the page moves for the note with Undo, and that it stays away once put away.
 `test/reads.py` counts the rows each page reads from storage (start its board with `--var COUNT_READS:1`): the free plan stops at 5 million a day.
 `test/budget.py` measures a whole day and fails when it would use a fifth of any free limit. `test/bell.py`, `test/paused.py` and
 `test/move.py` try the bell, a reached limit and a move. `test/server.py` installs the server for real in a Docker container.
