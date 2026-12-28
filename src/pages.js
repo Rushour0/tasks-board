@@ -139,6 +139,8 @@ ${Array.from({ length: 8 }, (_, n) => `.projects:has(#p${n}:checked) #panel${n}{
 @media (min-width:1000px){.lane{flex:1 1 0}.tabs{display:none}}
 form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.wide .talk{max-width:600px;margin-bottom:14px}.rest .talk{margin-top:28px;text-align:left}
 :is(.chat,[data-empty]) main{padding-bottom:0}[data-empty] main{height:100dvh}html:has([data-empty]){overscroll-behavior:none}#log{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px 0}
+/* Chat opens at the newest message, so its bar stays on the screen: the way back is always there. */
+.chat main{padding-top:0}.chat main>nav{position:sticky;top:0;z-index:2;background:var(--bg);margin-inline:-20px;padding:max(6px,env(safe-area-inset-top)) 20px 0}.chat nav .back{gap:4px;margin-left:-6px;padding-right:12px;color:var(--go);font-weight:600;font-size:17px}.chat nav [href="/chat"]{display:none}.chat .msg{scroll-margin-top:calc(60px + env(safe-area-inset-top))}
 .msg{max-width:88%;border-radius:var(--r-l);padding:11px 16px;overflow-wrap:anywhere}.msg.you{align-self:flex-end;background:var(--do);color:var(--on-do)}.msg.agent{align-self:flex-start;background:var(--soft)}.msg.agent a{color:var(--go)}.msg>:last-child{margin-bottom:0}.msg ul,.msg ol{padding-left:20px;margin:0 0 12px}
 /* A reply: the quote above the box and above the sent message. A pulled message shows an arrow on its left. */
 .quote{display:flex;align-items:center;gap:8px;margin:0 0 8px;border-left:4px solid var(--go);border-radius:var(--r-xs);padding-left:12px;font-size:15px;line-height:1.35}.quote p{flex:1;min-width:0;margin:0}.quote b,.q b{display:block;color:var(--go)}.quote span,.q span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.quote span{color:var(--muted)}.quote button{flex:none;width:44px;height:44px;margin-right:4px;border:0;background:none;color:var(--muted);font:300 26px/1 system-ui;cursor:pointer}
@@ -173,6 +175,7 @@ const nav = (left, vapid, setup = false) => {
 const toast = (i) => (i?.back ? `<div class="toast" role="status"><span>Back ${esc(i.back)}</span><form method="post" action="/t/${i.id}/later"><button name="in" value="now">Undo</button></form></div>` : i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
 const ICONS = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
   chat: '<path d="M4 5h16v11H10l-4.5 4V16H4z"/>',
   ask: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.4c-.8.3-1.1.8-1.1 1.6"/><path d="M12 16.6v.1"/>',
   sent: '<path d="M20 4 10.5 13.5M20 4l-6 16-3.5-6.5L4 10z"/>',
@@ -341,7 +344,7 @@ export function chatLog({ list, about, waiting, busy, awake }) {
 // A text box you can also speak into (voice.js).
 const speakBox = (textarea, send = "") => `<input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="own">${textarea}<button class="toss" type="button">Throw away</button><button class="mic" type="button" aria-label="Speak" hidden>${icon("mic")}<b></b></button><button class="send"${send}>Send</button></div>`;
 const chatBox = (placeholder, about = "", more = "") => `<form class="talk" method="post" action="/chat">${more}${about ? `<input type="hidden" name="about" value="${about}">` : ""}${speakBox(`<textarea name="text" rows="1" maxlength="10000" required aria-label="${placeholder}" placeholder="${placeholder}"></textarea>`)}</form>`;
-export const chatPage = (chat, vapid) => page("Chat", `${nav('<a href="/">Back</a>', vapid)}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}`, { chat: true });
+export const chatPage = (chat, vapid) => page("Chat", `${nav(`<a href="/" class="back">${icon("back")}Back</a>`, vapid)}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}`, { chat: true });
 
 // Your answer, then how far it has got.
 function answerCard(i) {
