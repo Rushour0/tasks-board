@@ -249,6 +249,11 @@ export class Board extends DurableObject {
       else if (old.finished) data.finished = old.finished;
       else data.finishedBy = old.finishedBy ?? old.updated;
     }
+    // The moment work on it began, kept through later edits. Tasks from before the board kept it have none.
+    if (state === "building") {
+      if (old?.state !== "building") data.begun = Date.now();
+      else if (old.begun) data.begun = old.begun;
+    }
     if (state === "review" && old?.state === "review" && old.later) data.later = old.later; // a changed text does not bring it back early
     // "quiet" is for relabelling: the item keeps its place in the lists.
     return { item: this.save(id, state, data, input.quiet === true && old ? old.updated : undefined), asked: state === "review" && old?.state !== "review" };

@@ -117,7 +117,7 @@ main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:0;z-index:
 .views>section{position:relative;container-type:size;flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden auto;padding:10px 20px 12px}.views>.fits{overflow:hidden}.head{display:flex;align-items:center;justify-content:space-between;gap:10px}.more-of{flex:none;display:flex;align-items:center;min-height:44px;margin:-8px 0;font-size:15px;font-weight:600}.views a{text-decoration:none}.views h2{margin:0}
 .views time{flex:none;font-size:15px;color:var(--muted);white-space:nowrap}.views .i{color:var(--go)}.one,.two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;min-width:0}.two{-webkit-line-clamp:2}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tile{display:flex;flex-direction:column;min-width:0;min-height:112px;border-radius:var(--r-l);padding:15px 16px;background:var(--soft);line-height:1.3}.tile b{font:650 34px/1 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;margin-bottom:6px}.tile b.long{font-size:22px;line-height:1.15}.tile small{font-size:15px;color:var(--muted)}
-.work{grid-column:1/-1;min-width:0;background:var(--live);color:var(--on-live);min-height:0}.work h2{color:var(--live-title);font:650 24px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}.work p{margin:4px 0 0}.work>a{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}.work .head{margin-bottom:10px}.work time{color:inherit}
+.work{grid-column:1/-1;min-width:0;background:var(--live);color:var(--on-live);min-height:0}.work h2{color:var(--live-title);font:650 24px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}.work p{margin:4px 0 0}.work>a{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}.work .head{margin-bottom:10px}.work time{color:inherit}.work>a .one{flex:1}.work>a .i{flex:none;color:inherit;opacity:.6}.work>.new .one{font-weight:650}.work>:is(.new,.ended) .i{color:var(--live-title);opacity:1}.work>.ended>:is(.one,time){opacity:.72}.work>.ended .i path{stroke:var(--live)}
 .pic{grid-row:span 2;height:clamp(168px,42cqh,248px);padding:0;overflow:hidden}.pic img{flex:1;min-height:0;width:100%;object-fit:cover;object-position:top}.pic span{margin:10px 14px 13px;font-size:16px;font-weight:600}.grid:not(:has(>.later:not([hidden]))) .fin{grid-row:span 2}.grid:not(:has(>:is(.pic,.later):not([hidden]))) .fin{grid-area:auto/1/auto/-1}
 .projects{display:flex;flex-direction:column;gap:10px}.projects>input{position:absolute;opacity:0;pointer-events:none}.circles{flex:none;display:flex;justify-content:flex-start;gap:9px;overflow:hidden;margin:0 -4px;padding:3px 4px 4px}.circles :is(label,a){flex:none;width:62px;display:grid;justify-items:center;align-content:start;gap:7px;font-size:13px;line-height:1.2;text-align:center;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .circles i{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;font:700 20px/1 system-ui;color:var(--pt);background:hsl(var(--h) var(--ps) var(--pl));border:3px solid var(--bg);outline:3px solid var(--line)}.circles a i{color:var(--ink);background:var(--soft)}.circles .busy i{outline-color:var(--go)}
@@ -176,6 +176,7 @@ const toast = (i) => (i?.back ? `<div class="toast" role="status"><span>Back ${e
 const ICONS = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
+  run: '<circle cx="12" cy="12" r="9"/><path d="M10.2 8.6v6.8l5.4-3.4z" fill="currentColor"/>',
   chat: '<path d="M4 5h16v11H10l-4.5 4V16H4z"/>',
   ask: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.4c-.8.3-1.1.8-1.1 1.6"/><path d="M12 16.6v.1"/>',
   sent: '<path d="M20 4 10.5 13.5M20 4l-6 16-3.5-6.5L4 10z"/>',
@@ -287,7 +288,7 @@ const isOff = (machines) => machines.length > 0 && !machines.some((m) => m.onlin
 // tasks alone are only used on a board that gets no sessions list.
 function running(items, machines) {
   const tasks = items.filter((i) => i.state === "building").sort((a, b) => b.updated - a.updated);
-  const row = (t, s) => ({ task: t, project: t?.project || s?.project || "", title: t?.title || s?.name || t?.id, note: t ? t.summary : "No task on the board yet", at: t?.updated ?? 0,
+  const row = (t, s) => ({ task: t, project: t?.project || s?.project || "", title: t?.title || s?.name || t?.id, note: t ? t.summary : "No task on the board yet", at: t?.updated ?? 0, since: t ? t.begun ?? t.updated : s.started, fresh: t ? t.begun ?? 0 : s.started,
     href: t ? `/t/${t.id}` : s.chat ? `https://claude.ai/code/${s.chat}` : "/all" });
   if (!machines.length) return tasks.filter((t, n) => Date.now() - t.updated < 86400_000 && tasks.findIndex((o) => o.session === t.session) === n).map((t) => row(t));
   return machines.filter((m) => m.online).flatMap((m) => m.sessions).filter((s) => s.busy).map((s) => row(tasks.find((t) => t.session === s.name), s)).sort((a, b) => b.at - a.at);
@@ -305,11 +306,24 @@ const picture = (i, n = 0) => `<img src="/f/${i.id}/${pictureOf(i)}" alt="" load
 const moreOf = (list, shown) => { const n = Math.max(0, list.length - shown); return `<a class="more-of" href="/all" data-more="${n}"${n ? "" : " hidden"}>${n} more</a>`; };
 const fact = (i, n = 0) => `<a class="fact" href="/t/${i.id}"${drop(n)}>${icon("done")}<span class="one">${esc(i.title || i.id)}</span>${time(doneAt(i))}</a>`;
 
+// Running and just ended in one list, newest first. What began in the last half hour is bold; what ended stays for an hour.
+// A closed session is listed by name unless a task of it is there already.
+const NEW = 1800_000, STAYS = 3600_000, ROWS = 7, ENDED = 3;
+function liveList(work, finished, machines) {
+  const within = (at, ms) => Date.now() - at < ms;
+  const done = finished.filter((i) => (i.finished ?? 0) && within(i.finished, STAYS));
+  const closed = machines.flatMap((m) => m.ended ?? []).filter((s) => within(s.ended, STAYS) && !done.some((i) => i.session === s.name) && !work.some((w) => w.task?.session === s.name));
+  const ended = [...done.map((i) => ({ href: `/t/${i.id}`, title: i.title || i.id, since: i.finished })), ...closed.map((s) => ({ href: "/all", title: s.name, since: s.ended }))].sort((a, b) => b.since - a.since).slice(0, ENDED);
+  const now = work.toSorted((a, b) => b.since - a.since).slice(0, Math.max(4, ROWS - ended.length));
+  const rows = [...now.map((w, n) => ({ ...w, kind: within(w.fresh, NEW) ? "new" : "", drop: n ? 20 - n : 24 })), ...ended.slice(0, ROWS - now.length).map((e, n) => ({ ...e, kind: "ended", drop: 12 - n }))].sort((a, b) => b.since - a.since);
+  return { shown: now.length, html: rows.map((r) => `<a href="${esc(r.href)}"${r.kind ? ` class="${r.kind}"` : ""}${r.kind === "ended" ? "" : " data-row"}${drop(r.drop)}>${icon(r.kind === "ended" ? "done" : "run")}<span class="sr">${r.kind === "ended" ? "Ended" : "Working"}: </span><span class="one">${esc(r.title)}</span>${time(r.since)}</a>`).join("") };
+}
 // The three ways to look at it. The tiles come first; the others are a swipe or a dot away.
-function tilesView({ work, title, note, finished, today, later }) {
+function tilesView({ work, title, note, finished, today, later, machines }) {
+  const list = liveList(work, finished, machines);
   const pic = finished.slice(0, 6).find(pictureOf), at = later?.back.replace(/^at /, "") ?? "";
-  return `<div class="grid"><div class="tile work"><div class="head"><h2>${title}</h2>${moreOf(work, 4)}</div>${note ? `<p>${note}</p>` : ""}${work.slice(0, 4).map((w, n) => `<a href="${esc(w.href)}" data-row${drop(n ? 20 - n : 24)}><span class="one">${esc(w.title)}</span>${time(w.at)}</a>`).join("")}</div>${
-    pic ? `<a class="tile pic" href="/t/${pic.id}"${drop(22)}>${picture(pic)}<span class="two">${esc(pic.title || pic.id)}</span></a>` : ""}<a class="tile fin" href="/all#lane3"><b>${today}</b><small>finished today</small></a>${
+  return `<div class="grid"><div class="tile work"><div class="head"><h2>${title}</h2>${moreOf(work, list.shown)}</div>${note ? `<p>${note}</p>` : ""}${list.html}</div>${
+    pic ? `<a class="tile pic" href="/t/${pic.id}"${drop(5)}>${picture(pic)}<span class="two">${esc(pic.title || pic.id)}</span></a>` : ""}<a class="tile fin" href="/all#lane3"><b>${today}</b><small>finished today</small></a>${
     later ? `<a class="tile later" href="/t/${later.id}"${drop(23)}><b${at.length > 5 ? ' class="long"' : ""}>${esc(at[0].toUpperCase() + at.slice(1))}</b><small class="two">${esc(later.title || later.id)}</small></a>` : ""}</div>`;
 }
 function projectsView({ work, finished }) {
@@ -329,7 +343,7 @@ function sessionsView({ work, title, note, finished, today, midnight }) {
 export function homePage(items, { sent, vapid, machines = [], midnight = 0, done = items }) {
   const work = running(items, machines), finished = items.filter((i) => i.state === "done").sort(byDone);
   const off = isOff(machines);
-  const about = { work, finished, midnight, today: done.filter((i) => i.state === "done" && doneToday(i, midnight)).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
+  const about = { work, finished, machines, midnight, today: done.filter((i) => i.state === "done" && doneToday(i, midnight)).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
     title: off ? "Laptop offline" : work.length ? `${work.length} ${work.length === 1 ? "session" : "sessions"} working` : "Nothing running", note: off ? `Last seen ${ago(machines[0].seen)}` : "" };
   const views = [["tiles", "Overview", tilesView], ["projects", "Projects", projectsView], ["sessions", "Sessions", sessionsView]];
   return page("Tasks", `${nav('<a href="/all">Everything</a>', vapid, true)}${toast(sent)}<h1 class="sr">Nothing needs you</h1><div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div><nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>${chatBox("Ask for something")}`, { empty: true });
