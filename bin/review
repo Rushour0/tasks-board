@@ -263,7 +263,7 @@ def main():
             for k in FACTS: c.add_argument("--" + k)
         else:
             c.add_argument("--state", required=True, choices=["building", "queued", "done"])
-    c = s.add_parser("wait"); c.add_argument("id", nargs="+"); c.add_argument("--timeout", type=float, default=43200); c.add_argument("--every", type=float, default=15)
+    c = s.add_parser("wait"); c.add_argument("id", nargs="+"); c.add_argument("--timeout", type=float, default=43200); c.add_argument("--every", type=float, default=5)
     for name in ("done", "rm"):
         s.add_parser(name).add_argument("id")
     s.add_parser("list"); s.add_parser("projects"); c = s.add_parser("machine", help="the name this machine has on the board"); c.add_argument("name"); s.add_parser("phones", help="which devices get popups, and what they last showed")

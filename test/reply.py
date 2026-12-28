@@ -49,7 +49,7 @@ try:
         def until(g, ok, most=8000):
             for n in range(most // 50):
                 if ok(): return True
-                if n % 10 == 5: g.evaluate("document.dispatchEvent(new Event('visibilitychange'))")  # a quiet Chat looks only every 20 seconds
+                if n % 10 == 5: g.evaluate("document.dispatchEvent(new Event('visibilitychange'))")  # a quiet Chat looks only every 5 seconds
                 g.wait_for_timeout(50)
             return False
         def swipe(g, at, dx, dy=0, start=None, hold=None):
