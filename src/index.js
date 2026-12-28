@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usagePage } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage } from "./pages.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 
 const device = (agent) => (/iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer");
@@ -553,7 +553,7 @@ async function handle(request, env, ctx) {
         return cid ? json({ ok: true }) : go("/chat");
       }
       const open = await board.list(0), machines = await board.machines(), chat = { ...(await board.chat(true)), yes: open, machines, marks: marks([...open, ...(await board.finished())], machines) };
-      return html(parts[1] === "log" ? chatLog(chat) + yesBar(open) : chatPage(chat, vapid));
+      return html(parts[1] === "log" ? chatLog(chat) + yesBar(open) + usageLine(machines) : chatPage(chat, vapid));
     }
     if (url.pathname === "/usage") return html(usagePage(await board.machines(), env.TIMEZONE || "UTC", vapid));
     if (url.pathname === "/marks") return html(marksList(marks([...(await board.list(0)), ...(await board.finished())], await board.machines())));

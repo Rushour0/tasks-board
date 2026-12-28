@@ -125,6 +125,8 @@ if (chatting) {
     if (!fresh) return;
     const yes = document.querySelector("#yes"), now = doc.querySelector("#yes"); // what waits for typed words
     if (yes && now && !yes.isEqualNode(now)) yes.replaceWith(now);
+    const left = document.querySelector(".left-line"), read = doc.querySelector(".left-line"); // the numbers at the top
+    if (!read) left?.remove(); else if (!left) document.querySelector("main>nav").append(read); else if (!left.isEqualNode(read)) left.replaceWith(read);
     known = [...fresh.children]; waiting = fresh.dataset.waiting;
     outbox.drop((m) => done.has(m.cid));
     draw();

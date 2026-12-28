@@ -1,6 +1,6 @@
 """How much is left on each Claude account: reading Claude Code's own words, and showing it. Needs an empty local board.
 Usage: BASE=http://localhost:8799 python3.14 test/usage.py [screenshot folder]"""
-import datetime, hashlib, hmac, json, os, sys, tempfile, time, urllib.request
+import datetime, hashlib, hmac, json, os, re, sys, tempfile, time, urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright
@@ -61,28 +61,38 @@ with sync_playwright() as p:
     def phone(w=390, h=844, scheme="dark"):
         c = b.new_context(viewport={"width": w, "height": h}, has_touch=True, is_mobile=True, device_scale_factor=2, color_scheme=scheme, service_workers="block")
         c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); return g
-    g = phone(); g.goto(BASE + "/"); check("no reading: no tile", not g.locator(".use").count())
+    g = phone(); g.goto(BASE + "/"); check("no reading: no line", not g.locator(".left-line").count())
     g.goto(BASE + "/usage"); check("and the page says why", "Nothing here yet" in g.locator("main").inner_text())
     personal, work = account("personal", ("session", "", 94, 4), ("week", "", 51, 27)), account("work", ("week", "", 12, 160), ("week", "Fable", 3, 160))
-    report(personal, work, sessions=busy[:2]); g.goto(BASE + "/"); g.wait_for_timeout(300); rows = g.locator(".tile.use .acc")
-    check("the home page shows both accounts, the tightest limit for all models", [" ".join(t.split()) for t in rows.all_inner_texts()] == ["Personal Week 51% left", "Work Week 12% left"], rows.all_inner_texts())
-    g_ = [(x["width"], x["height"]) for x in g.locator(".tile.use .gauge, .tile.use .gauge i").evaluate_all("l => l.map(e => ({ width: e.getBoundingClientRect().width, height: e.getBoundingClientRect().height }))")]
-    check("the bars are thin and as long as the numbers", all(abs(h - 8) < .5 for _, h in g_) and abs(g_[1][0] / g_[0][0] - .51) < .02 and abs(g_[3][0] / g_[2][0] - .12) < .02, g_)
-    check("little left is marked, the other is not", g.locator(".tile.use b.low").all_inner_texts() == ["12% left"]); OUT and g.screenshot(path=f"{OUT}/usage-home.png")
-    g.locator(".tile.use").tap(); g.wait_for_url("**/usage"); text = g.locator("main").inner_text()
+    line = g.locator(".left-line"); words = lambda: " ".join(line.inner_text().split()).removeprefix("Claude usage "); ALL = "Left Personal 5 h 94% Week 51% Work Week 12%"
+    report(personal, work, sessions=busy[:2]); g.goto(BASE + "/"); check("the home page shows both limits of both accounts, as Claude counts them", words() == ALL, words())
+    check("little left is marked, the rest is not", g.locator(".left-line b.low").all_inner_texts() == ["12%"])
+    for n in range(3):
+        g.locator(".dots a").nth(n).tap(); g.wait_for_timeout(700); box = line.bounding_box(); check(f"home view {n + 1}: the line stays at the top", box["x"] >= 0 and box["y"] < 100 and box["height"] >= 32, box); OUT and g.screenshot(path=f"{OUT}/view-{n + 1}.png")
+    line.tap(); g.wait_for_url("**/usage"); text = g.locator("main").inner_text()
     check("a tap shows every limit and when it is full again", all(t in text for t in ("5 hours", "94% left", "51% left", "Week, Fable only", "3% left", "49% used. Full again tomorrow", "Checked")), text); OUT and g.screenshot(path=f"{OUT}/usage-page.png")
+    g_ = [x for x in g.locator(".use .gauge, .use .gauge i").evaluate_all("l => l.map(e => e.getBoundingClientRect().width)")]
+    check("the bars there are as long as the numbers", abs(g_[1] / g_[0] - .94) < .02 and abs(g_[3] / g_[2] - .51) < .02, g_)
     api("PUT", "items/q", {"project": "Recipe site", "title": "Which colour?", "state": "review", "options": ["Blue", "Red"], "pick": 0, "why": "w", "silent": True})
-    for where in ("/", "/t/q", "/chat", "/all"):
-        g.goto(BASE + where); g.wait_for_timeout(200); line = g.locator(".left-line"); check(f"{where} with a question open: the numbers are at the top, one tap from the details", " ".join(line.inner_text().split()) == "Claude left Personal 51% Work 12%" and line.get_attribute("href") == "/usage" and line.bounding_box()["y"] < 100, line.all_inner_texts()); OUT and g.screenshot(path=f"{OUT}/line{where.replace('/', '-')}.png")
-    api("DELETE", "items/q"); g.goto(BASE + "/"); check("the home page has them once", not g.locator(".left-line").count() and g.locator(".tile.use").count() == 1)
-    report(account("personal", ("week", "", 40, 27), ago=1), machine="bbbbbbbbbbbb"); g.goto(BASE + "/"); check("two laptops, one account: the newest reading counts", "51% left" in rows.first.inner_text())
+    api("PUT", "items/d", {"project": "Recipe site", "title": "Finished thing", "state": "done", "silent": True})
+    for where in ("/", "/t/q", "/t/d", "/chat", "/all", "/all?project=Recipe%20site"):
+        g.goto(BASE + where); g.wait_for_timeout(200); check(f"{where}: the numbers are at the top, one tap from the details", line.count() == 1 and words() == ALL and line.get_attribute("href") == "/usage" and line.bounding_box()["y"] < 100, line.all_inner_texts()); OUT and g.screenshot(path=f"{OUT}/line{re.sub('[^a-z]+', '-', where)}.png")
+    report(); g.goto(BASE + "/chat"); g.wait_for_timeout(300); check("Chat opened before the first reading: no line", not line.count())
+    again = lambda: (g.evaluate("document.dispatchEvent(new Event('visibilitychange'))"), g.wait_for_timeout(900))
+    report(personal, work); again(); check("it appears in an open Chat by itself", line.count() == 1 and words() == ALL, line.all_inner_texts())
+    report(account("personal", ("session", "", 90, 4), ("week", "", 50, 27)), work); again(); check("and follows the newest numbers", line.count() == 1 and "5 h 90% Week 50%" in words(), line.all_inner_texts()); report(personal, work, sessions=busy[:2])
+    api("DELETE", "items/q"); api("PUT", "items/y", {"project": "Recipe site", "title": "Put the menu live?", "state": "building", "yes": "Put the menu live", "silent": True})
+    for w, h in ((390, 844), (390, 664), (320, 568)):
+        f = phone(w, h); f.goto(BASE + "/"); f.wait_for_timeout(400); l = f.locator(".left-line"); check(f"{w} by {h}: a waiting yes does not push the numbers away", f.locator(".yes").count() > 0 and l.count() == 1 and l.is_visible() and l.bounding_box()["y"] < 100); OUT and f.screenshot(path=f"{OUT}/yes-{w}-{h}.png"); f.context.close()
+    api("DELETE", "items/y"); api("DELETE", "items/d")
+    report(account("personal", ("week", "", 40, 27), ago=1), machine="bbbbbbbbbbbb"); g.goto(BASE + "/"); check("two laptops, one account: the newest reading counts", words() == ALL, words())
     report(account("personal", ("session", "", 0, -1), ("week", "", 51, 27), ago=3), account("<b>x</b>", ("week", "", 70, 27)), machine="bbbbbbbbbbbb"); report()
-    g.goto(BASE + "/"); text = g.locator(".tile.use").inner_text(); check("a limit that was reset since does not count, an old reading says so, html stays text", "51% left" in text and "From 3 h" in text and "<b>x</b>" in text, text)
-    report(account("personal", ("week", "", 0, -1), ago=3), machine="bbbbbbbbbbbb"); g.goto(BASE + "/"); check("nothing current: it says so, no number", "Not known yet" in g.locator(".tile.use").inner_text())
+    g.goto(BASE + "/"); check("a limit that was reset since does not count, an old reading says so, html stays text", "0%" not in words().split() and "51%" in words() and "3 h ago" in words() and "<b>x</b>" in words(), words())
+    report(account("personal", ("week", "", 0, -1), ago=3), machine="bbbbbbbbbbbb"); g.goto(BASE + "/"); check("nothing current: no number", not line.count())
     report(personal, work, sessions=busy); report(machine="bbbbbbbbbbbb")
     for w, h, s in ((320, 568, "light"), (390, 844, "light"), (390, 664, "dark"), (1280, 800, "dark")):
-        f = phone(w, h, s); f.goto(BASE + "/"); f.wait_for_timeout(400); m = f.evaluate("({ wide: document.documentElement.scrollWidth - innerWidth, tall: document.documentElement.scrollHeight - innerHeight })"); use = f.locator("#tiles .use")
-        check(f"{w} by {h}: the home page fits, with the usage on it", m["wide"] <= 0 and m["tall"] <= 1 and use.is_visible() and use.bounding_box()["height"] >= 44 and not f.errs, (m, use.is_visible(), f.errs)); OUT and f.screenshot(path=f"{OUT}/usage-{w}-{h}.png")
+        f = phone(w, h, s); f.goto(BASE + "/"); f.wait_for_timeout(400); m = f.evaluate("({ wide: document.documentElement.scrollWidth - innerWidth, tall: document.documentElement.scrollHeight - innerHeight, cut: (e => e ? e.scrollWidth - e.clientWidth : 999)(document.querySelector('.left-line')) })")
+        check(f"{w} by {h}: the home page fits, and the line is not cut off", m["wide"] <= 0 and m["tall"] <= 1 and m["cut"] <= 0 and not f.errs, (m, f.errs)); OUT and f.screenshot(path=f"{OUT}/usage-{w}-{h}.png")
         f.goto(BASE + "/usage"); check(f"{w}: the usage page fits the width", f.evaluate("document.documentElement.scrollWidth <= innerWidth")); f.context.close()
     c = b.new_context(); r = c.request.get(BASE + "/usage"); check("signed out: nothing to see", "% left" not in r.text())
     check("no script errors", not g.errs, g.errs); b.close()

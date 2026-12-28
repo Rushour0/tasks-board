@@ -121,7 +121,7 @@ main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:0;z-index:
 .pic{grid-row:span 2;height:clamp(168px,42cqh,248px);padding:0;overflow:hidden}.pic img{flex:1;min-height:0;width:100%;object-fit:cover;object-position:top}.pic span{margin:10px 14px 13px;font-size:16px;font-weight:600}.fin,.grid:not(:has(>.later:not([hidden]))) .pic,.grid:not(:has(>.pic:not([hidden]))) .later{grid-column:1/-1}
 .day{display:block;margin-top:16px}.rail{display:block;position:relative;height:3px;margin:0 11px;border-radius:var(--r-xs);background:var(--line)}.rail i{position:absolute;top:50%;width:22px;height:22px;margin:-11px;border-radius:50%;background:var(--soft)}.rail .i{display:block;width:22px;height:22px}.rail .end path{stroke:var(--soft)}.day small{display:flex;justify-content:space-between;margin-top:13px;font-size:13px}
 .use{grid-column:1/-1;min-height:0;gap:8px;color:inherit;text-decoration:none}section.use{margin:0 0 12px;gap:14px}.use h2{margin:0;font-size:20px}.acc{display:grid;grid-template-columns:88px 1fr auto;align-items:center;gap:12px;font-size:16px}.tile .acc b{margin:0;min-width:74px;text-align:right;font:600 15px/1.3 system-ui,sans-serif}.gauge{display:block;height:8px;border-radius:var(--r-xs);background:var(--line);overflow:hidden}.gauge i{display:block;height:100%;border-radius:var(--r-xs);background:var(--go)}.gauge.low i{background:var(--warn)}.use b.low{color:var(--warn)}.use .limit{display:grid;gap:5px}.use .limit .acc{grid-template-columns:1fr auto;gap:6px 12px}.use .limit .gauge{grid-area:2/1/auto/-1}.acc>small{grid-column:2/-1;text-align:right}
-nav:has(.left-line){flex-wrap:wrap;row-gap:0}nav .left-line{flex:0 0 100%;min-height:32px;gap:6px 14px;font-size:14px;white-space:nowrap;overflow:hidden}.left-line b{color:var(--ink);font-weight:600}.left-line b.low{color:var(--warn)}
+nav:has(.left-line){flex-wrap:wrap;row-gap:0}nav .left-line{flex:0 0 100%;min-height:32px;flex-wrap:wrap;align-content:center;gap:0 12px;font-size:14px;white-space:nowrap}.left-line b{color:var(--ink);font-weight:600}.left-line b.low{color:var(--warn)}
 /* What waits for a typed yes. */
 .yes{flex:none;border:2px solid var(--go);border-radius:var(--r-m);padding:12px 14px;margin:4px 0 10px}.yes p{margin:0}.yes>a.two{margin:0 0 4px;text-decoration:none;color:var(--muted);font-size:15px;line-height:1.35}.yes .words{margin:0;overflow-wrap:anywhere;font-size:20px;line-height:1.3;font-weight:650;user-select:none;-webkit-user-select:none}.yes-box{display:flex;gap:8px;margin:10px 0 0}.word{flex:1;min-width:0;min-height:44px;font:inherit;font-size:16px;color:inherit;background:var(--soft);border:1.5px solid transparent;border-radius:var(--r-m);padding:0 14px}.yes-go{min-height:44px;font-family:inherit;font-weight:600;font-size:16px;line-height:1;color:var(--on-do);background:var(--do);border:0;border-radius:var(--r-m);padding:0 18px;cursor:pointer}
 #yes .yes{padding:8px 12px;margin:0 0 8px;border-width:1.5px}#yes .words{font-size:17px}#yes .words a{color:inherit;text-decoration:none}#yes .yes-box{margin-top:6px}.yes-more{display:flex;align-items:center;min-height:36px;color:var(--go);font-size:15px;font-weight:600;text-decoration:none}
@@ -307,7 +307,7 @@ ${m.sessions.length ? `<ul>${m.sessions.toSorted((a, b) => b.busy - a.busy || b.
 export function allPage(items, vapid, only, machines = [], { midnight = 0 } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
-  return page("Everything", nav('<a href="/">Back</a>', vapid, true, only ? [] : machines) + lanes(items, running(items, machines), only, midnight, isOff(machines)) + (only ? "" : machinesFold(machines, items)), { count: items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length, wide: true });
+  return page("Everything", nav('<a href="/">Back</a>', vapid, true, machines) + lanes(items, running(items, machines), only, midnight, isOff(machines)) + (only ? "" : machinesFold(machines, items)), { count: items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length, wide: true });
 }
 const isOff = (machines) => machines.length > 0 && !machines.some((m) => m.online);
 // What is running now: the busy sessions, each with its newest task. A task can say Working long after its session stopped, so the
@@ -369,21 +369,13 @@ const accounts = (machines) => {
   return [...best.values()].map((u) => ({ ...u, name: u.account ? u.account[0].toUpperCase() + u.account.slice(1) : "Claude", limits: u.limits.filter((l) => l.resets > Date.now()) }));
 };
 const bar = (left) => `<span class="gauge${left <= 20 ? " low" : ""}" aria-hidden="true"><i style="width:${left}%"></i></span>`;
-// The number that counts is the tightest limit for all models, named, so nobody has to guess which one it is. The rest is a tap away.
-const tightest = (u) => u.limits.filter((l) => !l.of).sort((a, b) => a.left - b.left)[0];
 const limitName = (l) => (l.kind === "session" ? "5 hours" : "Week");
-function usageLine(machines) {
-  const list = accounts(machines).map((u) => [u.name, tightest(u)]).filter(([, l]) => l).slice(0, 3);
-  return list.length ? `<a class="left-line" href="/usage"><span>Claude left</span>${list.map(([name, l]) => `<span>${esc(name)} <b${l.left <= 20 ? ' class="low"' : ""}>${l.left}%</b></span>`).join("")}</a>` : "";
-}
-function usageTile(machines) {
-  const list = accounts(machines);
+// One line at the top of every page, with the same limits Claude itself shows. Limits for a single model are on the usage page.
+export function usageLine(machines) {
+  const list = accounts(machines).map((u) => ({ ...u, limits: u.limits.filter((l) => !l.of).sort((a, b) => a.kind.localeCompare(b.kind)) })).filter((u) => u.limits.length).slice(0, 3);
   if (!list.length) return "";
-  const old = Date.now() - Math.min(...list.map((u) => u.at)) > 3600_000;
-  return `<a class="tile use" href="/usage"${drop(22)}><span class="sr">Claude usage left</span>${list.slice(0, 3).map((u) => {
-    const limit = tightest(u), left = limit?.left;
-    return `<span class="acc"><span><span class="one">${esc(u.name)}</span>${limit ? `<small>${limitName(limit)}</small>` : ""}</span>${limit ? `${bar(left)}<b${left <= 20 ? ' class="low"' : ""}>${left}% left</b>` : "<small>Not known yet</small>"}</span>`;
-  }).join("")}${old ? `<small>From ${ago(Math.min(...list.map((u) => u.at)))}</small>` : ""}</a>`;
+  const at = Math.min(...list.map((u) => u.at));
+  return `<a class="left-line" href="/usage"><span class="sr">Claude usage</span><span>Left</span>${list.map((u) => `<span>${esc(u.name)} ${u.limits.map((l) => `${l.kind === "session" ? "5 h" : "Week"} <b${l.left <= 20 ? ' class="low"' : ""}>${l.left}%</b>`).join(" ")}</span>`).join("")}${Date.now() - at > 3600_000 ? `<span>${ago(at)}</span>` : ""}</a>`;
 }
 export function usagePage(machines, zone, vapid) {
   const clock = (at) => {
@@ -398,7 +390,7 @@ export function usagePage(machines, zone, vapid) {
 function tilesView({ work, title, note, finished, today, later, machines, midnight, all }) {
   const list = liveList(work, finished, machines);
   const pic = finished.slice(0, 6).find(pictureOf), at = later?.back.replace(/^at /, "") ?? "";
-  return `<div class="grid"><div class="tile work"><div class="head"><h2>${title}</h2>${moreOf(work, list.shown)}</div>${note ? `<p>${note}</p>` : ""}${list.html}</div>${usageTile(machines)}<a class="tile fin" href="/all#lane3"><b>${today}</b><small>finished today</small>${dayLine(marks(all, machines), midnight)}</a>${
+  return `<div class="grid"><div class="tile work"><div class="head"><h2>${title}</h2>${moreOf(work, list.shown)}</div>${note ? `<p>${note}</p>` : ""}${list.html}</div><a class="tile fin" href="/all#lane3"><b>${today}</b><small>finished today</small>${dayLine(marks(all, machines), midnight)}</a>${
     pic ? `<a class="tile pic" href="/t/${pic.id}"${drop(3)}>${picture(pic)}<span class="two">${esc(pic.title || pic.id)}</span></a>` : ""}${
     later ? `<a class="tile later" href="/t/${later.id}"${drop(23)}><b${at.length > 5 ? ' class="long"' : ""}>${esc(at[0].toUpperCase() + at.slice(1))}</b><small class="two">${esc(later.title || later.id)}</small></a>` : ""}</div>`;
 }
@@ -422,7 +414,7 @@ export function homePage(items, { sent, vapid, machines = [], midnight = 0, done
   const about = { work, finished, machines, all: [...items.filter((i) => i.state !== "done"), ...done.filter((i) => i.state === "done")], midnight, today: done.filter((i) => i.state === "done" && doneToday(i, midnight)).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
     title: off ? "Laptop offline" : work.length ? `${work.length} ${work.length === 1 ? "session" : "sessions"} working` : "Nothing running", note: off ? `Last seen ${ago(machines[0].seen)}` : "" };
   const views = [["tiles", "Overview", tilesView], ["projects", "Projects", projectsView], ["sessions", "Sessions", sessionsView]];
-  return page("Tasks", `${nav('<a href="/all">Everything</a>', vapid, true)}${toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div><nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>${chatBox("Ask for something")}`, { empty: true, count: waits.length });
+  return page("Tasks", `${nav('<a href="/all">Everything</a>', vapid, true, machines)}${toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div><nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>${chatBox("Ask for something")}`, { empty: true, count: waits.length });
 }
 
 // The start of a message as plain text, for a quote.
