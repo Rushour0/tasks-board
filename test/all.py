@@ -62,7 +62,7 @@ def one(name, port):
                 time.sleep(.3)
             python = ["uv", "run", "--with", "playwright==1.58.0", "python"] if "playwright" in test.read_text() else [sys.executable]
             env = {k: v for k, v in os.environ.items() if k not in ("PORT", "JOBS")}  # budget.py starts its own boards on its own ports
-            t = start([*python, str(test)], out, {**env, "BASE": f"http://localhost:{port}", "PYTHONUNBUFFERED": "1", **({"TZ": ZONE} if name == "later" else {}), **({"SECONDS": "60", "JOBS": "3"} if name == "budget" else {})})
+            t = start([*python, str(test)], out, {**env, "BASE": f"http://localhost:{port}", "PYTHONUNBUFFERED": "1", **({"TZ": ZONE} if name == "later" else {}), **({"JOBS": "5"} if name == "budget" else {})})
             try:
                 code = t.wait(600)
             except subprocess.TimeoutExpired:
