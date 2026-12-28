@@ -889,8 +889,9 @@ async function handle(request, env, ctx) {
         await board.shown(String(request.headers.get("user-agent") ?? ""), (Array.isArray(titles) ? titles : []).slice(0, 5).map((t) => String(t).slice(0, 100)));
         return json({ ok: true });
       }
-      const { endpoint } = await request.json().catch(() => ({}));
+      const { endpoint, old } = await request.json().catch(() => ({}));
       if (parts[1] !== "subscribe" || !validEndpoint(endpoint)) return json({ error: "bad subscription" }, 400);
+      if (validEndpoint(old) && old !== endpoint) await board.unsubscribe(old);
       await board.subscribe(endpoint);
       await board.opened(String(request.headers.get("user-agent") ?? ""));
       return json({ ok: true });

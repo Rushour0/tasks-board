@@ -486,8 +486,12 @@ const post = (path, data) => fetch(path, { method: "POST", headers: { "content-t
 async function subscribe() {
   const reg = await navigator.serviceWorker.ready;
   const key = Uint8Array.from(atob(bell.dataset.key.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
-  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
-  const r = await post("/push/subscribe", { endpoint: sub.endpoint });
+  let sub = await reg.pushManager.getSubscription(), old;
+  // A sign-up belongs to the key it was made with. After the board gets a new key, Google and Apple refuse every popup to the old one.
+  const made = sub?.options?.applicationServerKey;
+  if (made && String(new Uint8Array(made)) !== String(key)) { old = sub.endpoint; await sub.unsubscribe(); sub = null; }
+  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  const r = await post("/push/subscribe", { endpoint: sub.endpoint, old });
   if (!r.ok) throw new Error("save " + r.status);
 }
 
@@ -516,8 +520,11 @@ async function start() {
     bell.onclick = () => say("This browser can't show notifications. Try Chrome or Safari.");
     return;
   }
-  await navigator.serviceWorker.register("/sw.js");
-  if (Notification.permission === "granted") return subscribe(); // also repairs a lost subscription
+  const reg = await navigator.serviceWorker.register("/sw.js");
+  if (Notification.permission === "granted") {
+    try { return await subscribe(); } // also repairs a lost subscription
+    catch { if (await reg.pushManager.getSubscription()) return; } // no sign-up left: a tap may be needed, so the button shows
+  }
   bell.hidden = install?.hidden === false;
   bell.onclick = async () => {
     const answer = await Notification.requestPermission();

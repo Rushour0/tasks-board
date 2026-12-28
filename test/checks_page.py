@@ -114,7 +114,7 @@ try:
         first = g.locator(".check").first
         check("late and failed come first, shown open", blocks.count() == 2 and "bad" in first.get_attribute("class") and blocks.nth(0).evaluate("e => e.tagName") == "SECTION", blocks.all_inner_texts())
         a, z = words(blocks.nth(0)), words(blocks.nth(1))
-        check("late: when it was due and why", "Garden mail Due " in a and "IST and it has not run. Its session is busy with other work." in a, a)
+        check("late: when it was due and why", "Garden mail Due " in a and "IST and it has not run. Its session is busy with other work." in a.replace("IST yesterday", "IST"), a)  # yesterday: just after midnight
         check("late: open its session", blocks.nth(0).locator("a").get_attribute("href") == "https://claude.ai/code/session_01A" and "Open its session" in a)
         check("failed: the reason and the last run", "Allotment rota Its session was closed, so it stopped. Last ran " in z and blocks.nth(1).locator("a").get_attribute("href") == "/chat" and "Ask Claude in Chat" in z, z)
         report(one("<b>x</b>", found="<i>y</i>", lives="<script>alert(1)</script>"), one("Bad <u>", problem="<s>broke</s>"), usage=usage)

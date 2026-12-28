@@ -115,6 +115,32 @@ try:
         q.goto(BASE + "/t/one"); q.wait_for_timeout(600)
         check("a question page offers to turn popups on", q.locator(".offer #bell").is_visible())
         if len(sys.argv) > 1: q.screenshot(path=sys.argv[1] + "/offer.png")
+        # The test browser has no push service, so a pretend one keeps the sign-up. `made` is the key it was made with.
+        def device(made, refuse=False):
+            """What a device that allowed popups before does when it opens a page: (calls to the push service, what it told the board, offered)."""
+            x = b.new_context(viewport={"width": 390, "height": 844}, permissions=["notifications"]); x.add_cookies([ck]); v = x.new_page(); told = []
+            v.add_init_script("""(([made, refuse]) => {
+              const bytes = (k) => Uint8Array.from(atob(k.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+              const sign = (name, key) => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/' + name, options: { applicationServerKey: key.buffer }, unsubscribe: async () => { calls.push('unsubscribe'); now = null; return true; } });
+              const calls = window.calls = []; let now = null, first = true;
+              PushManager.prototype.getSubscription = async () => { if (first && made) now = sign('old', made === 'same' ? bytes(document.querySelector('#bell').dataset.key) : new Uint8Array(65).fill(4)); first = false; return now; };
+              PushManager.prototype.subscribe = async (o) => { calls.push('subscribe'); if (refuse) throw new Error('no'); return now = sign('new', o.applicationServerKey); };
+            })(%s)""" % json.dumps([made, refuse]))
+            v.route("**/push/subscribe", lambda r: (told.append(r.request.post_data_json), r.fulfill(json={"ok": True})))
+            v.goto(BASE + "/t/one"); v.wait_for_timeout(900)
+            out = v.evaluate("calls"), told, v.locator("#bell").is_visible()
+            x.close(); return out
+        at = "https://fcm.googleapis.com/fcm/send/"
+        r = device("same"); check("a sign-up made with the board's key is kept", r == ([], [{"endpoint": at + "old"}], False), r)
+        r = device("other"); check("one made with an older key is replaced without a tap", r == (["unsubscribe", "subscribe"], [{"endpoint": at + "new", "old": at + "old"}], False), r)
+        r = device(None); check("a lost one is made again", r == (["subscribe"], [{"endpoint": at + "new"}], False), r)
+        r = device("other", refuse=True); check("when the phone refuses, the button to turn popups on shows", r == (["unsubscribe", "subscribe"], [], True), r)
+        def tell(**d):
+            q = urllib.request.Request(BASE + "/push/subscribe", json.dumps(d).encode(), {"cookie": "board=" + COOKIE, "origin": BASE, "content-type": "application/json"})
+            return urllib.request.urlopen(q, timeout=20).status, sum(api("GET", "push")["devices"].values())
+        r = [tell(endpoint=at + "popups-old"), tell(endpoint=at + "popups-new", old=at + "popups-old"), tell(endpoint=at + "popups-new", old=at + "popups-new")]
+        check("the board forgets the old address and keeps the new one", r == [(200, r[0][1])] * 3 and r[0][1] > 0, r)
+        g.add_init_script("PushManager.prototype.getSubscription = async () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/kept' })"); g.route("**/push/subscribe", lambda r: r.fulfill(json={"ok": True}))
         g.goto(BASE + "/t/one"); g.wait_for_timeout(600)
         check("and stops offering when they are on", not g.locator(".offer").is_visible())
         b.close()
