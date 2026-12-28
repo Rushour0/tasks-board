@@ -1,6 +1,7 @@
 import { voice } from "./voice.js";
 import * as outbox from "./outbox.js";
 import { replies } from "./reply.js";
+import "./marks.js";
 
 // Answering works without this file. It adds notifications, the app badge and a refresh when the list is empty.
 const bell = document.querySelector("#bell");

@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList } from "./pages.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 
 const device = (agent) => (/iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer");
@@ -80,7 +80,7 @@ export class Board extends DurableObject {
   // All finished tasks, with only what a count and a card need.
   finished() {
     const part = (k) => `json_extract(data, '$.${k}') AS ${k}`;
-    return this.sql.exec(`SELECT id, updated, ${["title", "project", "created", "finished", "finishedBy", "answer"].map(part).join(", ")} FROM items WHERE state = 'done'`).toArray()
+    return this.sql.exec(`SELECT id, updated, ${["title", "project", "session", "created", "begun", "finished", "finishedBy", "answer"].map(part).join(", ")} FROM items WHERE state = 'done'`).toArray()
       .map((r) => ({ ...r, state: "done", back: "", answer: r.answer && JSON.parse(r.answer) }));
   }
   waiting() {
@@ -249,11 +249,9 @@ export class Board extends DurableObject {
       else if (old.finished) data.finished = old.finished;
       else data.finishedBy = old.finishedBy ?? old.updated;
     }
-    // The moment work on it began, kept through later edits. Tasks from before the board kept it have none.
-    if (state === "building") {
-      if (old?.state !== "building") data.begun = Date.now();
-      else if (old.begun) data.begun = old.begun;
-    }
+    // The moment work on it began, kept through later edits and when it is finished. Tasks from before the board kept it have none.
+    if (state === "building" && old?.state !== "building") data.begun = Date.now();
+    else if (old?.begun) data.begun = old.begun;
     if (state === "review" && old?.state === "review" && old.later) data.later = old.later; // a changed text does not bring it back early
     // "quiet" is for relabelling: the item keeps its place in the lists.
     return { item: this.save(id, state, data, input.quiet === true && old ? old.updated : undefined), asked: state === "review" && old?.state !== "review" };
@@ -517,9 +515,10 @@ async function handle(request, env, ctx) {
         if (text) await board.say("you", text, ID.test(about) && (await board.get(about)) ? about : null, { spoken: form.get("spoken") === "1", cid, quote: Number(form.get("quote")) || 0 });
         return cid ? json({ ok: true }) : go("/chat");
       }
-      if (parts[1] === "log") return html(chatLog(await board.chat(true)));
-      return html(chatPage(await board.chat(true), vapid));
+      const chat = { ...(await board.chat(true)), marks: marks([...(await board.list(0)), ...(await board.finished())], await board.machines()) };
+      return html(parts[1] === "log" ? chatLog(chat) : chatPage(chat, vapid));
     }
+    if (url.pathname === "/marks") return html(marksList(marks([...(await board.list(0)), ...(await board.finished())], await board.machines())));
     if (url.pathname === "/all") return html(allPage([...(await board.list(0)), ...(await board.finished())], vapid, url.searchParams.get("project"), await board.machines(), { midnight: dayAt(0, 0, env) }));
     if (url.pathname === "/") {
       const sent = ID.test(url.searchParams.get("sent") ?? "") ? await board.get(url.searchParams.get("sent")) : null;

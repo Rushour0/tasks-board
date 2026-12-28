@@ -59,7 +59,7 @@ if BASE:
     try:
         api("PUT", {"state": "queued", "title": "t", "project": "p"}); a = api("GET"); api("PUT", {"state": "building"}); b = api("GET"); api("PUT", {"summary": "later"}); c = api("GET"); api("PUT", {"state": "done"}); d = api("GET"); api("PUT", {"state": "building"}); e = api("GET")
         check("the start is kept from the moment work begins, and an edit does not move it", "begun" not in a and b.get("begun") and c["begun"] == b["begun"] and c["updated"] > b["updated"], (a, b, c))
-        check("a task that is done has no start, and one opened again gets a new one", "begun" not in d and e["begun"] > b["begun"], (d, e))
+        check("a finished task keeps its start, and one opened again gets a new one", d["begun"] == b["begun"] and e["begun"] > b["begun"], (d, e))
     finally: api("DELETE")
 
 if OUT:
