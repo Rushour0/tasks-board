@@ -76,11 +76,17 @@ function laterFrom(form, env) {
   return own ? fromWall(...own.slice(1).map(Number), env) : NaN;
 }
 
+// Only in tests (--var COUNT_READS:1): how many rows were read. Cloudflare's free plan stops the board for the day at 5 million.
+function counted(sql, board) {
+  board.reads = 0;
+  return { exec(...q) { const c = sql.exec(...q), rows = c.toArray(); board.reads += c.rowsRead; return { toArray: () => rows, one: () => rows[0] }; } };
+}
+
 export class Board extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.born = Date.now(); // after a restart nobody has called yet, which does not mean the laptop is off
-    this.sql = ctx.storage.sql;
+    this.sql = env.COUNT_READS ? counted(ctx.storage.sql, this) : ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, state TEXT NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL, updated INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS items_state ON items (state);
       CREATE TABLE IF NOT EXISTS files (item TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, body BLOB NOT NULL, PRIMARY KEY (item, name));
@@ -100,22 +106,38 @@ export class Board extends DurableObject {
       CREATE INDEX IF NOT EXISTS uploads_kept ON uploads (at, size, id) WHERE gone = 0;
       CREATE INDEX IF NOT EXISTS uploads_unsent ON uploads (at, id) WHERE used = 0;`);
   }
+  readsNow() { return this.reads; }
+  // Every task as it is in storage, read once and then kept in memory. Open pages ask for the whole list every few seconds, and the
+  // free plan counts each row that is read. Whatever writes a task or its files calls stored() after it.
+  rows() {
+    if (this.kept) return this.kept;
+    const files = {};
+    for (const f of this.sql.exec("SELECT item, name FROM files ORDER BY item, name").toArray()) (files[f.item] ??= []).push(f.name);
+    return this.kept = new Map(this.sql.exec("SELECT * FROM items").toArray().map((r) => [r.id, { ...r, files: files[r.id] ?? [] }]));
+  }
+  stored(id) {
+    const all = this.rows(), row = this.sql.exec("SELECT * FROM items WHERE id = ?", id).toArray()[0];
+    if (!row) return all.delete(id);
+    all.set(id, { ...row, files: this.sql.exec("SELECT name FROM files WHERE item = ? ORDER BY name", id).toArray().map((f) => f.name) });
+  }
+  newest(which) { return [...this.rows().values()].filter(which).sort((a, b) => b.updated - a.updated); }
+  // A fresh copy each time, so a caller can change it.
   get(id) {
-    const row = this.sql.exec("SELECT * FROM items WHERE id = ?", id).toArray()[0];
+    const row = this.rows().get(id);
     if (!row) return null;
-    const files = this.sql.exec("SELECT name FROM files WHERE item = ? ORDER BY name", id).toArray().map((f) => f.name);
     const data = JSON.parse(row.data);
-    return { ...data, id, state: row.state, version: row.version, updated: row.updated, files, back: data.later > Date.now() ? clock(data.later, this.env) : "" };
+    return { ...data, id, state: row.state, version: row.version, updated: row.updated, files: [...row.files], back: data.later > Date.now() ? clock(data.later, this.env) : "" };
   }
   // Every open task, however old, and the finished ones that changed last.
   list(done = 300) {
-    return this.sql.exec("SELECT id FROM (SELECT id, updated FROM items WHERE state <> 'done' UNION ALL SELECT * FROM (SELECT id, updated FROM items WHERE state = 'done' ORDER BY updated DESC LIMIT ?)) ORDER BY updated DESC", done).toArray().map((r) => this.get(r.id));
+    return [...this.newest((r) => r.state !== "done"), ...this.newest((r) => r.state === "done").slice(0, done)].sort((a, b) => b.updated - a.updated).map((r) => this.get(r.id));
   }
   // All finished tasks, with only what a count and a card need.
   finished() {
-    const part = (k) => `json_extract(data, '$.${k}') AS ${k}`;
-    return this.sql.exec(`SELECT id, updated, ${["title", "project", "session", "created", "begun", "finished", "finishedBy", "answer"].map(part).join(", ")} FROM items WHERE state = 'done'`).toArray()
-      .map((r) => ({ ...r, state: "done", back: "", answer: r.answer && JSON.parse(r.answer) }));
+    return this.newest((r) => r.state === "done").map((r) => {
+      const { title, project, session, created, begun, finished, finishedBy, answer } = r.parsed ??= JSON.parse(r.data);
+      return { id: r.id, updated: r.updated, title, project, session, created, begun, finished, finishedBy, answer, state: "done", back: "" };
+    });
   }
   waiting() {
     return waitingIn(this.list(0));
@@ -325,6 +347,7 @@ export class Board extends DurableObject {
     this.sql.exec(`INSERT INTO items (id, state, data, version, updated) VALUES (?, ?, ?, 1, ?)
       ON CONFLICT(id) DO UPDATE SET state = excluded.state, data = excluded.data, version = version + 1, updated = excluded.updated`,
       id, state, JSON.stringify(data), at);
+    this.stored(id);
     return this.get(id);
   }
   // Fields the caller leaves out keep their old value. Answers can only come from answer().
@@ -380,9 +403,9 @@ export class Board extends DurableObject {
     for (const f of files) this.sql.exec("UPDATE uploads SET used = 1 WHERE id = ?", f);
     return { item: this.save(id, "answered", data) };
   }
-  // Answers nobody has taken yet, past the undo time. Asked every few seconds, so it reads only the answered rows.
+  // Answers nobody has taken yet, past the undo time. Asked every few seconds, so it parses only the answered ones.
   untaken() {
-    return this.sql.exec("SELECT id, data FROM items WHERE state = 'answered' LIMIT 20").toArray()
+    return this.newest((r) => r.state === "answered").slice(0, 20)
       .map((r) => ({ id: r.id, ...JSON.parse(r.data) })).filter((i) => i.answer && Date.now() - i.answer.at >= UNDO_MS)
       .map((i) => ({ id: i.id, session: i.session, age: Date.now() - i.answer.at }));
   }
@@ -407,6 +430,7 @@ export class Board extends DurableObject {
     this.sql.exec("DELETE FROM parts WHERE item = ?", id);
     this.sql.exec("DELETE FROM items WHERE id = ?", id);
     this.sql.exec("DELETE FROM reminded WHERE item = ?", id);
+    this.stored(id);
   }
   // A file's row holds its first part; the rest are in "parts".
   putFile(item, name, type, body) {
@@ -416,6 +440,7 @@ export class Board extends DurableObject {
       this.sql.exec("INSERT OR REPLACE INTO files (item, name, type, body) VALUES (?, ?, ?, ?)", item, name, type, body.slice(0, PART));
       for (let n = 1; n * PART < body.byteLength; n++) this.sql.exec("INSERT INTO parts (item, name, n, body) VALUES (?, ?, ?, ?)", item, name, n, body.slice(n * PART, (n + 1) * PART));
     });
+    this.stored(item);
     return true;
   }
   fileInfo(item, name) {
@@ -500,6 +525,7 @@ async function api(request, env, ctx, board, parts) {
   if (!(await same(bearer, env.PUBLISH_KEY))) return json({ error: "bad key" }, 401);
   const [, , id, sub, name] = parts;
   if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(new URL(request.url).searchParams.get("after")) || 0, MACHINE.exec(new URL(request.url).searchParams.get("machine") ?? "")?.[0]));
+  if (parts[1] === "reads" && env.COUNT_READS) return json(await board.readsNow());
   if (parts[1] === "answers" && request.method === "GET") return json(await board.untaken());
   if (parts[1] === "uploads" && parts.length === 3 && request.method === "GET") return sendUpload(request, board, parts[2]);
   if (parts[1] === "sessions" && request.method === "POST") {
