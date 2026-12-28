@@ -105,7 +105,7 @@ try:
         check("typed text hides the mic", not seen(g, ".mic") and seen(g, ".send") and not seen(g, ".toss"))
         n = len(inbox()); send(g)
         check("a typed message has no mark", len(inbox()) == n + 1 and inbox()[-1]["spoken"] is False)
-        g.goto(BASE + "/"); g.fill(".talk textarea", "typed at home"); send(g)
+        g.goto(BASE + "/"); g.fill(".talk textarea", "typed at home"); send(g); g.wait_for_url("**/chat")  # home opens Chat after it
         check("typing on the home page still sends", inbox()[-1]["text"] == "typed at home" and inbox()[-1]["spoken"] is False)
 
         # Throwing away

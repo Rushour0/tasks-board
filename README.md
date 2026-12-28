@@ -214,7 +214,8 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 
 ## Test a change
 
-Run `npm install` once. Then `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
+Run `npm install` once. `python3 test/all.py` runs every test, each on its own empty board, and stops all it started;
+`python3 test/all.py home look` runs only those. To watch one yourself: `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
 `uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py`, `test/hook.py`,
 `test/files_agent.py`, `test/setup.py`, `test/sessions.py` and `test/checks.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
 port. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
