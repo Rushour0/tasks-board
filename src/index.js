@@ -18,6 +18,13 @@ const DAY = 86400_000;
 const HOUR = 60 * 60_000;
 const FID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/; // a file sent with a message, named by the browser
 const KEEP_DAYS = 30, KEEP_BYTES = 250e6; // a server that copies the whole database every day holds these bytes many times
+const COPY_PART = 450_000; // letters of up to 3 bytes: a row stops at 2 MB
+const MOVE_TABLES = {
+  items: ["id", "state", "data", "version", "updated"], files: ["item", "name", "type", "body"], parts: ["item", "name", "n", "body"],
+  messages: ["id", "who", "text", "about", "at"], spoken: ["message"], sent: ["message", "cid"], quotes: ["message", "quoted"], seen: ["one", "message"],
+  machines: ["id", "at", "data"], reminded: ["item", "round", "at"], uploads: ["id", "name", "type", "size", "w", "h", "at", "used", "gone", "body"],
+  attached: ["message", "upload", "n"], subs: ["endpoint"], pushlog: ["kind", "data"],
+};
 
 // What a file is, from its bytes alone: [type, the extensions that fit it]. Anything that reads as text is plain text, so SVG and HTML never run.
 const HARMLESS = "txt md csv tsv json log yaml yml toml ini".split(" ");
@@ -83,7 +90,6 @@ function counted(sql, board) {
 export class Board extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.born = Date.now(); // after a restart nobody has called yet, which does not mean the laptop is off
     this.sql = env.COUNT_READS ? counted(ctx.storage.sql, this) : ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, state TEXT NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL, updated INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS items_state ON items (state);
@@ -102,17 +108,64 @@ export class Board extends DurableObject {
       CREATE TABLE IF NOT EXISTS uploads (id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, w INTEGER NOT NULL, h INTEGER NOT NULL, at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, gone INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS arriving (body TEXT PRIMARY KEY, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS attached (message INTEGER NOT NULL, upload TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (message, upload));
+      CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS copy (n INTEGER PRIMARY KEY, body TEXT);
+      CREATE TABLE IF NOT EXISTS alive (machine TEXT PRIMARY KEY, at INTEGER NOT NULL, busy TEXT NOT NULL) WITHOUT ROWID;
       CREATE INDEX IF NOT EXISTS uploads_kept ON uploads (at, size, id, body) WHERE gone = 0;
-      CREATE INDEX IF NOT EXISTS uploads_unsent ON uploads (at, id, body) WHERE used = 0;`);
+      CREATE INDEX IF NOT EXISTS uploads_unsent ON uploads (at, id, body) WHERE used = 0;
+      ${["items", "files"].flatMap((t) => ["INSERT", "UPDATE", "DELETE"].map((on) => `CREATE TRIGGER IF NOT EXISTS copy_${t}_${on.toLowerCase()} AFTER ${on} ON ${t} BEGIN UPDATE meta SET v = '0' WHERE k = 'copy' AND v = '1'; END;`)).join("\n")}`);
+    // The triggers say that the copy in rows() is out of date, also when an older version of this file does the writing after a step back.
+    this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
   readsNow() { return this.reads; }
+  // Several questions in one call: Cloudflare counts each call as a request.
+  many(list) { return list.map(([name, ...args]) => typeof this[name] === "function" && name !== "many" ? this[name](...args) : null); }
+  meta(k, or = "") { return this.sql.exec("SELECT v FROM meta WHERE k = ?", k).toArray()[0]?.v ?? or; }
+  // The number of the last change. A page that has seen it gets a short "nothing new".
+  revise() { this.sql.exec("INSERT INTO meta (k, v) VALUES ('rev', 1) ON CONFLICT(k) DO UPDATE SET v = v + 1"); }
+  ring(...tags) {
+    if (tags.includes("page")) this.revise();
+    for (const tag of new Set(tags)) for (const socket of this.ctx.getWebSockets(tag)) try { socket.send("new"); } catch {}
+  }
+  socketAt(machine) {
+    let at = 0; // when the laptop was last heard on an open line, which needs no storage
+    for (const s of this.ctx.getWebSockets("agent")) {
+      const a = s.deserializeAttachment?.();
+      if (!machine || a?.machine === machine) at = Math.max(at, this.ctx.getWebSocketAutoResponseTimestamp(s) || a?.at || 0);
+    }
+    return at;
+  }
+  aliveAt(machine, busy = "") {
+    if (!machine) return;
+    const old = this.sql.exec("SELECT * FROM alive WHERE machine = ?", machine).toArray()[0], now = Date.now();
+    if (!old || old.busy !== busy || now - old.at > 45_000) this.sql.exec("INSERT OR REPLACE INTO alive (machine, at, busy) VALUES (?, ?, ?)", machine, now, busy);
+  }
+  // Is a laptop there? A new board gives the first one a moment to call.
+  awake() {
+    let { at } = this.sql.exec("SELECT max(at) AS at FROM alive").one();
+    if (at == null && !(at = Number(this.meta("since", 0)))) this.sql.exec("INSERT INTO meta (k, v) VALUES ('since', ?)", at = Date.now());
+    return Date.now() - Math.max(at, this.socketAt()) < 90_000;
+  }
+  busyNow() { return (this.busy ??= this.sql.exec("SELECT busy FROM alive ORDER BY at DESC LIMIT 1").toArray()[0]?.busy ?? ""); }
   // Every task as it is in storage, read once and then kept in memory. Open pages ask for the whole list every few seconds, and the
   // free plan counts each row that is read. Whatever writes a task or its files calls stored() after it.
   rows() {
     if (this.kept) return this.kept;
+    if (this.meta("copy") === "1") {
+      try { return this.kept = new Map(JSON.parse(this.sql.exec("SELECT body FROM copy ORDER BY n").toArray().map((r) => r.body).join(""))); } catch {}
+    }
     const files = {};
     for (const f of this.sql.exec("SELECT item, name FROM files ORDER BY item, name").toArray()) (files[f.item] ??= []).push(f.name);
-    return this.kept = new Map(this.sql.exec("SELECT * FROM items").toArray().map((r) => [r.id, { ...r, files: files[r.id] ?? [] }]));
+    const rows = this.kept = new Map(this.sql.exec("SELECT * FROM items").toArray().map((r) => [r.id, { ...r, files: files[r.id] ?? [] }]));
+    // Cloudflare drops an idle board from memory after 10 seconds. The copy brings every task back in a row or two, and not in one for each.
+    const text = JSON.stringify([...rows]), pieces = [];
+    for (let at = 0, end; at < text.length; at = end) {
+      end = Math.min(text.length, at + COPY_PART);
+      if (/[\ud800-\udbff]/.test(text[end - 1])) end--; // never through the middle of an emoji
+      pieces.push(text.slice(at, end));
+    }
+    this.ctx.storage.transactionSync(() => { this.sql.exec("DELETE FROM copy"); pieces.forEach((body, n) => this.sql.exec("INSERT INTO copy (n, body) VALUES (?, ?)", n, body)); this.sql.exec("INSERT INTO meta (k, v) VALUES ('copy', '1') ON CONFLICT(k) DO UPDATE SET v = '1'"); });
+    return rows;
   }
   stored(id) {
     const all = this.rows(), row = this.sql.exec("SELECT * FROM items WHERE id = ?", id).toArray()[0];
@@ -146,6 +199,7 @@ export class Board extends DurableObject {
   // "cid" is the phone's own id for a message: a second try with the same one changes nothing.
   // "quote" is the id of the message this one replies to. "files" are ids of uploads; one that is not here saves nothing.
   say(who, text, about = null, { spoken = false, cid = "", quote = 0, files = [] } = {}) {
+    if (who === "you" && about && !this.rows().has(about)) about = null;
     if (cid && this.sql.exec("SELECT 1 FROM sent WHERE cid = ?", cid).toArray().length) return;
     const missing = files.filter((f) => !this.upload(f));
     if (missing.length) return { missing };
@@ -156,8 +210,9 @@ export class Board extends DurableObject {
       if (quote && this.message(quote)) this.sql.exec("INSERT INTO quotes (message, quoted) VALUES (?, ?)", id, quote);
       files.forEach((f, n) => { this.sql.exec("INSERT INTO attached (message, upload, n) VALUES (?, ?, ?)", id, f, n); this.sql.exec("UPDATE uploads SET used = 1 WHERE id = ?", f); });
     });
-    if (who === "agent") this.busy = "";
+    if (who === "agent") { this.busy = ""; this.sql.exec("UPDATE alive SET busy = '' WHERE busy != ''"); }
     if (who === "you" && !spoken && text) this.typedYes(text);
+    this.ring("page", ...(who === "you" ? ["agent"] : []));
   }
   // Only the typed words themselves count, whatever the capitals, the quote marks or the full stop. The assistant still reads the message
   // and does the work; this takes the request off the list, so that nobody types it twice.
@@ -218,9 +273,9 @@ export class Board extends DurableObject {
   // Files are kept for a month and up to 250 MB in all, the oldest going first. The row stays, so the message can say the file is gone.
   // One that was never sent goes after a day, row and all.
   prune() {
-    const test = this.env.FILE_DAYS || this.env.FILE_TOTAL, now = Date.now();
-    if (!test && now - (this.pruned ?? 0) < HOUR) return;
-    this.pruned = now;
+    const test = this.env.FILE_DAYS || this.env.FILE_TOTAL, now = Date.now(), pruned = Number(this.meta("pruned", 0));
+    if (!test && now - pruned < HOUR) return;
+    this.sql.exec("INSERT INTO meta (k, v) VALUES ('pruned', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", now);
     this.ctx.storage.transactionSync(() => {
       for (const { body } of this.sql.exec("SELECT body FROM arriving WHERE at < ?", now - DAY).toArray()) this.dropBody(body); // cut off halfway
       for (const { id, body } of this.sql.exec("SELECT id, body FROM uploads WHERE used = 0 AND at < ?", now - DAY).toArray()) { this.dropBody(body); this.sql.exec("DELETE FROM uploads WHERE id = ?", id); }
@@ -234,15 +289,19 @@ export class Board extends DurableObject {
   }
   // The laptop asks this every few seconds, which also tells us it is awake. Kept in memory: no storage used.
   inbox(after, machine) {
-    this.alive = Date.now();
-    if (machine) (this.seen ??= {})[this.here = machine] = this.alive;
+    this.here = machine || this.here;
+    this.aliveAt(machine, this.busyNow());
     this.prune();
     return this.sql.exec("SELECT id, text, about, id IN (SELECT message FROM spoken) AS spoken FROM messages WHERE id > ? AND who = 'you' ORDER BY id LIMIT 20", after).toArray()
       .map((m) => ({ ...m, q: this.quoteOf(m.id), files: this.filesOf(m.id) }))
       .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, files: m.files, quote: m.q && { who: m.q.who, text: m.q.text.slice(0, 6000), spoken: m.q.spoken === 1, files: m.q.files }, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
   }
   // Sent during a long turn, when nothing else calls. It has to keep the machine online too, or the page says "Laptop offline" while it works.
-  setBusy(text, machine = this.here) { this.alive = Date.now(); this.busy = text; if (machine) (this.seen ??= {})[machine] = this.alive; }
+  setBusy(text, machine = this.here) {
+    const changed = text !== this.busyNow();
+    this.busy = text; this.aliveAt(machine, text);
+    if (changed) this.ring("page");
+  }
   chat(read) {
     const rows = this.sql.exec("SELECT *, id IN (SELECT message FROM spoken) AS spoken, (SELECT cid FROM sent WHERE message = messages.id) AS cid FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse();
     const first = rows[0]?.id ?? 0, files = rows.length ? this.filesFrom(first) : new Map();
@@ -254,7 +313,7 @@ export class Board extends DurableObject {
     // A reply's "about" is the last message it had read, so a message sent meanwhile still counts as waiting.
     const read_ = Math.max(0, ...list.filter((m) => m.who === "agent").map((m) => Number(m.about) || 0));
     const waiting = list.some((m) => m.who === "you" && m.id > read_);
-    return { list, about, waiting, busy: this.busy ?? "", awake: Date.now() - (this.alive ?? this.born) < 90_000 };
+    return { list, about, waiting, busy: this.busyNow(), awake: this.awake() };
   }
   lastSeen() { return this.sql.exec("SELECT message FROM seen").toArray()[0]?.message ?? 0; }
   unread() { return this.sql.exec("SELECT id, text, at FROM messages WHERE id > ? AND who = 'agent' ORDER BY id DESC LIMIT 1", this.lastSeen()).toArray()[0] ?? null; }
@@ -276,16 +335,25 @@ export class Board extends DurableObject {
       checks: list(checks, 20).map((c) => ({ name: text(c.name, 40), reads: text(c.reads, 60), often: text(c.often, 40), lives: text(c.lives, 120), ran: time(c.ran), next: time(c.next), late: time(c.late), found: text(c.found, 60),
         problem: text(c.problem, 80), running: time(c.running), why: text(c.why, 80), chat: /^session_[A-Za-z0-9]+$/.test(c.chat ?? "") ? c.chat : "", task: ID.test(c.task || "-") ? c.task : "" })),
     };
+    const old = this.sql.exec("SELECT data FROM machines WHERE id = ?", machine.id).toArray()[0]?.data, wasOnline = Date.now() - (this.sql.exec("SELECT at FROM alive WHERE machine = ?", machine.id).toArray()[0]?.at ?? 0) < 90_000;
+    const visible = (text) => {
+      const v = JSON.parse(text || "{}");
+      for (const s of v.sessions ?? []) { delete s.busy; delete s.waiting; }
+      for (const u of v.usage ?? []) delete u.at;
+      return JSON.stringify(v);
+    };
     this.sql.exec("INSERT OR REPLACE INTO machines (id, at, data) VALUES (?, ?, ?)", machine.id, Date.now(), JSON.stringify(data));
+    this.aliveAt(machine.id, this.busyNow());
     this.sql.exec("DELETE FROM machines WHERE at < ?", Date.now() - 30 * DAY);
+    // Sessions turn busy and idle all day. That waits for the page's next look and rings no bell.
+    if (!wasOnline || visible(old) !== visible(JSON.stringify(data))) this.ring("page"); else if (JSON.stringify(JSON.parse(old).sessions) !== JSON.stringify(data.sessions)) this.revise();
   }
   machines() {
     return this.sql.exec("SELECT * FROM machines ORDER BY id").toArray().map((r) => {
-      const seen = Math.max(r.at, this.seen?.[r.id] ?? 0);
-      // Right after a restart nobody has called yet: believe a list that is not old.
-      const online = Date.now() - seen < 90_000 || (Date.now() - this.born < 90_000 && Date.now() - seen < 15 * 60_000);
+      const seen = Math.max(r.at, this.sql.exec("SELECT at FROM alive WHERE machine = ?", r.id).toArray()[0]?.at ?? 0, this.socketAt(r.id));
+      const online = Date.now() - seen < 90_000;
       return { ...JSON.parse(r.data), sent: r.at, seen, online };
-    }).sort((a, b) => b.online - a.online || b.seen - a.seen).map((m, n) => steady(m, Boolean(this.busy), !n));
+    }).sort((a, b) => b.online - a.online || b.seen - a.seen).map((m, n) => steady(m, Boolean(this.busyNow()), !n));
   }
   // What a phone should pop up now: questions first, then a chat reply. It asks after every push, so nothing is lost when two
   // arrive together; the service worker skips what it already showed.
@@ -340,6 +408,7 @@ export class Board extends DurableObject {
     const due = awake(now, this.env) > now ? [] : all.filter((i) => !i.reminded && !(i.later > now) && !back.includes(i) && Math.max(i.updated, i.later ?? 0) + wait <= now);
     for (const i of due) this.sql.exec("INSERT OR REPLACE INTO reminded (item, round, at) VALUES (?, ?, ?)", i.id, i.history.length, now);
     if (back.length) this.log("returned", now);
+    if (back.length || due.length) this.ring("page");
     await this.plan();
     const origin = this.sql.exec("SELECT data FROM pushlog WHERE kind = 'origin'").toArray()[0];
     if ((due.length || back.length) && origin) await notify(this.env, this, JSON.parse(origin.data));
@@ -359,6 +428,7 @@ export class Board extends DurableObject {
       ON CONFLICT(id) DO UPDATE SET state = excluded.state, data = excluded.data, version = version + 1, updated = excluded.updated`,
       id, state, JSON.stringify(data), at);
     this.stored(id);
+    this.ring("page");
     return this.get(id);
   }
   // Fields the caller leaves out keep their old value. Answers can only come from answer().
@@ -412,7 +482,7 @@ export class Board extends DurableObject {
     if (sent.includes(null)) return { error: "missing" };
     data.answer = { choice, note, at: Date.now(), ...(spoken && note ? { spoken: true } : {}), ...(sent.length ? { files: sent.map(({ gone: _g, ...f }) => f) } : {}) };
     for (const f of files) this.sql.exec("UPDATE uploads SET used = 1 WHERE id = ?", f);
-    return { item: this.save(id, "answered", data) };
+    const item = this.save(id, "answered", data); this.ring("agent", "wait"); return { item };
   }
   // Answers nobody has taken yet, past the undo time. Asked every few seconds, so it parses only the answered ones.
   untaken() {
@@ -433,7 +503,7 @@ export class Board extends DurableObject {
     const old = this.get(id);
     if (old?.state !== "answered") return false;
     const { id: _i, state: _s, version: _v, updated: _u, files: _f, back: _b, ...data } = old;
-    this.save(id, "review", { ...data, answer: null });
+    this.save(id, "review", { ...data, answer: null }); this.ring("wait");
     return true;
   }
   remove(id) {
@@ -442,6 +512,7 @@ export class Board extends DurableObject {
     this.sql.exec("DELETE FROM items WHERE id = ?", id);
     this.sql.exec("DELETE FROM reminded WHERE item = ?", id);
     this.stored(id);
+    this.ring("page");
   }
   // A file's row holds its first part; the rest are in "parts".
   putFile(item, name, type, body) {
@@ -452,6 +523,7 @@ export class Board extends DurableObject {
       for (let n = 1; n * PART < body.byteLength; n++) this.sql.exec("INSERT INTO parts (item, name, n, body) VALUES (?, ?, ?, ?)", item, name, n, body.slice(n * PART, (n + 1) * PART));
     });
     this.stored(item);
+    this.ring("page");
     return true;
   }
   fileInfo(item, name) {
@@ -462,6 +534,90 @@ export class Board extends DurableObject {
     const q = n ? this.sql.exec("SELECT body FROM parts WHERE item = ? AND name = ? AND n = ?", item, name, n) : this.sql.exec("SELECT body FROM files WHERE item = ? AND name = ?", item, name);
     return q.toArray()[0]?.body ?? null;
   }
+  // x-seen is a header, which holds plain letters only, so the busy text is encoded.
+  watch(kind) {
+    const unread = this.sql.exec("SELECT id FROM messages WHERE id > coalesce((SELECT message FROM seen WHERE one = 1), 0) AND who = 'agent' ORDER BY id DESC LIMIT 1").toArray()[0]?.id ?? 0;
+    return `${this.meta("rev", 0)}:${this.awake() ? 1 : 0}:${kind === "chat" ? `${unread}:${encodeURIComponent(this.busyNow().toWellFormed())}` : ""}`;
+  }
+  marksLook(seen = "") {
+    const now = this.watch("marks");
+    if (seen === now) return { same: true, seen: now };
+    const open = this.list(0), machines = this.machines();
+    return { seen: this.watch("marks"), open, done: this.finished(), machines };
+  }
+  chatLook(seen = "") {
+    const now = this.watch("chat");
+    if (seen === now) return { same: true, seen: now };
+    const open = this.list(0), machines = this.machines(), chat = this.chat(true);
+    return { seen: this.watch("chat"), chat, open, done: this.finished(), machines };
+  }
+  checksData() {
+    const machines = this.machines(), tasks = new Set();
+    for (const id of new Set(machines.flatMap((m) => m.checks ?? []).map((c) => c.task).filter(Boolean))) if (this.get(id)) tasks.add(id);
+    return { machines, tasks: [...tasks] };
+  }
+  moveInfo() {
+    const count = (table) => this.sql.exec(`SELECT count(*) AS n FROM ${table}`).one().n;
+    return { items: count("items"), messages: count("messages"), files: count("files") + count("parts") + count("uploads"), bytes: this.sql.exec("SELECT coalesce(sum(length(body)), 0) AS n FROM files").one().n + this.sql.exec("SELECT coalesce(sum(length(body)), 0) AS n FROM parts").one().n, rev: Number(this.meta("rev", 0)) };
+  }
+  // Some rows of one table, and where to go on. Read one by one: all files together do not fit in memory.
+  moveOut(table, after = 0) {
+    const cols = MOVE_TABLES[table], rows = [];
+    if (!cols) return { rows, next: null };
+    const b64 = (v) => { const a = new Uint8Array(v); let s = ""; for (let n = 0; n < a.length; n += 0x8000) s += String.fromCharCode(...a.subarray(n, n + 0x8000)); return btoa(s); };
+    let last = Number(after) || 0, size = 0;
+    for (const row of this.sql.exec(`SELECT rowid AS at_, ${cols.join(", ")} FROM ${table} WHERE rowid > ? ORDER BY rowid LIMIT 1001`, last)) {
+      if (rows.length === 1000 || size > 4_000_000) return { rows, next: last };
+      rows.push(Object.fromEntries(cols.map((k) => [k, row[k] instanceof ArrayBuffer ? { $b64: b64(row[k]) } : row[k]])));
+      for (const k of cols) size += row[k]?.byteLength ?? String(row[k] ?? "").length;
+      last = row.at_;
+    }
+    return { rows, next: null };
+  }
+  // What is kept in memory, and the copy of it, are old after rows were put in from outside.
+  forget() { this.kept = null; this.sql.exec("UPDATE meta SET v = '0' WHERE k = 'copy'"); }
+  moveStart(wipe) {
+    const info = this.moveInfo();
+    if ((info.items || info.messages) && !wipe) return { error: "not empty", ...info };
+    this.ctx.storage.transactionSync(() => Object.keys(MOVE_TABLES).forEach((t) => this.sql.exec(`DELETE FROM ${t}`)));
+    this.sql.exec("INSERT INTO meta (k, v) VALUES ('move', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", Date.now() + HOUR);
+    this.forget();
+    return { ok: true };
+  }
+  moveIn(table, rows) {
+    const cols = MOVE_TABLES[table];
+    if (!cols || Number(this.meta("move", 0)) < Date.now() || !Array.isArray(rows)) return false;
+    const plain = (v) => (v?.$b64 === undefined ? v ?? null : Uint8Array.from(atob(v.$b64), (c) => c.charCodeAt(0)).buffer);
+    this.ctx.storage.transactionSync(() => rows.forEach((row) => this.sql.exec(`INSERT OR REPLACE INTO ${table} (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`, ...cols.map((k) => plain(row[k])))));
+    this.forget();
+    return true;
+  }
+  async moveEnd(subs) {
+    if (Number(this.meta("move", 0)) < Date.now()) return false;
+    this.sql.exec("DELETE FROM meta WHERE k = 'move'");
+    if (!subs) this.sql.exec("DELETE FROM subs; DELETE FROM pushlog");
+    this.forget();
+    this.ring("page");
+    await this.plan();
+    return true;
+  }
+  async fetch(request) {
+    if (request.headers.get("x-board-bell") !== "1" || request.headers.get("upgrade")?.toLowerCase() !== "websocket") return new Response("Not found", { status: 404 });
+    const tag = request.headers.get("x-board-bell-tag");
+    if (!/^(page|agent|wait)$/.test(tag ?? "")) return new Response("Blocked", { status: 403 });
+    const pair = new WebSocketPair(), server = pair[1], attachment = { machine: request.headers.get("x-board-machine") || "", at: Date.now() };
+    const sockets = this.ctx.getWebSockets();
+    if (sockets.length >= 50) {
+      const old = sockets.sort((a, b) => (a.deserializeAttachment?.()?.at ?? 0) - (b.deserializeAttachment?.()?.at ?? 0))[0];
+      old?.close(1001, "too many");
+    }
+    server.serializeAttachment(attachment); this.ctx.acceptWebSocket(server, [tag]);
+    if (tag === "agent") { this.aliveAt(attachment.machine, this.busyNow()); this.ring("page"); }
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+  webSocketMessage() {} // "ping" is answered without waking the board, and nothing else is listened to
+  webSocketClose(socket) { try { socket.close(); } catch {} if (socket.deserializeAttachment()?.machine) this.ring("page"); }
+  webSocketError(socket) { this.webSocketClose(socket); }
 }
 
 const enc = new TextEncoder();
@@ -629,22 +785,39 @@ async function api(request, env, ctx, board, parts) {
   return json(item);
 }
 
+async function move(request, env, board, parts) {
+  const bearer = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
+  if (!(await same(bearer, env.VIEW_KEY))) return json({ error: "bad key" }, 401);
+  if (parts[1] === "info" && request.method === "GET") return json(await board.moveInfo());
+  if (parts[1] === "out" && request.method === "GET") return json(await board.moveOut(new URL(request.url).searchParams.get("table"), new URL(request.url).searchParams.get("after")));
+  const input = await request.json().catch(() => ({}));
+  if (parts[1] === "start" && request.method === "POST") { const out = await board.moveStart(input.wipe === true); return json(out, out.error ? 409 : 200); }
+  if (parts[1] === "in" && request.method === "POST") return (await board.moveIn(input.table, input.rows)) ? json({ ok: true }) : json({ error: "not moving" }, 409);
+  if (parts[1] === "end" && request.method === "POST") {
+    return (await board.moveEnd(input.subs === true)) ? json({ ok: true }) : json({ error: "not moving" }, 409);
+  }
+  return json({ error: "not found" }, 404);
+}
+
 // When Cloudflare's daily limit resets (00:00 UTC), on the person's own clock.
-const resetAt = (env) => new Date(0).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: env.TIMEZONE || "UTC" });
-const LIMIT = /free tier/i; // Cloudflare's daily storage limit, shared by every Worker on the account
+const nextReset = () => new Date().setUTCHours(24, 0, 0, 0);
+const resetAt = (env) => new Date(nextReset()).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: env.TIMEZONE || "UTC" });
+const LIMIT = /free tier|exceeded allowed/i; // Cloudflare's daily limits, shared by every Worker on the account
 
 export default {
   async fetch(request, env, ctx) {
     const note = request.method === "POST" ? request.clone().formData().then((f) => String(f.get("note") ?? ""), () => "") : "";
     try {
-      return await handle(request, env, ctx);
+      const out = await handle(request, env, ctx);
+      if (!out.headers.get("content-type")?.startsWith("text/html") || !out.headers.get("x-robots-tag")) return out;
+      return new Response((await out.text()).replace('data-look="20"', `data-look="${Math.max(2, Number(env.LOOK) || 20)}"`), { status: out.status, headers: out.headers });
     } catch (e) {
       if (!LIMIT.test(String(e?.message))) throw e;
       if (new URL(request.url).pathname.startsWith("/api")) {
         await scheduler.wait(8000); // slows the waiting sessions down, so they do not use up the daily requests too
-        return json({ error: `Cloudflare's free daily storage limit is used up. The board is back at ${resetAt(env)} (${env.TIMEZONE || "UTC"}). Nothing was saved.` }, 503);
+        return json({ error: `A daily Cloudflare limit is used up. The board is back at ${resetAt(env)} (${env.TIMEZONE || "UTC"}). Nothing was saved.` }, 503);
       }
-      return html(downPage(request.method === "POST", (await note).slice(0, 5000), resetAt(env)), 503);
+      return html(downPage(request.method === "POST", (await note).slice(0, 5000), resetAt(env)), 503, { "x-back": String(nextReset()) });
     }
   },
 };
@@ -653,6 +826,17 @@ async function handle(request, env, ctx) {
     const url = new URL(request.url);
     const parts = url.pathname.slice(1).split("/");
     const board = env.BOARD.get(env.BOARD.idFromName("main"));
+    if (parts[0] === "move") return move(request, env, board, parts);
+    if (env.MOVED_TO && /^https:\/\//.test(env.MOVED_TO)) {
+      if (parts[0] === "api") return json({ error: `This board moved to ${env.MOVED_TO}` }, 410);
+      return new Response(null, { status: 302, headers: { location: env.MOVED_TO.replace(/\/$/, "") + url.pathname + url.search, ...SECURE } });
+    }
+    if (parts[0] === "api" && parts[1] === "bell") {
+      const bearer = (request.headers.get("authorization") ?? "").replace(/^Bearer /, ""), kind = url.searchParams.get("for"), machine = url.searchParams.get("machine") ?? "";
+      if (!(await same(bearer, env.PUBLISH_KEY)) || !["agent", "wait"].includes(kind) || (kind === "agent" && !MACHINE.test(machine))) return json({ error: "bad key" }, 401);
+      const h = new Headers(request.headers); h.set("x-board-bell", "1"); h.set("x-board-bell-tag", kind); h.set("x-board-machine", machine);
+      return board.fetch(new Request(request, { headers: h }));
+    }
     if (parts[0] === "api") return api(request, env, ctx, board, parts);
     if (parts[0] === "login") {
       if (request.method === "POST") {
@@ -666,6 +850,11 @@ async function handle(request, env, ctx) {
     if (parts[0] === "start") return signedIn || !(await board.useTicket(parts[1] ?? "")) ? go("/") : welcome(env, "/");
     if (!signedIn) return html(loginPage(safeNext(url.pathname)), 401);
     if (!["GET", "HEAD"].includes(request.method) && request.headers.get("origin") !== url.origin) return html("Blocked", 403);
+    if (parts[0] === "bell") {
+      if (request.headers.get("origin") !== url.origin) return html("Blocked", 403);
+      const h = new Headers(request.headers); h.set("x-board-bell", "1"); h.set("x-board-bell-tag", "page"); h.delete("x-board-machine");
+      return board.fetch(new Request(request, { headers: h }));
+    }
 
     const vapid = publicKey(env);
     if (url.pathname === "/manifest.webmanifest") {
@@ -723,39 +912,48 @@ async function handle(request, env, ctx) {
         const text = String(form.get("text") ?? "").trim().slice(0, 10000);
         const about = String(form.get("about") ?? ""), cid = /^[A-Za-z0-9-]{8,64}$/.exec(String(form.get("cid") ?? ""))?.[0];
         const files = fids(form);
-        const res = text || files.length ? await board.say("you", text, ID.test(about) && (await board.get(about)) ? about : null, { spoken: form.get("spoken") === "1", cid, quote: Number(form.get("quote")) || 0, files }) : null;
+        const res = text || files.length ? await board.say("you", text, ID.test(about) ? about : null, { spoken: form.get("spoken") === "1", cid, quote: Number(form.get("quote")) || 0, files }) : null;
         if (res?.missing) return json({ missing: res.missing }, 409);
         return cid ? json({ ok: true }) : go("/chat");
       }
-      const open = await board.list(0), machines = await board.machines(), chat = { ...(await board.chat(true)), yes: open, machines, marks: marks([...open, ...(await board.finished())], machines) };
-      return html(parts[1] === "log" ? chatLog(chat) + yesBar(open) + usageLine(machines) : chatPage(chat, vapid));
+      if (parts[1] === "log") {
+        const out = await board.chatLook(url.searchParams.get("seen") ?? "");
+        if (out.same) return new Response(null, { status: 204, headers: { ...SECURE, "x-seen": out.seen } });
+        const chat = { ...out.chat, yes: out.open, machines: out.machines, marks: marks([...out.open, ...out.done], out.machines) };
+        return html(chatLog(chat) + yesBar(out.open) + usageLine(out.machines), 200, { "x-seen": out.seen });
+      }
+      const [open, done, machines, got] = await board.many([["list", 0], ["finished"], ["machines"], ["chat", true]]);
+      return html(chatPage({ ...got, yes: open, machines, marks: marks([...open, ...done], machines) }, vapid));
     }
     if (url.pathname === "/usage") return html(usagePage(await board.machines(), env.TIMEZONE || "UTC", vapid));
     if (url.pathname === "/checks") {
-      const machines = await board.machines(), tasks = new Set();
-      for (const id of new Set(machines.flatMap((m) => m.checks ?? []).map((c) => c.task).filter(Boolean))) if (await board.get(id)) tasks.add(id);
-      return html(checksPage(machines, env.TIMEZONE || "UTC", vapid, tasks));
+      const { machines, tasks } = await board.checksData();
+      return html(checksPage(machines, env.TIMEZONE || "UTC", vapid, new Set(tasks)));
     }
-    if (url.pathname === "/marks") return html(marksList(marks([...(await board.list(0)), ...(await board.finished())], await board.machines())));
-    if (url.pathname === "/all") return html(allPage([...(await board.list(0)), ...(await board.finished())], vapid, url.searchParams.get("project"), await board.machines(), { midnight: dayAt(0, 0, env) }));
+    if (url.pathname === "/marks") {
+      const out = await board.marksLook(url.searchParams.get("seen") ?? "");
+      if (out.same) return new Response(null, { status: 204, headers: { ...SECURE, "x-seen": out.seen } });
+      return html(marksList(marks([...out.open, ...out.done], out.machines)), 200, { "x-seen": out.seen });
+    }
+    if (url.pathname === "/all") { const [open, done, machines] = await board.many([["list", 0], ["finished"], ["machines"]]); return html(allPage([...open, ...done], vapid, url.searchParams.get("project"), machines, { midnight: dayAt(0, 0, env) })); }
     if (url.pathname === "/") {
-      const sent = ID.test(url.searchParams.get("sent") ?? "") ? await board.get(url.searchParams.get("sent")) : null;
-      const all = await board.list(), open = waitingIn(all);
+      const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "";
+      const [seen, sent, all, machines, done] = await board.many([["watch", "marks"], ["get", sentId], ["list"], ["machines"], ["finished"]]), open = waitingIn(all);
       const put = ID.test(url.searchParams.get("later") ?? "") ? all.find((i) => i.id === url.searchParams.get("later") && i.back) : null;
       const after = open.findIndex((i) => i.id === url.searchParams.get("after"));
       const at = after < 0 ? Number(url.searchParams.get("at")) || 0 : after + 1; // "at" is where the answered one stood
-      const item = open[at % open.length], machines = await board.machines(), midnight = dayAt(0, 0, env);
-      return html(item ? itemPage(item, { open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines, midnight, done: await board.finished() }));
+      const item = open[at % open.length], midnight = dayAt(0, 0, env);
+      return html(item ? itemPage(item, { open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines, midnight, done }).replace('data-empty="1"', `data-empty="1" data-seen="${seen}"`));
     }
     if (parts[0] === "f" && parts.length === 3 && ID.test(parts[1])) {
       return sendFile(request, board, parts[1], parts[2]);
     }
     if (parts[0] === "t" && ID.test(parts[1] ?? "")) {
-      const item = await board.get(parts[1]);
+      const [item] = await board.many([["get", parts[1]]]);
       if (!item) return html("No such item", 404);
       const show = async (more, status) => {
-        const all = await board.list();
-        return html(itemPage(await board.get(item.id), { open: waitingIn(all), all, machines: await board.machines(), midnight: dayAt(0, 0, env), vapid, evening: wall(Date.now(), env).hour < 20, ...more }), status);
+        const [now, all, machines] = await board.many([["get", item.id], ["list"], ["machines"]]);
+        return html(itemPage(now, { open: waitingIn(all), all, machines, midnight: dayAt(0, 0, env), vapid, evening: wall(Date.now(), env).hour < 20, ...more }), status);
       };
       if (parts[2] === "undo" && request.method === "POST") {
         return (await board.undo(item.id)) ? go("/t/" + item.id) : show({ error: "Too late to undo: the session already has this answer. Tell it in its chat." }, 409);

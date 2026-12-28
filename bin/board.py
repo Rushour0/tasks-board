@@ -1,5 +1,5 @@
 """Settings and network access shared by the command, the hook and the assistant. Settings live in ~/.config/review-board."""
-import json, os, re, shutil, socket, subprocess, time
+import base64, hashlib, json, os, re, shutil, socket, ssl, subprocess, threading, time
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -145,3 +145,82 @@ def lookup(host, port, *args, **kw):
 
 
 socket.getaddrinfo = lookup
+
+
+class Bell:
+    """Rings when the board has something new, so nobody has to keep asking. It carries no news itself. While it is not on (an older
+    board, a strict network), callers ask every few seconds as before."""
+    def __init__(self, kind, machine=""):
+        self.path, self.on, self.rang = f"/api/bell?for={kind}&machine={machine}", False, threading.Event()
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def wait(self, seconds):
+        """True when it rang, or was connected or lost: look now."""
+        rang = self.rang.wait(seconds)
+        self.rang.clear()
+        return rang
+
+    def connect(self):
+        u = urlparse(BASE)
+        s = socket.create_connection((u.hostname, u.port or (443 if u.scheme == "https" else 80)), timeout=15)
+        try:
+            if u.scheme == "https":
+                s = ssl.create_default_context().wrap_socket(s, server_hostname=u.hostname)
+            key, buf = base64.b64encode(os.urandom(16)).decode(), b""
+            s.sendall((f"GET {self.path} HTTP/1.1\r\nHost: {u.netloc}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {key}\r\n"
+                       f"User-Agent: tasks-agent\r\nAuthorization: Bearer {(CONF / 'publish.key').read_text().strip()}\r\n\r\n").encode())
+            while b"\r\n\r\n" not in buf:
+                more = s.recv(4096)
+                if not more or len(buf) > 65536:
+                    raise OSError("closed")
+                buf += more
+            head, buf = buf.split(b"\r\n\r\n", 1)
+            want = base64.b64encode(hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest())
+            if b" 101 " not in head.split(b"\r\n")[0] or not re.search(rb"(?im)^sec-websocket-accept: *" + re.escape(want) + rb"\s*$", head):
+                raise OSError("no bell here")
+            return s, buf
+        except BaseException:
+            s.close()
+            raise
+
+    def listen(self, s, buf):
+        def send(op, body):
+            mask = os.urandom(4)
+            s.sendall(bytes([0x80 | op, 0x80 | len(body)]) + mask + bytes(b ^ mask[n % 4] for n, b in enumerate(body)))
+        s.settimeout(30)
+        heard = time.time()
+        while time.time() - heard < 100:
+            while len(buf) >= 2 and len(buf) >= 2 + (buf[1] & 127):  # whole frames only. The board sends "new" and "pong", nothing longer
+                op, n = buf[0] & 15, buf[1] & 127
+                if n > 125 or op == 8:
+                    return
+                body, buf, heard = buf[2:2 + n], buf[2 + n:], time.time()
+                if op == 9:
+                    send(10, body)
+                elif body == b"new":
+                    self.rang.set()
+            try:
+                more = s.recv(4096)
+            except socket.timeout:
+                send(1, b"ping")
+                continue
+            if not more:
+                return
+            buf += more
+
+    def run(self):
+        pause = 5
+        while True:
+            try:
+                s, buf = self.connect()
+                self.on, pause = True, 5
+                self.rang.set()
+                with s:
+                    self.listen(s, buf)
+            except (OSError, ValueError):
+                pass
+            if self.on:
+                self.on = False
+                self.rang.set()
+            time.sleep(pause)
+            pause = min(300, pause * 2)

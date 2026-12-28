@@ -34,8 +34,18 @@ on your phone, so you can answer with a tap and the work carries on.
 
 ## Install
 
-You need a Mac or Linux laptop with [Claude Code](https://code.claude.com), Node 22 or newer and Python 3.9 or newer, and a free
-[Cloudflare](https://dash.cloudflare.com/sign-up) account with its email confirmed.
+You need a Mac or Linux laptop with [Claude Code](https://code.claude.com), Node 22 or newer and Python 3.9 or newer. Then pick where
+the board runs. The setup asks once, and suggests Cloudflare.
+
+| | Cloudflare | Your own server |
+|---|---|---|
+| Suits | Almost everyone | People who already run a small Linux server |
+| Cost | Free | What your server costs. On AWS about 9 to 13 USD a month ([prices](#what-a-server-costs)) |
+| Limits | [Free limits per day](#cloudflares-free-limits). A full day of use takes about 15% of them | None per day. One small machine, so nothing takes over when it is down |
+| Upkeep | None | Yours: system updates, disk space, and a copy kept somewhere else |
+| You need | A free [Cloudflare](https://dash.cloudflare.com/sign-up) account with its email confirmed | A server that `ssh` can reach, and a domain on Cloudflare or a free Tailscale account |
+
+You can [switch later](#switch-between-the-two) and keep your tasks.
 
 ### Let Claude do it
 
@@ -48,8 +58,11 @@ Set up my own task board from https://github.com/Rushour0/tasks-board
    settings, which keys it makes, and what it puts online. Ask for my first name, and wait for my OK.
 2. Leave Chat off unless I say yes. If I ask, explain that it lets my phone start work on this laptop, and that anyone with my
    sign-in link could do the same.
-3. Ask if I want the "save usage" rules, and tell me what they say. Then run, with yes or no for my answer:
-   python3 setup.py --owner "<my name>" --chat no --save-usage yes
+3. Ask if I want the "save usage" rules, and tell me what they say. Ask where it should run: on Cloudflare (free, suggest this) or
+   on a Linux server I already have. Never create or resize a server for me. Then run, with yes or no for my answer:
+   python3 setup.py --owner "<my name>" --chat no --save-usage yes --where cloudflare
+   For my own server, use --where server --ssh <my ssh host> instead, with --domain <address> if I have one, and let me run it in my
+   own terminal: it prints an address where I have to sign in.
    It can take a few minutes. If Cloudflare opens in my browser, I will sign in myself.
 4. Never open, print or send the files in ~/.config/review-board, and never show my sign-in link. When the setup is done, tell me
    to run this in my own terminal and scan the code with my phone:
@@ -68,12 +81,68 @@ If a step fails, show me the error and look in "If something goes wrong" in the 
    cd ~/tasks-board && python3 setup.py
    ```
 
-2. Answer the questions. Pressing Enter takes the suggested answer. Cloudflare's sign-in opens in your browser.
+2. Answer the questions. Pressing Enter takes the suggested answer. On Cloudflare, its sign-in opens in your browser. On your own
+   server, the terminal prints an address to open.
 3. Scan the code it shows with your phone. Add the page to your home screen, open it from there, then tap **Notify me**.
 
 Your sign-in link is private: anyone who has it can answer as you. To see it again, run `python3 setup.py --link`.
 
 Try it: start a new Claude session and say "ask me something on my task board".
+
+### Your own server
+
+The setup does not create, resize or pay for a server. Bring one with Ubuntu 22.04 or 24.04, or Debian 12 or 13, 1 GB of memory and
+5 GB of free disk. `ssh <host>` has to work with a key, for root or a user who may use `sudo`. Then, on your laptop:
+
+```bash
+cd ~/tasks-board && python3 setup.py --where server --ssh <host> --domain tasks.example.com
+```
+
+- **With a domain on Cloudflare** the board gets that address through a Cloudflare tunnel. Leave `--domain` out if you have none:
+  then it gets a free `https://<name>.ts.net` address from [Tailscale Funnel](https://tailscale.com/kb/1223/funnel).
+- Both reach out from the server, so no port has to be opened. The board itself listens only inside the server.
+- It runs as its own user without a login, starts when the server starts, and comes back after a crash. Only that user and root can
+  read the keys.
+- Every night at 03:30 it makes a copy of the board and keeps seven. They are on the same disk, so fetch one now and then with
+  `bin/server backup`.
+
+| Do this | Command on your laptop |
+|---|---|
+| See if all is well | `bin/server status` |
+| Update | `git pull && bin/server update` |
+| Go back a version | `bin/server back` |
+| Make a copy and bring it to the laptop | `bin/server backup` |
+| See the copies, put one back | `bin/server copies`, then `bin/server restore <name>` |
+| Read what went wrong | `bin/server logs` |
+
+An update makes a copy first and goes back by itself if the new version does not start. Node and the tunnel program are pinned to
+one version each. Run `python3 setup.py` again now and then: it also brings the versions this repository names. Your Linux system is
+yours to update.
+
+The board runs in `wrangler dev`, Cloudflare's own tool to run a Worker outside Cloudflare. It is made for development. For one person
+behind a sign-in it does the job, and it is the weakest part of this setup.
+
+#### What a server costs
+
+An AWS `t4g.micro` (1 GB) is 0.0084 USD an hour, a `t3.micro` 0.0104, a public IPv4 address 0.005, and 10 GB of disk 0.80 a month. That
+is about 9 to 13 USD for a month, in the region N. Virginia and before tax. Read on 28 December 2026 from
+[servers](https://aws.amazon.com/ec2/pricing/on-demand/), [addresses](https://aws.amazon.com/vpc/pricing/) and
+[disks](https://aws.amazon.com/ebs/pricing/). Prices change and differ per region and company, so look before you order.
+
+### Switch between the two
+
+```bash
+python3 setup.py --where server --ssh <host>     # from Cloudflare to your server
+python3 setup.py --where cloudflare              # and back
+```
+
+It sets up the new place, copies everything and counts it. Only then does your laptop use the new one. If the copy fails, nothing on
+your laptop changes. The old board stays, sends its visitors to the new address, and the setup prints how to delete it.
+
+- Tasks, answers, messages, pictures and files move. Sign-ins and popups belong to an address: when it changes, scan the sign-in link
+  on each device again and tap **Notify me**.
+- One name cannot belong to a Cloudflare Worker and a tunnel at once. Use a second name such as `board.example.com`.
+- A board that has reached its daily limit cannot be read, so it cannot move until the limit starts again.
 
 ### If something goes wrong
 
@@ -83,6 +152,8 @@ Try it: start a new Claude session and say "ask me something on my task board".
 | Cloudflare refused the upload | Read the reason above that line. Most often the email on the Cloudflare account is not confirmed yet. |
 | `no address was printed` | In the Cloudflare dashboard, open **Workers & Pages** once and pick a `workers.dev` name. Run the setup again. |
 | The page does not open | Wait five minutes. A new address takes a moment to work everywhere. |
+| `The board is paused until ...` | Cloudflare's free limit for the day is used up. See [the limits](#cloudflares-free-limits). |
+| `The board does not answer` | On your own server: `bin/server status`, then `bin/server logs`. |
 | No **Notify me** button on iPhone | Open the board from the home screen icon, not from Safari. |
 | Sessions do not use the board | Start a new session. Sessions that were already open do not know about it. |
 | Chat says the laptop is offline | Check that the laptop is awake, then read `~/.config/review-board/agent.log`. |
@@ -94,6 +165,8 @@ Running `python3 setup.py` again is always safe. It keeps your keys, your tasks 
 ```bash
 cd ~/tasks-board && git pull && python3 setup.py
 ```
+
+On your own server, `git pull && bin/server update` is enough.
 
 ## Use less of your Claude plan
 
@@ -122,7 +195,8 @@ whole conversation again.
 
 | Part | What it does |
 |---|---|
-| The page (`src`, `public`) | A small Cloudflare Worker with its own storage. Yours alone. |
+| The page (`src`, `public`) | A small Cloudflare Worker with its own storage. Yours alone. It rings open pages and your laptop when something changes, so they do not keep asking. |
+| `server/`, `bin/server` (optional) | The same page on your own server, with its tunnel, its nightly copy and its commands. |
 | `bin/review` | The command sessions use to ask, list, and wait for your answer. It refuses asks with no suggested answer or no research. |
 | `hooks/review-link.py` | Stops a session from ending on a question without a link to it. |
 | A section in `~/.claude/CLAUDE.md` | Tells every session how to use the board, and how to save usage if you said yes. |
@@ -206,11 +280,28 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 
 ## Limits
 
-- Cloudflare's free plan has a daily storage limit shared by everything on your account. When it runs out, the page says when it is back.
+- Cloudflare's free plan has [daily limits](#cloudflares-free-limits), shared by everything on your account.
 - One question gets one reminder after an hour, and none between 22:00 and 08:00. A time you pick yourself always holds.
 - Run Chat on one laptop only. With two, both would answer the same message.
 - The mic is not tested on a real iPhone. Some iOS 27 versions stop listening without a word (WebKit bug 321436). The page notices and says so.
 - iPhone shows notifications only after you add the page to your home screen.
+
+### Cloudflare's free limits
+
+A day with one laptop, a phone and one Chat open for 24 hours each, 100 messages, 300 changed tasks and 300 opened pages, measured on a
+local board with 400 tasks on 28 December 2026 (`test/budget.py`):
+
+@@TABLE@@
+
+The limits are from Cloudflare's pages on [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) and
+[Workers](https://developers.cloudflare.com/workers/platform/limits/), and start again at 00:00 UTC. Each more session that waits for an
+answer adds up to 1.5% of the requests.
+
+When a limit is reached all the same, the page says when the board is back. What you typed stays on your device: an answer is in its box
+when you open the task again, and a message goes out with one tap.
+
+Where the bell cannot ring (an old browser, a strict network), pages and the laptop ask every 15 seconds on Cloudflare and every 4 on
+your own server. To change it, set `"look"` in the settings to a number of seconds and run the setup again.
 
 ## Test a change
 
@@ -229,6 +320,8 @@ that nothing big is bright in dark mode, and that every corner is one of four si
 its answer, and `test/lanes.py` that Everything opens on a list with something in it, and
 `test/steady.py` that the assistant never looks closed. `test/checks_page.py` tries the Checks page.
 `test/reads.py` counts the rows each page reads from storage (start its board with `--var COUNT_READS:1`): the free plan stops at 5 million a day.
+`test/budget.py` measures a whole day and fails when it would use a fifth of any free limit. `test/bell.py`, `test/paused.py` and
+`test/move.py` try the bell, a reached limit and a move. `test/server.py` installs the server for real in a Docker container.
 `test/keys.py` tries every key and what must never be pressed by one, and `test/pick.py` the list of projects by
 keyboard, by tap and without scripts.
 They all need an

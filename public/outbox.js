@@ -42,8 +42,10 @@ export async function post({ text, about, spoken, cid, quote, files = [], up = [
   // "keepalive" lets it finish when the page is closed. Browsers allow that up to 64 KB.
   const r = await fetch("/chat", { method: "POST", body, headers: { "content-type": "application/x-www-form-urlencoded" }, keepalive: body.length < 60_000, signal: AbortSignal.timeout(15_000) }).catch(() => null);
   if (r?.status === 409) change(cid, { up: [] }); // the board no longer has a file: send them again
-  return r?.ok ? "sent" : r?.status === 401 ? "signed out" : "failed";
+  return r?.ok ? "sent" : r?.status === 401 ? "signed out" : r?.status === 429 || r?.headers.has("x-back") ? "paused" : "failed";
 }
+// Cloudflare's free limits start again at 00:00 UTC.
+const back = () => new Date(new Date().setUTCHours(24, 0, 0, 0)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 // Trying again can't help with these two.
 const FINAL = { lost: "Not sent: a file is no longer on this device.", refused: "Not sent: that file can't be sent." };
 
@@ -69,7 +71,7 @@ export function sender(changed) {
       }
       if (!list().some((x) => x.cid === m.cid)) { tries = 0; continue; } // it had arrived after all, or was taken back
       if (FINAL[got]) { me.problem = FINAL[got]; me.final = true; break; }
-      if (got === "signed out" || tries >= PAUSES.length || stale()) { me.problem = got === "signed out" ? "Not sent: sign in again first." : "Not sent."; break; }
+      if (got === "signed out" || got === "paused" || tries >= PAUSES.length || stale()) { me.problem = got === "signed out" ? "Not sent: sign in again first." : got === "paused" ? `The board is paused until ${back()}. Your message is kept on this device.` : "Not sent."; break; }
       await new Promise((done) => setTimeout(done, PAUSES[tries++]));
     }
     me.busy = false;

@@ -54,7 +54,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
-from board import ACCOUNTS, BASE, CONF, H, OWNER, fetch_files
+from board import ACCOUNTS, BASE, CONF, H, OWNER, SET, Bell, fetch_files
 
 SECRET = re.compile(r"sk-ant-|sk-proj-|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30}|github_pat_|xox[abprs]-|-----BEGIN [A-Z ]*PRIVATE KEY|postgres(?:ql)?://[^\s:]+:[^\s@]+@|eyJ[\w-]{15,}\.eyJ")
 
@@ -223,6 +223,8 @@ def files(answer):
 def wait(a):
     me = f"wait-{os.getpid()}-{int(time.time())}"
     end = time.time() + a.timeout
+    bell = Bell("wait")
+    rang, start = 0, time.time()
     while True:
         for i in a.id:
             try:
@@ -246,7 +248,11 @@ def wait(a):
         if time.time() > end:
             print("review: no answer yet", file=sys.stderr)
             sys.exit(3)
-        time.sleep(a.every)
+        if bell.on:
+            if bell.wait(10 if time.time() - rang < 15 else 120):  # an answer can be taken only after its undo time
+                rang = time.time()
+        else:
+            bell.wait(max(a.every, 15 if time.time() - start > 600 else 0))
 
 
 def main():
@@ -263,7 +269,7 @@ def main():
             for k in FACTS: c.add_argument("--" + k)
         else:
             c.add_argument("--state", required=True, choices=["building", "queued", "done"])
-    c = s.add_parser("wait"); c.add_argument("id", nargs="+"); c.add_argument("--timeout", type=float, default=43200); c.add_argument("--every", type=float, default=5)
+    c = s.add_parser("wait"); c.add_argument("id", nargs="+"); c.add_argument("--timeout", type=float, default=43200); c.add_argument("--every", type=float, default=float(SET.get("look", 5)))
     for name in ("done", "rm"):
         s.add_parser(name).add_argument("id")
     s.add_parser("list"); s.add_parser("projects"); c = s.add_parser("machine", help="the name this machine has on the board"); c.add_argument("name"); s.add_parser("phones", help="which devices get popups, and what they last showed")

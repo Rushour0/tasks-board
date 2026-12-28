@@ -12,12 +12,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checks, sessions, usage
-from board import BASE, BIN, CONF, FILES, H, OWNER, fetch_files, private
+from board import BASE, BIN, CONF, FILES, H, OWNER, SET, Bell, fetch_files, private
 
 HERE = Path(__file__).resolve().parent
 STATE = Path(os.environ.get("AGENT_STATE", CONF / "agent.json"))
 CLAUDE = os.environ.get("AGENT_CLAUDE", shutil.which("claude") or str(H / ".local/bin/claude"))
-EVERY, TURN_LIMIT = float(os.environ.get("AGENT_EVERY", 4)), 30 * 60
+EVERY, TURN_LIMIT = float(os.environ.get("AGENT_EVERY", SET.get("look", 4))), 30 * 60
 # The page says "offline" after 90 seconds without contact, so every gap below stays far under that.
 BEAT, MOST, WAIT = float(os.environ.get("AGENT_BEAT", 20)), 15, 12  # during a turn; between failed polls; for one answer
 LOOK, GRACE = float(os.environ.get("AGENT_LOOK", 15)), float(os.environ.get("AGENT_GRACE", 90))  # how often to look for answers; how long the session that asked has to take its own
@@ -218,10 +218,13 @@ def answer_prompt(i):
 
 def take(s):
     """One answer nobody is waiting for: our own at once, another session's when it had its chance."""
+    s.pop("open", None)
     if s.get("taking"):  # stopped between taking it and starting: ask for the same one again
         due = [s["taking"]]
     else:
-        due = [i["id"] for i in call("GET", "/api/answers") if i["session"] == NAME or i["age"] > GRACE * 1000]
+        given = call("GET", "/api/answers")
+        due = [i["id"] for i in given if i["session"] == NAME or i["age"] > GRACE * 1000]
+        s["open"] = len(given) > len(due)  # some still belong to the session that asked: look again soon
     for i in due:
         s["taking"] = i
         save(s)
@@ -246,6 +249,7 @@ def main():
             save(s)
             raise
     me = sessions.machine()["id"]
+    bell = Bell("agent", me)
     used = usage.Usage(CLAUDE, sessions.homes(), ENV, USAGE, CONF)
     reporter = sessions.Reporter(call, used, checks.Checks(used))
 
@@ -261,7 +265,7 @@ def main():
 
     threading.Thread(target=report, daemon=True).start()
     log("ready")
-    quiet, looked = 0, 0
+    quiet, looked, rang = 0, 0, 0
     while True:
         item = None
         try:
@@ -279,7 +283,11 @@ def main():
             time.sleep(min(MOST, EVERY * quiet))
             continue
         if not new and not item:
-            time.sleep(EVERY)
+            if bell.on:
+                if bell.wait(LOOK if s.get("open") or time.time() < rang else 60):  # an answer can be taken only after its undo time
+                    rang = time.time() + 2 * LOOK
+            else:
+                bell.wait(EVERY)
             continue
         if new:
             s["last"] = new[-1]["id"]

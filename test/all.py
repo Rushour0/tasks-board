@@ -12,7 +12,7 @@ LOGS = Path(os.environ.get("LOGS") or tempfile.mkdtemp(prefix="board-tests-"))
 CONFIG = next(c for c in ("wrangler.local.jsonc", "wrangler.jsonc") if (ROOT / c).exists())
 NOT_TESTS = {"all", "demo"}
 ZONE = "Asia/Kolkata"  # any will do, as long as the board and the test have the same one
-EXTRA = {"reads": ["--var", "COUNT_READS:1"], "later": ["--var", "REMIND_MS:6000", "--var", "TIMEZONE:" + ZONE]}
+EXTRA = {"bell": ["--var", "LOOK:3"], "checks_page": ["--var", "TIMEZONE:" + ZONE], "reads": ["--var", "COUNT_READS:1"], "later": ["--var", "REMIND_MS:6000", "--var", "TIMEZONE:" + ZONE]}
 groups, lock, stopping = set(), threading.Lock(), threading.Event()
 
 

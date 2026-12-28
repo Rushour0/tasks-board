@@ -1,5 +1,6 @@
 // Quiet marks for what started and what ended: a count in the bar with its list, a short note above the box, and the projects' circles.
 // None of them asks for anything. This device remembers when you last opened the list.
+import { watch } from "./bell.js";
 const bar = document.querySelector("main>nav .right"), SEEN = "marks-seen", NOTED = "marks-noted";
 const load = (k, or) => { try { return Number(localStorage.getItem(k)) || or; } catch { return or; } };
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -49,19 +50,18 @@ function note() {
   talk.append(n);
   setTimeout(() => n.remove(), 4000);
 }
-let timer;
-async function look() {
-  clearTimeout(timer);
-  if (document.visibilityState !== "visible") return;
-  const r = await fetch("/marks", { cache: "no-store" }).catch(() => null);
-  const list = r?.ok && !r.redirected && new DOMParser().parseFromString(await r.text(), "text/html").querySelector("#marks");
-  if (list) { all = [...list.children]; if (!sheet.open) draw(); note(); }
-  clearTimeout(timer);
-  timer = setTimeout(look, 5000);
+let seen = "";
+async function look(full) {
+  const r = await fetch("/marks" + (seen && !full ? "?seen=" + encodeURIComponent(seen) : ""), { cache: "no-store" }).catch(() => null);
+  const list = r?.status === 200 && !r.redirected && new DOMParser().parseFromString(await r.text(), "text/html").querySelector("#marks");
+  if (list) {
+    const now = r.headers.get("x-seen") ?? "", before = seen || document.body.dataset.seen, news = before && before !== now;
+    seen = now; all = [...list.children]; if (!sheet.open) draw(); note();
+    if (news) dispatchEvent(new Event("news")); // the home page draws itself again (app.js)
+  }
 }
 if (bar) {
   bar.prepend(button);
   document.body.append(sheet);
-  document.addEventListener("visibilitychange", look);
-  look();
+  watch(look);
 }

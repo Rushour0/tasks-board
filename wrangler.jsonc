@@ -8,7 +8,7 @@
   "assets": { "directory": "public" },
   "durable_objects": { "bindings": [{ "name": "BOARD", "class_name": "Board" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Board"] }],
-  "vars": { "TIMEZONE": "UTC" },
+  "vars": { "TIMEZONE": "UTC", "LOOK": "20" },
   // Off on purpose: request logs would hold the sign-in link.
   "observability": { "enabled": false }
 }

@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Look after a task board on your own server: status, logs, backup, copies, restore, update, back."""
+import argparse, json, shlex, sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HERE / "server"))
+import remote
+
+CONF = Path.home() / ".config/review-board"
+BOARD = "sudo python3 -B /opt/tasks-board/current/server/board.py"
+
+
+def yes(a, url, what):
+    if a.yes: return
+    print(f"This replaces every task and message on the board at {url} with {what}.")
+    if not sys.stdin.isatty() or input("Type yes: ") != "yes": sys.exit("Nothing was changed. (--yes skips this question.)")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("cmd", choices=("status", "logs", "backup", "copies", "restore", "update", "back"))
+    p.add_argument("name", nargs="?", help="restore: a name from `copies`, latest, or a file on this laptop")
+    p.add_argument("--yes", action="store_true")
+    a = p.parse_args()
+    conf = CONF / "config.json"
+    board = json.loads(conf.read_text()) if conf.exists() else {}
+    if board.get("where") != "server": sys.exit("This board does not run on your own server.")
+    if a.cmd == "restore":
+        if not a.name: sys.exit("Say what to restore: a name from `bin/server copies`, latest, or a file on this laptop.")
+        local = Path(a.name).is_file()
+        if not local and "/" in a.name: sys.exit("There is no such file.")
+        yes(a, board["url"], f"the {'file' if local else 'copy'} {a.name}")
+    server = remote.Server(board["ssh"], board.get("ssh_key") or None)
+    person = lambda command: server.run(command, person=True)
+    if a.cmd == "update":
+        stage, commit = remote.send(server)
+        try: person(f"sudo python3 -B {stage}/server/board.py update {commit} --from {stage}")
+        finally: server.run(f"rm -rf {stage}", check=False)
+    elif a.cmd == "backup":
+        stage = remote.private(server, "mktemp -d", None)
+        try:
+            person(f"{BOARD} backup --give {stage}")
+            name = server.run(f"cat {stage}/name", check=False).stdout.decode().strip()
+            if not name: return  # no database yet; the server said so
+            out = CONF / "backups"; out.mkdir(parents=True, exist_ok=True); out.chmod(0o700)
+            local = out / Path(name).name
+            local.touch(mode=0o600); local.chmod(0o600); local.write_bytes(server.run(f"cat {stage}/copy.sqlite").stdout)
+            for old in sorted(out.glob("*.sqlite"), reverse=True)[10:]: old.unlink()
+            print("also on this laptop:", local)
+        finally: server.run(f"rm -rf {stage}", check=False)
+    elif a.cmd == "restore":
+        if not local: return person(f"{BOARD} restore {shlex.quote(a.name)}")
+        there = remote.private(server, 'f=$(mktemp) || exit 1; cat > "$f" && printf %s "$f" || { rm -f "$f"; exit 1; }', Path(a.name).read_bytes())
+        try: person(f"{BOARD} restore {there}")
+        finally: server.run(f"rm -f {there}", check=False)
+    elif a.cmd == "logs": person("sudo journalctl -u tasks-board.service -u tasks-board-tunnel.service -n 100 --no-pager")
+    else: person(f"{BOARD} {a.cmd}")
+
+
+try: main()
+except RuntimeError as e: sys.exit(str(e))

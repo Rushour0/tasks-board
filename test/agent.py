@@ -88,7 +88,7 @@ start_agent = lambda: subprocess.Popen([sys.executable, str(HERE / "agent/agent.
 p = start_agent()
 try:
     time.sleep(5)
-    check("one connection serves many polls (and one the sessions list)", len(seen) >= 4 and opened[0] <= 2, f"({len(seen)} polls, {opened[0]} connection)")
+    check("one connection serves many polls (and one each for the sessions list and the bell)", len(seen) >= 4 and opened[0] <= 3, f"({len(seen)} polls, {opened[0]} connection)")
     ask[0], start = True, time.time()
     while not replies and time.time() - start < 25: time.sleep(.2)
     end = time.time()

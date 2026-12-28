@@ -3,6 +3,7 @@ import * as outbox from "./outbox.js";
 import { replies } from "./reply.js";
 import * as files from "./files.js";
 import "./marks.js";
+import { watch } from "./bell.js";
 import "./pick.js";
 import { keep, leave, restore } from "./keys.js";
 
@@ -41,13 +42,19 @@ if (document.body.dataset.empty) {
   const typing = () => !!document.querySelector("form.with") || [...document.querySelectorAll("textarea")].some((t) => t.value || t.readOnly || t === document.activeElement); // "with": files are on the box
   const idle = () => document.visibilityState === "visible" && !typing();
   // The home page shows the first open question, if there is one. "sent" keeps the Undo of the last answer.
+  let going = false; // coming back to the page asks twice (shown, and something new): one reload is enough
   const fresh = () => {
     const sent = document.querySelector(".toast") && new URLSearchParams(location.search).get("sent");
-    if (!idle()) return;
+    if (going || !idle()) return;
+    going = true;
     leave(); // the same row gets the focus again on the new page
     location.replace("/?arrived=1" + (sent ? "&sent=" + encodeURIComponent(sent) : ""));
   };
-  setInterval(fresh, 60_000); // for a push that never came
+  // For a push that never came. Not at once after the last time: a busy hour must not make the page flicker.
+  let due;
+  const redraw = () => { due = idle() ? null : setTimeout(redraw, 10_000); if (!due) fresh(); }; // while someone types, it waits
+  addEventListener("news", () => (due ??= setTimeout(redraw, Math.max(0, 10_000 - performance.now()))));
+  setInterval(fresh, 600_000);
   document.addEventListener("visibilitychange", fresh);
   navigator.serviceWorker?.addEventListener("message", (e) => {
     if (e.data === "idle?") e.ports[0].postMessage(idle());
@@ -113,7 +120,6 @@ if (own && !talk) {
     speech.say("Sending");
     extra("files", list.map((f) => f.id).join(","));
     extra("choice", choice);
-    try { sessionStorage.removeItem("note:" + own.action); } catch {}
     own.submit();
   });
   addEventListener("pageshow", (e) => { if (e.persisted && going) { free(); speech.say(""); } });
@@ -202,12 +208,14 @@ if (chatting) {
     log.dataset.waiting = own.length || waiting ? 1 : "";
     if (moved && atEnd) down();
   }
-  const load = async () => {
+  let seen = "";
+  const load = async (full) => {
     const done = new Set(outbox.list().filter((m) => m.sent).map((m) => m.cid)); // the board had these before it was asked
-    const r = await fetch("/chat/log", { cache: "no-store" }).catch(() => null);
-    if (!r?.ok) return;
+    const r = await fetch("/chat/log" + (seen && !full ? "?seen=" + encodeURIComponent(seen) : ""), { cache: "no-store" }).catch(() => null);
+    if (r?.status !== 200) return; // 204: nothing new
     const doc = new DOMParser().parseFromString(await r.text(), "text/html"), fresh = doc.querySelector("#log");
     if (!fresh) return;
+    seen = r.headers.get("x-seen") ?? "";
     const yes = document.querySelector("#yes"), now = doc.querySelector("#yes"); // what waits for typed words
     if (yes && now && !yes.isEqualNode(now)) keep(() => yes.replaceWith(now));
     const left = document.querySelector(".left-line"), read = doc.querySelector(".left-line"); // the numbers at the top
@@ -216,16 +224,7 @@ if (chatting) {
     arrivedAll((m) => done.has(m.cid));
     draw();
   };
-  let timer;
-  const loop = async () => {
-    clearTimeout(timer);
-    if (document.visibilityState !== "visible") return;
-    await load();
-    clearTimeout(timer);
-    timer = setTimeout(loop, log.dataset.waiting ? 2000 : 5000);
-  };
-  const out = outbox.sender((arrived) => { draw(); if (arrived) loop(); });
-  document.addEventListener("visibilitychange", loop);
+  const out = outbox.sender((arrived) => { draw(); if (arrived) load(); });
   addEventListener("online", () => !outbox.stale() && outbox.list().length && out.go());
   talk.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -251,7 +250,7 @@ if (chatting) {
   if (outbox.list().length) out.go();
   draw();
   down();
-  loop();
+  watch(load, () => log.dataset.waiting);
 }
 // A computer keyboard sends with Enter; a phone's Enter makes a new line.
 document.addEventListener("keydown", (e) => {
@@ -354,11 +353,12 @@ if (views) {
 // Leaving with a half-typed note would lose it.
 const note = document.querySelector("textarea[name=note], .talk:has([name=about]) textarea");
 if (note) {
-  const key = "note:" + (note.form.elements.about?.value ?? note.form.action);
-  note.value ||= sessionStorage.getItem(key) ?? "";
-  note.addEventListener("input", () => note.form.elements.spoken?.value || sessionStorage.setItem(key, note.value)); // spoken words are kept by voice.js
-  note.form.addEventListener("submit", (e) => (e.defaultPrevented && note.name === "note") || sessionStorage.removeItem(key)); // an answer with files may still fail
+  const answer = note.name === "note", store = answer ? localStorage : sessionStorage, key = "note:" + (note.form.elements.about?.value ?? new URL(note.form.action).pathname);
+  note.value ||= store.getItem(key) ?? "";
+  note.addEventListener("input", () => note.form.elements.spoken?.value || store.setItem(key, note.value)); // spoken words are kept by voice.js
+  note.form.addEventListener("submit", () => answer || store.removeItem(key)); // an answer stays on this device until the next page says it arrived
 }
+try { const sent = new URLSearchParams(location.search).get("sent"); if (sent) localStorage.removeItem("note:/t/" + sent + "/answer"); } catch {}
 
 // Swipe left for the next task in the same list, right for the one before. It only moves; it never answers.
 const place = document.querySelector(".from");

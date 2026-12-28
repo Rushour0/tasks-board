@@ -219,7 +219,7 @@ def plans():
         check(f"tidying up reads an index, not the table: {q[:30]}", "COVERING INDEX uploads_" in p, p)
     inbox = src[src.index("  inbox(after, machine) {"):src.index("  setBusy(")]
     check("the laptop's look: files only for a message that is new, tidying held back by the clock first", inbox.count("filesOf") == 1 and ".map((m) => ({ ...m, q: this.quoteOf(m.id), files: this.filesOf(m.id) }))" in inbox
-          and re.search(r"prune\(\) \{\s*const test = [^\n]*\n\s*if \(!test && now - \(this\.pruned \?\? 0\) < HOUR\) return;", src), inbox)
+          and re.search(r"prune\(\) \{\s*const test = [^\n]*\n\s*if \(!test && now - pruned < HOUR\) return;", src), inbox)
     print("     ", chat)
 
 

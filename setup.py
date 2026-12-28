@@ -3,7 +3,7 @@
 
 Safe to run again: it keeps your keys and your tasks, and updates the rest.
 """
-import argparse, json, os, plistlib, re, secrets, shutil, subprocess, sys, time, urllib.error, urllib.request
+import argparse, json, os, plistlib, re, secrets, shlex, shutil, subprocess, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -12,6 +12,9 @@ CONF = H / ".config/review-board"
 CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or H / ".claude")
 PLIST = H / "Library/LaunchAgents/com.tasks-board.agent.plist"
 START, END = "<!-- tasks-board:start -->", "<!-- tasks-board:end -->"
+LOOK = {"cloudflare": 15, "server": 4}  # seconds between looks for news: a server of your own has no daily limit
+BOARD = "sudo python3 -B /opt/tasks-board/current/server/board.py"
+NO_SERVER = 'This setup does not create a server. Get a small Linux server you can reach with ssh and read "Your own server" in README.md.'
 HOOK = f'python3 "{HERE}/hooks/review-link.py"'
 RULES = """{start}
 ## Task board (every session)
@@ -48,7 +51,7 @@ def run(*cmd, **kw): return subprocess.run(cmd, cwd=HERE, text=True, **kw)
 
 
 def ask(question, default):
-    return input(f"{question} [{default}]: ").strip() or default if sys.stdin.isatty() else default
+    return input(f"{question} [{default}]: " if default else f"{question}: ").strip() or default if sys.stdin.isatty() else default
 
 
 def write(path, text, private=False):
@@ -119,7 +122,7 @@ def agent(on, battery=False):
         say("The Chat assistant did not start:", r.stderr.strip())
 
 
-def keys():
+def keys(dev=True):
     for name in ("view.key", "publish.key"):
         if not (CONF / name).exists():
             write(CONF / name, secrets.token_urlsafe(32) + "\n", private=True)
@@ -127,12 +130,15 @@ def keys():
         js = "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']).then(k=>crypto.subtle.exportKey('jwk',k.privateKey)).then(({kty,crv,x,y,d})=>console.log(JSON.stringify({kty,crv,x,y,d})))"
         write(CONF / "vapid.json", run("node", "-e", js, capture_output=True, check=True).stdout, private=True)
     read = lambda n: (CONF / n).read_text().strip()
-    write(HERE / ".dev.vars", f"VIEW_KEY={read('view.key')}\nPUBLISH_KEY={read('publish.key')}\nVAPID_KEY='{read('vapid.json')}'\n", private=True)
+    out = {"VIEW_KEY": read("view.key"), "PUBLISH_KEY": read("publish.key"), "VAPID_KEY": read("vapid.json")}
+    if dev:
+        write(HERE / ".dev.vars", f"VIEW_KEY={out['VIEW_KEY']}\nPUBLISH_KEY={out['PUBLISH_KEY']}\nVAPID_KEY='{out['VAPID_KEY']}'\n", private=True)
+    return out
 
 
-def deploy(name, domain, timezone):
+def deploy(name, domain, timezone, look=15, moved_to=""):
     base = json.loads(re.sub(r"^\s*//.*$", "", (HERE / "wrangler.jsonc").read_text(), flags=re.M))
-    base.update(name=name, workers_dev=not domain, vars={"TIMEZONE": timezone})
+    base.update(name=name, workers_dev=not domain, vars={"TIMEZONE": timezone, "LOOK": look, "MOVED_TO": moved_to})
     if domain:
         base["routes"] = [{"pattern": domain, "custom_domain": True}]
     write(HERE / "wrangler.local.jsonc", json.dumps(base, indent=2) + "\n")
@@ -164,6 +170,7 @@ def link(url):
 
 
 def reachable(url):
+    url = os.environ.get("TASKS_BOARD_TEST_REACH") or url  # test/server.py has no real web address to try
     for _ in range(20):  # a new address takes a moment
         try:
             urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "tasks-board-setup"}), timeout=10)
@@ -176,9 +183,40 @@ def reachable(url):
     return False
 
 
+def retire(old, url, deploying, name, timezone):
+    """Tells the old place where the board went. It is never deleted."""
+    if old.get("where") == "server":
+        ssh = "ssh -t " + (f"-i {shlex.quote(old['ssh_key'])} " if old.get("ssh_key") else "") + shlex.quote(old["ssh"])
+        command = f"{BOARD} moved {shlex.quote(url)}"
+        try:
+            from server import remote
+            remote.Server(old["ssh"], old.get("ssh_key") or None).run(command, person=True)
+            done = True
+        except RuntimeError:
+            done = False
+        how, delete = f"{ssh} {shlex.quote(command)}", f"{ssh} 'sudo /opt/tasks-board/current/server/uninstall.sh --all'"
+    else:
+        how = f"cd {shlex.quote(str(HERE))} && npx wrangler deploy -c wrangler.local.jsonc --var {shlex.quote('MOVED_TO:' + url)} --secrets-file .dev.vars"
+        delete = f"cd {shlex.quote(str(HERE))} && npx wrangler delete -c wrangler.local.jsonc"
+        done = False
+        if deploying:
+            try:
+                deploy(old.get("worker", name), old.get("domain", ""), old.get("timezone", timezone), old.get("look", 15), url)
+                done = True
+            except (SystemExit, OSError, subprocess.CalledProcessError) as e:
+                say(str(e))
+    if not done:
+        say(f"\nThe old board was not told the new address. To tell it, run:\n  {how}")
+    say(f"\nThe old board was left in place. When you are sure the new one works, you can delete it with:\n  {delete}")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--owner", help="your first name"); p.add_argument("--domain", help="your own address, such as tasks.example.com")
+    p.add_argument("--where", choices=["cloudflare", "server"], help="where the board runs")
+    p.add_argument("--ssh", help="the ssh host for your server"); p.add_argument("--ssh-key", help="the ssh key file")
+    p.add_argument("--address", choices=["tunnel", "tailscale"], help="how a server board is reached")
+    p.add_argument("--replace", action="store_true", help="replace tasks already on the new board when moving")
     p.add_argument("--timezone"); p.add_argument("--name", help="the Worker's name on Cloudflare")
     p.add_argument("--chat", choices=["yes", "no"], help="the always-on assistant behind the Chat box")
     p.add_argument("--save-usage", choices=["yes", "no"], help="also tell every Claude session how to use less of your plan")
@@ -192,6 +230,11 @@ def main():
         return link(json.loads((CONF / "config.json").read_text())["url"])
     if a.uninstall:
         agent(False); hook(False); rules("")
+        old = json.loads((CONF / "config.json").read_text()) if (CONF / "config.json").exists() else {}
+        if old.get("where") == "server":
+            key = f"-i {shlex.quote(old['ssh_key'])} " if old.get("ssh_key") else ""
+            return say(f"Removed from this laptop's Claude. Your board and its tasks are still on the server.\n"
+                       f"To remove its program there: ssh -t {key}{shlex.quote(old['ssh'])} 'sudo /opt/tasks-board/current/server/uninstall.sh'")
         return say(f"Removed from this laptop's Claude. Your board and its tasks are still online, and your keys are in {CONF}.\n"
                    "To delete the board with everything on it: npx wrangler delete -c wrangler.local.jsonc")
     missing = [t for t in ("node", "npm", "claude") if not shutil.which(t)]
@@ -204,9 +247,39 @@ def main():
     owner = a.owner or ask("Your first name", old.get("owner") or os.environ.get("USER", "me").title())
     zone = os.path.realpath("/etc/localtime").split("zoneinfo/")[-1]
     timezone = a.timezone or ask("Your time zone", old.get("timezone") or (zone if "/" in zone and not zone.startswith("/") else "UTC"))
+    old_where = old.get("where", "cloudflare") if old else ""  # a setup from before there was a choice is on Cloudflare
+    where = a.where or old_where
+    if not where:
+        if sys.stdin.isatty():
+            say("\nWhere should it run?\n  1. Cloudflare   free, nothing to look after\n  2. Your own server   a small Linux machine you can reach with ssh")
+        where = "server" if ask("  1 or 2", "1") == "2" else "cloudflare"
+    moving = bool(old.get("url")) and where != old_where
     # The name holds the person's name: two people on one Cloudflare account must not overwrite each other's board.
     name = a.name or old.get("worker") or "tasks-" + (re.sub(r"[^a-z0-9]+", "-", owner.lower()).strip("-") or "board")
-    domain = a.domain if a.domain is not None else old.get("domain", "") if a.no_deploy or old else ask("Your own web address, or Enter for a free one", "")
+    ssh_host = ssh_key = address = ""
+    server = None
+    if where == "server":
+        ssh_host = a.ssh or old.get("ssh") or ask("Your server's ssh host", "")
+        ssh_key = str(Path(a.ssh_key).expanduser().resolve()) if a.ssh_key else old.get("ssh_key", "")
+        if not ssh_host:
+            sys.exit(NO_SERVER)
+        domain = a.domain if a.domain is not None else old.get("domain", "") if old_where == "server" else "" if a.address == "tailscale" else ask("Your own web address on Cloudflare, such as tasks.example.com, or Enter if you have none", "")
+        if a.address == "tailscale" and a.domain is None:
+            domain = ""
+        address = a.address or ("tunnel" if domain else "tailscale")
+        if (address == "tunnel") != bool(domain):
+            sys.exit("A Cloudflare tunnel needs your own web address (--domain). Tailscale gives its own and takes none.")
+    else:
+        domain = a.domain if a.domain is not None else old.get("worker_domain", "") if old_where == "server" else old.get("domain", "") if a.no_deploy or old else ask("Your own web address, or Enter for a free one", "")
+    if moving and domain and domain == old.get("domain"):
+        sys.exit(f"{domain} still points at the old board, so the new one cannot use it yet. Use a second name such as board.example.com (--domain).")
+    if where == "server":
+        from server import remote
+        try:
+            server = remote.Server(ssh_host, ssh_key or None)
+            server.run("true")
+        except RuntimeError as e:
+            sys.exit(f"{e}\n{NO_SERVER}")
     if a.chat: chat = a.chat == "yes"
     else:
         say("\nThe Chat box lets you start work on this laptop from your phone. Anyone holding your sign-in link could do the same.")
@@ -218,11 +291,42 @@ def main():
             "at most 3 subagents at once, Sonnet for writing code, and slow timers.")
         save = ask("Add them? yes or no", "yes" if old.get("save_usage", True) else "no").lower().startswith("y")
     CONF.mkdir(parents=True, exist_ok=True); CONF.chmod(0o700)
-    keys()
-    if not (HERE / "node_modules").exists() and not a.no_deploy:
+    wrangling = where == "cloudflare" or moving  # leaving Cloudflare still uploads the old board once more
+    secret = keys(wrangling)
+    if wrangling and not (HERE / "node_modules").exists() and not a.no_deploy:
         say("Installing..."); run("npm", "ci", "--silent", check=True)
-    url = (a.no_deploy or deploy(name, domain, timezone)).rstrip("/")
-    write(f, json.dumps({**old, "owner": owner, "url": url, "worker": name, "domain": domain, "timezone": timezone, "chat": chat, "save_usage": save, "bin": old.get("bin") or str(HERE / "bin")}, indent=2) + "\n")
+    if moving and old_where == "cloudflare" and not a.no_deploy:
+        say("Updating the board on Cloudflare first, so that it can hand over its tasks.")
+        deploy(old.get("worker", name), old.get("domain", ""), old.get("timezone", timezone), old.get("look", 15))
+    look = old.get("look")
+    if look is None or look == LOOK.get(old_where):  # a number the person chose is kept
+        look = LOOK[where]
+    if a.no_deploy:
+        url = a.no_deploy
+    elif where == "server":
+        try:
+            url = remote.install(server, timezone, domain, address, secret, look)
+        except RuntimeError as e:
+            sys.exit(str(e))
+    else:
+        url = deploy(name, domain, timezone, look)
+    url = url.rstrip("/")
+    moving = moving and url != old["url"].rstrip("/")
+    if moving:
+        from server import remote
+        agent(False)  # so that nothing is written while the rows are copied
+        try:
+            moved = remote.move(old["url"], secret["VIEW_KEY"], url, secret["VIEW_KEY"], a.replace)
+        except BaseException as e:
+            agent(old.get("chat", False), old.get("awake_on_battery", False))
+            sys.exit(f"The board was not moved. Nothing on this laptop changed and the old board goes on. {e}")
+    new = {**old, "owner": owner, "url": url, "worker": name, "domain": domain, "timezone": timezone, "where": where, "ssh": ssh_host, "ssh_key": ssh_key, "address": address, "look": look, "chat": chat, "save_usage": save, "bin": old.get("bin") or str(HERE / "bin")}
+    if moving and old_where == "cloudflare":
+        new["worker_domain"] = old.get("domain", "")
+    write(f, json.dumps(new, indent=2) + "\n")
+    if moving:
+        say(f"Moved {moved.get('items', 0)} tasks, {moved.get('messages', 0)} messages and {moved.get('files', 0)} files to {url}")
+        retire(old, url, not a.no_deploy, name, timezone)
     for n in ("settings.json", "CLAUDE.md"): backup(CLAUDE / n)
     hook(True)
     rules(RULES.format(start=START, end=END, owner=owner, url=url, bin=old.get("bin") or HERE / "bin",
@@ -232,7 +336,7 @@ def main():
         say(f"\n{url} does not answer yet. A new address can take a few minutes.")
     say("\nYour board is ready.\n")
     link(url)
-    say("\nOnce it is open on your phone, add it to your home screen, open it from there, and tap Notify me.\nClaude sessions you start from now on will use it.")
+    say("\nOnce it is open on your phone, add it to your home screen, open it from there, and tap Notify me.\nClaude sessions you start from now on will use it." + ("\nThe address changed: each phone has to scan the new sign-in link and tap Notify me again." if moving else ""))
 
 
 main()
