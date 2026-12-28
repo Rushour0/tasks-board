@@ -57,11 +57,11 @@ try:
         check("the day line is there, inside the screen", g.locator(".day .rail i").count() >= 1 and g.locator(".day").is_visible())
         dim = lambda: g.evaluate("""() => { const rgb = (c) => { const x = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
             const light = (c) => rgb(c).map((v) => v / 255).map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, n) => s + v * [.2126, .7152, .0722][n], 0);
-            const [a, b] = [getComputedStyle(document.querySelector('.day small')).color, getComputedStyle(document.querySelector('.work')).backgroundColor].map(light).sort((x, y) => y - x); return (a + .05) / (b + .05); }""")
+            const [a, b] = [getComputedStyle(document.querySelector('.day small')).color, getComputedStyle(document.querySelector('.fin')).backgroundColor].map(light).sort((x, y) => y - x); return (a + .05) / (b + .05); }""")
         for scheme in ("dark", "light"):
             g.emulate_media(color_scheme=scheme); check(f"{scheme}: its hours can be read", dim() >= 4.5, dim())
         g.emulate_media(color_scheme="dark")
-        check("what started keeps its whole arrow", g.evaluate("[...document.querySelectorAll('.day i:not(.end) path')].every(p => getComputedStyle(p).stroke !== getComputedStyle(document.querySelector('.work')).backgroundColor)"))
+        check("what started keeps its whole arrow", g.evaluate("[...document.querySelectorAll('.day i:not(.end) path')].every(p => getComputedStyle(p).stroke !== getComputedStyle(document.querySelector('.fin')).backgroundColor)"))
         marks = g.evaluate("[...document.querySelectorAll('.rail i')].map(e => e.getBoundingClientRect()).map(r => [r.left, r.right]).sort((a, b) => a[0] - b[0])")
         check("its marks do not touch and stay in the tile", all(x[1] <= y[0] + 1 for x, y in zip(marks, marks[1:])) and marks[0][0] >= 20 and marks[-1][1] <= 370, marks)
         shot(g, "home"); g.locator(".dots a").nth(1).tap(); g.wait_for_timeout(700)

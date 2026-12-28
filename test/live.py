@@ -30,24 +30,23 @@ def laptop(*busy, ended=(), online=True):
 
 # (kind, title, time) for each line, top to bottom
 def rows(page):
-    tile = page[page.index('<div class="tile work">'):page.index('<section class="projects"')]
+    tile = page[page.index('<div class="tile work">'):page.index('class="tile fin"')]
     return [(k or "", re.sub(r"&#39;", "'", t), a) for k, t, a in re.findall(r'<a href="[^"]*"(?: class="(\w+)")?[^>]*><svg.*?</svg><span class="sr">[^<]*</span><span class="one">([^<]*)</span>(?:<time>([^<]*)</time>)?', tile)]
 
 
 DAY = [item("Show cooking time", "building", "A", begun=4), item("Export a month", "building", "B", begun=95), item("Save a trail", "done", "C", finished=12), item("Old search", "done", "C", finished=75)]
 page = render(DAY, laptop(("A", 300), ("B", 300), ("Tidy photos", 20), ended=[("Garden helper", 40), ("Last week", 90), ("C", 11)]))
-want = [("new", "Show cooking time", "4 min"), ("ended", "Save a trail", "12 min"), ("new", "Tidy photos", "20 min"), ("ended", "Garden helper", "40 min"), ("", "Export a month", "2 h")]
-check("one list, newest first: new ones, running ones and what ended in the last hour", rows(page) == want, rows(page))
-check("a closed session is not listed next to its own task", "C" not in [t for _, t, _ in rows(page)])
-check("the title still counts only what runs", "3 sessions working" in page)
+want = [("new", "Show cooking time", "4 min"), ("new", "Tidy photos", "20 min"), ("", "Export a month", "2 h")]
+check("only what runs, newest first, the new ones marked", rows(page) == want, rows(page))
+check("the title counts the same rows", "3 sessions working" in page)
 r = rows(render([item("No start kept", "building", "A")], laptop(("A", 300))))
 check("a task without a kept start is not called new", r == [("", "No start kept", "just now")], r)
 busy = [item(f"Task {n}", "building", f"S{n}", begun=40 + n) for n in range(9)] + [item(f"Ended {n}", "done", "", finished=5 + n) for n in range(6)]
 page = render(busy, laptop(*[(f"S{n}", 300) for n in range(9)])); r = rows(page)
-check("at most seven lines, three of them ended", (len(r), sum(k == "ended" for k, _, _ in r)) == (7, 3), r)
+check("at most four rows, none of them ended", len(r) == 4 and not any(t.startswith("Ended") for _, t, _ in r) and "9 sessions working" in page, r)
 check("the running ones left out are counted", 'data-more="5">5 more' in page)
-page = render([DAY[2]], laptop()); check("nothing running still shows what just ended", "Nothing running" in page and len(rows(page)) == 1, rows(page))
-page = render(DAY, laptop(("A", 300), online=False)); check("a laptop that is off shows nothing as running", "Laptop offline" in page and [k for k, _, _ in rows(page)] == ["ended"], rows(page))
+page = render([DAY[2]], laptop()); check("nothing running: no rows", "Nothing running" in page and not rows(page), rows(page))
+page = render(DAY, laptop(("A", 300), online=False)); check("a laptop that is off shows nothing as running", "Laptop offline" in page and not rows(page), rows(page))
 page = render([item("<b>bold</b>", "building", "A", begun=1)], laptop(("A", 9), ended=[("<i>x</i>", 3)])); check("html stays text", "<b>bold" not in page and "<i>x" not in page)
 
 if BASE:
