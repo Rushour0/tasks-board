@@ -3,6 +3,8 @@ import * as outbox from "./outbox.js";
 import { replies } from "./reply.js";
 import * as files from "./files.js";
 import "./marks.js";
+import "./pick.js";
+import { keep, leave, restore } from "./keys.js";
 
 // Answering works without this file. It adds notifications, the app badge and a refresh when the list is empty.
 const bell = document.querySelector("#bell");
@@ -11,9 +13,9 @@ const say = (t) => { help.textContent = t; help.hidden = !t; };
 const count = Number(document.body.dataset.count ?? 0);
 if (navigator.setAppBadge && "count" in document.body.dataset) (count ? navigator.setAppBadge(count) : navigator.clearAppBadge()).catch(() => {});
 
-// Back on a task or the usage page goes to the list the person came from. Without this file it goes to the page it was drawn with.
+// Back on a task, the usage page or the checks page goes to the list the person came from. Without this file it goes to the page it was drawn with.
 try {
-  const link = document.querySelector("nav .back"), task = document.querySelector(".from"), usage = location.pathname === "/usage";
+  const link = document.querySelector("nav .back"), task = document.querySelector(".from"), usage = /^\/(usage|checks)$/.test(location.pathname);
   if (location.pathname === "/" || (!task && !usage)) sessionStorage.setItem("list", location.pathname + (new URLSearchParams(location.search).get("project") ? location.search : ""));
   else if (link) {
     const last = document.referrer && new URL(document.referrer), list = sessionStorage.getItem("list");
@@ -41,7 +43,9 @@ if (document.body.dataset.empty) {
   // The home page shows the first open question, if there is one. "sent" keeps the Undo of the last answer.
   const fresh = () => {
     const sent = document.querySelector(".toast") && new URLSearchParams(location.search).get("sent");
-    if (idle()) location.replace("/?arrived=1" + (sent ? "&sent=" + encodeURIComponent(sent) : ""));
+    if (!idle()) return;
+    leave(); // the same row gets the focus again on the new page
+    location.replace("/?arrived=1" + (sent ? "&sent=" + encodeURIComponent(sent) : ""));
   };
   setInterval(fresh, 60_000); // for a push that never came
   document.addEventListener("visibilitychange", fresh);
@@ -191,8 +195,10 @@ if (chatting) {
       stuck ? make("p", "line off", make("span", "", stuck), button("Edit", "edit"), ...(out.final ? [] : [button("Try again", "retry")])) : make("p", "line", clone(".going").content.firstElementChild, out.step || "Sending")] : known;
     const atEnd = innerHeight + scrollY > document.body.scrollHeight - 80;
     let moved = false;
-    want.forEach((n, k) => { const old = log.children[k]; if (old?.isEqualNode(n)) return; moved = true; old ? old.replaceWith(n.cloneNode(true)) : log.append(n.cloneNode(true)); });
-    while (log.children.length > want.length) { log.lastElementChild.remove(); moved = true; }
+    keep(() => {
+      want.forEach((n, k) => { const old = log.children[k]; if (old?.isEqualNode(n)) return; moved = true; old ? old.replaceWith(n.cloneNode(true)) : log.append(n.cloneNode(true)); });
+      while (log.children.length > want.length) { log.lastElementChild.remove(); moved = true; }
+    });
     log.dataset.waiting = own.length || waiting ? 1 : "";
     if (moved && atEnd) down();
   }
@@ -203,9 +209,9 @@ if (chatting) {
     const doc = new DOMParser().parseFromString(await r.text(), "text/html"), fresh = doc.querySelector("#log");
     if (!fresh) return;
     const yes = document.querySelector("#yes"), now = doc.querySelector("#yes"); // what waits for typed words
-    if (yes && now && !yes.isEqualNode(now)) yes.replaceWith(now);
+    if (yes && now && !yes.isEqualNode(now)) keep(() => yes.replaceWith(now));
     const left = document.querySelector(".left-line"), read = doc.querySelector(".left-line"); // the numbers at the top
-    if (!read) left?.remove(); else if (!left) document.querySelector("main>nav").append(read); else if (!left.isEqualNode(read)) left.replaceWith(read);
+    if (!read) left?.remove(); else if (!left) document.querySelector("main>nav").append(read); else if (!left.isEqualNode(read)) keep(() => left.replaceWith(read));
     known = [...fresh.children]; waiting = fresh.dataset.waiting;
     arrivedAll((m) => done.has(m.cid));
     draw();
@@ -258,7 +264,13 @@ document.querySelector(".only select")?.addEventListener("change", (e) => e.targ
 const sessions = document.querySelector(".machines");
 if (sessions) {
   document.addEventListener("click", (e) => { if (sessions.open && !sessions.contains(e.target)) { e.preventDefault(); e.stopPropagation(); sessions.open = false; } }, true);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") sessions.open = false; });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !sessions.open || document.querySelector("dialog[open]")) return;
+    e.preventDefault(); // used up: it does not also go back
+    const inside = sessions.contains(document.activeElement);
+    sessions.open = false;
+    if (inside) sessions.querySelector("summary").focus();
+  });
 }
 
 // The lanes' tabs follow the swipe.
@@ -518,3 +530,5 @@ async function start() {
   };
 }
 start().catch(() => {});
+
+restore(); // last: the views are laid out by now

@@ -67,7 +67,7 @@ export function replies(log, talk, say) {
   });
   // A keyboard
   box.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && quote) return set(null);
+    if (e.key === "Escape" && quote) { e.preventDefault(); return set(null); }
     if (box.value || box.readOnly || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
     const msgs = all(), at = quote ? msgs.findIndex((m) => Number(m.dataset.id) === quote.id) : msgs.length;
     const next = msgs[at + (e.key === "ArrowUp" ? -1 : 1)];

@@ -85,11 +85,13 @@ def scan():
 
 class Reporter:
     """Sends the list when it changed. Busy and idle flip all day, so those alone wait a minute; an unchanged list goes every ten."""
-    def __init__(self, call, usage=None):
-        self.call, self.usage, self.last, self.shape, self.at = call, usage, None, None, 0
+    def __init__(self, call, usage=None, checks=None):
+        self.call, self.usage, self.checks, self.last, self.shape, self.at = call, usage, checks, None, None, 0
 
     def look(self):
         now = {**scan(), **({"usage": self.usage.look()} if self.usage else {})}
+        if self.checks:
+            now["checks"] = self.checks.look()  # after usage: one of the checks is about its readings
         shape = json.dumps([[{k: v for k, v in s.items() if k not in ("busy", "waiting")} for s in now["sessions"]], now["ended"]])
         age = time.time() - self.at
         if shape != self.shape or (now != self.last and age > 60) or age > 600:

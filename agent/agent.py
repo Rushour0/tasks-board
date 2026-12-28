@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import sessions, usage
+import checks, sessions, usage
 from board import BASE, BIN, CONF, FILES, H, OWNER, fetch_files, private
 
 HERE = Path(__file__).resolve().parent
@@ -241,7 +241,8 @@ def main():
         s["working"] = False
         save(s)
     me = sessions.machine()["id"]
-    reporter = sessions.Reporter(call, usage.Usage(CLAUDE, sessions.homes(), ENV, USAGE, CONF))
+    used = usage.Usage(CLAUDE, sessions.homes(), ENV, USAGE, CONF)
+    reporter = sessions.Reporter(call, used, checks.Checks(used))
 
     def report():  # beside the turns, so a long one does not freeze the list
         while True:

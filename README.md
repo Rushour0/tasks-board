@@ -22,8 +22,10 @@ on your phone, so you can answer with a tap and the work carries on.
 - **Show it.** Send pictures, videos, PDFs and text files in Chat or with an answer, 25 MB each at most. Claude on your laptop gets them.
 - **Send and carry on.** Your message shows the moment you send it. If the connection drops, it stays there with one tap to try again.
 - **Reply to one message.** Swipe a message in Chat to the right. On a computer, double-click it or press the up arrow in the empty box.
+- **Use the keyboard.** 1 to 6 answer a question, the arrows move, h, e and c open home, Everything and Chat, and ? lists the keys of the page you are on.
 - **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
   project at a time, or for every session with its latest note. At the bottom of Everything is a list of the open Claude sessions on your laptop (with Chat on).
+- **Know that your loops still run.** One line says your checks are on time, or how many need a look (with Chat on).
 - **See how much Claude usage is left.** The home page and the top of every other page show it for each account. Tap it for every limit and when it is full again (with Chat on).
 
 | One question | Everything | Chat |
@@ -124,7 +126,38 @@ whole conversation again.
 | `bin/review` | The command sessions use to ask, list, and wait for your answer. It refuses asks with no suggested answer or no research. |
 | `hooks/review-link.py` | Stops a session from ending on a question without a link to it. |
 | A section in `~/.claude/CLAUDE.md` | Tells every session how to use the board, and how to save usage if you said yes. |
-| `agent/` (optional) | An always-on assistant behind the Chat box. It answers, passes messages and tapped answers to running sessions, starts new ones, and sends the list of open sessions: names and states, never messages or folder paths. Every 5 minutes it also sends how much is left on each Claude account, in percent. |
+| `agent/` (optional) | An always-on assistant behind the Chat box. It answers, passes messages and tapped answers to running sessions, starts new ones, and sends the list of open sessions: names and states, never messages or folder paths. Every 5 minutes it also sends how much is left on each Claude account, in percent, and how your checks are doing. |
+
+## Checks
+
+A check is something that pulls information on a loop: a timer inside a Claude session, a job that writes a log, a daily file. The
+Checks page shows that each one really ran, or which one stopped and why. List yours in `~/.config/review-board/checks.json`. No
+file means no checks. An example with one log, one set of files and one session:
+
+```json
+[
+  {"name": "Price log", "reads": "Prices", "every": 60, "lives": "A job on the laptop",
+   "from": {"kind": "log", "path": "~/prices/watch.log", "ran": "run done"},
+   "found": [["(\\d+) changed", "{n} changed"]], "failed": [["could not sign in", "It could not sign in"]],
+   "job": "com.example.prices"},
+  {"name": "Recipe digest", "reads": "Recipes", "at": "19:00",
+   "from": {"kind": "files", "glob": "~/digests/20*.md", "count": "(?m)^- ", "between": ["## New", "## Old"]},
+   "found": [["^0$", "Nothing new", true], [".", "{n} new"]]},
+  {"name": "Shop mail", "reads": "Mail", "every": 60,
+   "from": {"kind": "session", "session": "Shop", "prompt": "Check the shop mail"},
+   "found": [["(\\d+) new orders?", "{n} new orders"], ["Nothing new", "Nothing new", true]]}
+]
+```
+
+- `every` is in minutes. `at` is a time once a day, on the clock of `timezone` in your settings, or of the laptop.
+- A `log` line that counts as a run begins with `2026-01-05 07:49:59`. `also` names a second file to read with it.
+- A `session` check follows the timer in the open session of that name whose prompt matches. Its last words are what `found` and
+  `failed` look at. A link to a task on your board is shown, unless the rule is marked `true` for nothing new.
+- `{"kind": "usage"}` checks that the Claude usage readings are still coming.
+- `job` is a launchd label on a Mac: a job that is switched off or ended with an error is said so.
+
+Only your own words from this file and digits are sent: never a line of a log, a file or a session. The one thing taken from a
+session is the id of a task on your board.
 
 ## Rules it keeps
 
@@ -183,16 +216,20 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 
 Run `npm install` once. Then `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
 `uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py`, `test/hook.py`,
-`test/files_agent.py`, `test/setup.py` and `test/sessions.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
+`test/files_agent.py`, `test/setup.py`, `test/sessions.py` and `test/checks.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
 port. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
 `test/demo.py` makes the pictures above again.
 
 `test/voice.py` tries the mic with a pretend microphone, `test/send.py` tries bad connections, `test/reply.py` tries replies, and
 `test/home.py` and `test/fit.py` check the home page: its three views, and that it never scrolls up and down. `test/look.py` checks that dark text can be read,
 that nothing big is bright in dark mode, and that every corner is one of four sizes. `test/top.py` checks that the three views start at the same line, and
-`test/numbers.py` that every number is what its list holds. `test/files_api.py` checks what files the board takes and gives back. `test/repeat.py` checks that a question sent twice over a bad connection keeps
-its answer, and `test/lanes.py` that Everything opens on a list with something in it.
+`test/numbers.py` that every number is what its list holds. `test/files_api.py` checks what files the board takes and gives back, `test/files.py` tries them in a browser, and
+`test/files_whole.py` sends one all the way to a stand-in assistant. `test/repeat.py` checks that a question sent twice over a bad connection keeps
+its answer, and `test/lanes.py` that Everything opens on a list with something in it, and
+`test/steady.py` that the assistant never looks closed. `test/checks_page.py` tries the Checks page.
 `test/reads.py` counts the rows each page reads from storage (start its board with `--var COUNT_READS:1`): the free plan stops at 5 million a day.
+`test/keys.py` tries every key and what must never be pressed by one, and `test/pick.py` the list of projects by
+keyboard, by tap and without scripts.
 They all need an
 empty board and run like `test/swipe.py`.
 

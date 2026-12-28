@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage } from "./pages.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 
 const device = (agent) => (/iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer");
@@ -265,7 +265,7 @@ export class Board extends DurableObject {
   }
   unsubscribe(endpoint) { this.sql.exec("DELETE FROM subs WHERE endpoint = ?", endpoint); }
   // The Claude sessions open on each machine. One row per machine, so one never overwrites another's list.
-  putMachine({ machine, sessions, ended, usage }) {
+  putMachine({ machine, sessions, ended, usage, checks }) {
     const text = (v, n) => String(v ?? "").slice(0, n), time = (v) => (Number.isFinite(v) ? v : 0), list = (v, n) => (Array.isArray(v) ? v : []).slice(0, n);
     const data = {
       name: text(machine.name, 30) || "Laptop",
@@ -273,6 +273,8 @@ export class Board extends DurableObject {
         waiting: s.waiting === true, started: time(s.started), chat: /^session_[A-Za-z0-9]+$/.test(s.chat ?? "") ? s.chat : "", ours: s.ours === true })),
       ended: list(ended, 10).map((s) => ({ name: text(s.name, 80), started: time(s.started), ended: time(s.ended) })),
       usage: list(usage, 5).map((u) => ({ account: text(u.account, 20), at: time(u.at), limits: list(u.limits, 6).map((l) => ({ kind: l.kind === "session" ? "session" : "week", of: text(l.of, 30), left: Math.min(100, Math.max(0, Math.round(time(l.left)))), resets: time(l.resets) })) })),
+      checks: list(checks, 20).map((c) => ({ name: text(c.name, 40), reads: text(c.reads, 60), often: text(c.often, 40), lives: text(c.lives, 120), ran: time(c.ran), next: time(c.next), late: time(c.late), found: text(c.found, 60),
+        problem: text(c.problem, 80), running: time(c.running), why: text(c.why, 80), chat: /^session_[A-Za-z0-9]+$/.test(c.chat ?? "") ? c.chat : "", task: ID.test(c.task || "-") ? c.task : "" })),
     };
     this.sql.exec("INSERT OR REPLACE INTO machines (id, at, data) VALUES (?, ?, ?)", machine.id, Date.now(), JSON.stringify(data));
     this.sql.exec("DELETE FROM machines WHERE at < ?", Date.now() - 30 * DAY);
@@ -282,8 +284,8 @@ export class Board extends DurableObject {
       const seen = Math.max(r.at, this.seen?.[r.id] ?? 0);
       // Right after a restart nobody has called yet: believe a list that is not old.
       const online = Date.now() - seen < 90_000 || (Date.now() - this.born < 90_000 && Date.now() - seen < 15 * 60_000);
-      return { ...JSON.parse(r.data), seen, online };
-    }).sort((a, b) => b.online - a.online || b.seen - a.seen);
+      return { ...JSON.parse(r.data), sent: r.at, seen, online };
+    }).sort((a, b) => b.online - a.online || b.seen - a.seen).map((m, n) => steady(m, Boolean(this.busy), !n));
   }
   // What a phone should pop up now: questions first, then a chat reply. It asks after every push, so nothing is lost when two
   // arrive together; the service worker skips what it already showed.
@@ -729,6 +731,11 @@ async function handle(request, env, ctx) {
       return html(parts[1] === "log" ? chatLog(chat) + yesBar(open) + usageLine(machines) : chatPage(chat, vapid));
     }
     if (url.pathname === "/usage") return html(usagePage(await board.machines(), env.TIMEZONE || "UTC", vapid));
+    if (url.pathname === "/checks") {
+      const machines = await board.machines(), tasks = new Set();
+      for (const id of new Set(machines.flatMap((m) => m.checks ?? []).map((c) => c.task).filter(Boolean))) if (await board.get(id)) tasks.add(id);
+      return html(checksPage(machines, env.TIMEZONE || "UTC", vapid, tasks));
+    }
     if (url.pathname === "/marks") return html(marksList(marks([...(await board.list(0)), ...(await board.finished())], await board.machines())));
     if (url.pathname === "/all") return html(allPage([...(await board.list(0)), ...(await board.finished())], vapid, url.searchParams.get("project"), await board.machines(), { midnight: dayAt(0, 0, env) }));
     if (url.pathname === "/") {

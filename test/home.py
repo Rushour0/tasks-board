@@ -42,7 +42,7 @@ now = time.time() * 1000
 fake = lambda i, state, updated, **k: {"id": i, "state": state, "title": i, "project": "Photo app", "session": "s", "summary": "", "files": [], "options": [], "history": [], "updated": updated, "created": updated, "back": "", **k}
 machine = lambda online, *s: {"name": "Laptop", "seen": now - 7200_000, "online": online, "ended": [], "sessions": [{"name": n, "project": "p", "busy": True, "chat": "", "started": 1} for n in s]}
 p_ = render([fake("Old", "done", now - 7200_000), fake("New", "done", now - 60_000)], [machine(True)])
-check("only what finished since midnight is counted", "<b>1</b><small>finished today" in p_, p_[-900:])
+check("only what finished since midnight is counted", "<b>1</b> finished today" in p_, p_[-900:])
 check("no busy session says so", "Nothing running" in p_)
 p_ = render([fake("Stuck", "building", now)], [machine(False, "s")])
 check("a laptop that is off is not shown as working", "Laptop offline" in p_ and "2 h ago" in p_ and "1 session working" not in p_)
@@ -77,8 +77,9 @@ try:
             check(f"{w}: counts busy sessions, not tasks that say Working", "3 sessions working" in work and "stopped" not in work, work)
             check(f"{w}: a session shows its newest task, and html stays text", "Show <b>cooking</b> time" in work and "older task" not in work, work)
             check(f"{w}: a busy session without a task shows its name and opens its chat", "Side job" in work and g.locator(".tiles .work a", has_text="Side job").get_attribute("href") == "https://claude.ai/code/session_01A")
-            check(f"{w}: the newest finished picture, never a video", g.locator(".tiles img").get_attribute("src") == "/f/d1/a.png" and g.locator(".tiles .pic").get_attribute("href") == "/t/d1")
-            check(f"{w}: what finished today", "3\nfinished today" in text(".tiles .fin"), text(".tiles .fin"))
+            check(f"{w}: one box, and no pictures in it", g.locator(".tiles .tile").count() == 1 and not g.locator(".tiles img").count())
+            check(f"{w}: the newest finished picture, never a video, is with the sessions", g.locator(".sessions .hero img").get_attribute("src") == "/f/d1/a.png" and g.locator(".sessions .hero").get_attribute("href") == "/t/d1")
+            check(f"{w}: what finished today", "3 finished today" in text(".tiles .fin"), text(".tiles .fin"))
             if OUT: g.screenshot(path=f"{OUT}/home-tiles-{w}.png")
             swipe(-w * .7); check(f"{w}: a swipe goes to the projects", (view(), on()) == ("projects", 1), (view(), on()))
             shown = lambda: g.evaluate("[...document.querySelectorAll('.panel')].filter(e=>e.offsetParent).map(e=>e.innerText).join('|')")
@@ -111,7 +112,7 @@ try:
         item("later", "review", "Garden diary", "Send reminders?", options=["Yes", "No"], pick=0, why="w")
         g.goto(BASE + "/"); check("an open question still takes the page", g.locator("h1").inner_text() == "Send reminders?" and not g.locator(".views").count())
         g.locator("summary", has_text="Remind me later").tap(); g.locator("button[value=morning]").tap(); g.wait_for_timeout(500); g.goto(BASE + "/")
-        check("one set for later has a tile", "09:00" in g.locator(".tiles .later").inner_text() and g.locator(".tiles .later").get_attribute("href") == "/t/later")
+        check("one set for later has a row", "09:00" in g.locator(".tiles .set").inner_text() and g.locator(".tiles .set").get_attribute("href") == "/t/later")
         b.close()
 finally:
     for i in made: api("DELETE", "items/" + i)
