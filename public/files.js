@@ -257,7 +257,8 @@ export function tray(form, say, held, after) {
   addEventListener("dragenter", over);
   addEventListener("dragover", over);
   addEventListener("dragleave", (e) => e.relatedTarget || hide()); // only leaving the window, not moving over a child
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && hint.isConnected) { e.preventDefault(); hide(); } }); // only the hint goes
+  // On the document, so it comes before the page's own keys (keys.js, on the window): then Escape takes away the hint and does not go Back.
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && hint.isConnected) { e.preventDefault(); hide(); } });
   addEventListener("drop", (e) => {
     hide();
     if (!files(e)) return;
