@@ -175,7 +175,7 @@ try:
         n = len(inbox()); attach(g, SHOT); kept = stored(g)[-1:]; send(g); arrived(g, n + 1); m = inbox()[-1]
         check("a file without words is sent", m["text"] == "" and [x["id"] for x in m["files"]] == [kept[0]["id"]] and atts(g) == 0, m)
         check("the board gets the bytes the browser kept", hashlib.sha256(raw(kept[0]["id"])).hexdigest() == kept[0]["sha"] and (m["files"][0]["w"], m["files"][0]["h"]) == (600, 400), m["files"])
-        same = g.evaluate("""async (meta) => { const { drawFiles } = await import('/files.js'); const a = drawFiles(meta), c = document.querySelector('#log .msg.you:last-of-type .files, #log .msg[data-id="' + [...document.querySelectorAll('.msg.you')].at(-1).dataset.id + '"] .files').cloneNode(true);
+        same = g.evaluate("""async (meta) => { const { drawFiles } = await import('/files.js'); const a = drawFiles(meta, true), c = document.querySelector('#log .msg.you:last-of-type .files, #log .msg[data-id="' + [...document.querySelectorAll('.msg.you')].at(-1).dataset.id + '"] .files').cloneNode(true);
             for (const n of [a, c]) n.querySelectorAll('[src]').forEach(e => e.removeAttribute('src')); return a.isEqualNode(c) || [a.outerHTML, c.outerHTML]; }""", m["files"])
         check("the page and the board draw it the same", same is True, same)
         check("a picture alone is quoted as Picture", g.locator(".msg.you").last.get_attribute("data-text") == "Picture")

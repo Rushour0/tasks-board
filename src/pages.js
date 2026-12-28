@@ -37,7 +37,7 @@ nav{display:flex;justify-content:space-between;align-items:center;gap:12px;min-h
 nav a,nav button{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:none;background:none;border:0;padding:0;font:inherit;cursor:pointer}
 nav button{color:var(--go);font-weight:600}
 /* The pill is drawn a little smaller than the area that takes the tap. */
-nav a.back{position:relative;isolation:isolate;gap:2px;padding:0 16px 0 8px;color:var(--go);font-weight:600;font-size:16px}nav a.back::before{content:"";position:absolute;inset:4px 0;z-index:-1;border-radius:99px;background:var(--soft)}nav a.back:active::before{background:var(--line)}@media(hover:hover){nav a.back:hover::before{background:var(--line)}}
+nav a.back{position:relative;isolation:isolate;gap:2px;padding:0 16px 0 8px;color:var(--go);font-weight:600;font-size:16px}nav a.back::before{content:"";position:absolute;inset:4px 0;z-index:-1;border-radius:var(--r-l);background:var(--soft)}nav a.back:active::before{background:var(--line)}@media(hover:hover){nav a.back:hover::before{background:var(--line)}}
 .offer{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1.5px solid var(--go);border-radius:var(--r-m);padding:4px 14px;margin:6px 0;font-size:15px}.offer:not(:has(button:not([hidden]))){display:none}.offer button{min-height:44px;border:0;background:none;color:var(--go);font:600 15px system-ui;white-space:nowrap}
 .say{background:var(--soft);border-radius:var(--r-m);padding:12px 14px;font-size:15px}
 h1{font:650 29px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;letter-spacing:-.01em;margin:28px 0 12px;text-wrap:balance}
