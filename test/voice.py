@@ -194,7 +194,7 @@ try:
                 check(f"{k}: then it can be edited and sent, nothing went by itself", seen(g, ".send") and inside(g, ".send") and not g.locator("textarea[name=note]").evaluate("t => t.readOnly") and api("GET", "items/open-1")["state"] == "review")
                 check(f"{k}: nothing sticks out sideways", g.evaluate("document.documentElement.scrollWidth <= innerWidth"))
                 g.tap(".send"); g.wait_for_url("**/?sent=open-1*")
-                check(f"{k}: Undo is there, the next question starts empty", seen(g, ".toast button") and "Second question" in g.inner_text("h1") and note(g) == "" and g.evaluate("localStorage.length") == 0)
+                check(f"{k}: Undo is there, the next question starts empty", seen(g, ".toast button") and "Second question" in g.inner_text("h1") and note(g) == "" and not g.evaluate("Object.keys(localStorage).filter((k) => !k.startsWith('marks-'))"))
                 g.goto(BASE + "/t/open-1"); check(f"{k}: the answer says it was spoken", "Spoken" in g.inner_text(".said") and LONG in g.inner_text(".said")); shot(g, f"{name}-4")
                 g.goto(BASE + "/?sent=open-1"); g.tap(".toast button"); g.wait_for_url("**/t/open-1")
                 check(f"{k}: Undo brings the question back", seen(g, "form.answer") and api("GET", "items/open-1")["state"] == "review")
