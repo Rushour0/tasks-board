@@ -82,11 +82,12 @@ def save(s):
 
 
 ENV = {k: os.environ[k] for k in ("HOME", "USER", "LOGNAME", "SHELL", "LANG", "TMPDIR", "PATH") if k in os.environ}
+ACCOUNT = {}  # set at the start, from "accounts" in the settings
 
 
 def run(text, session):
     """One turn. Returns (reply, session id)."""
-    env = dict(ENV)
+    env = {**ENV, **ACCOUNT}
     cmd = [CLAUDE, "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto", "--name", NAME, "--add-dir", str(private(FILES))]
     (HERE / "CLAUDE.md").write_text(instructions())  # Claude reads it from its folder at every turn
     if session:
@@ -238,6 +239,7 @@ def take(s):
 
 def main():
     s = load()
+    ACCOUNT.update(sessions.carry(HERE, s.get("session")))
     what = f"your answer to \"{s['working']}\"" if isinstance(s.get("working"), str) else "your last message"
     if s.get("working"):  # stopped halfway: never repeat work on its own
         was, s["working"] = s["working"], False

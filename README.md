@@ -276,6 +276,8 @@ It is off unless you say yes. It works only while the laptop is on and online. O
   battery, and closing the lid still puts the laptop to sleep.
 - A second Claude account for some folders: add `"accounts": {"~/work": "~/.claude-work"}` to the settings. The setup writes its
   rules only for the usual account, so run it once more with `CLAUDE_CONFIG_DIR=~/.claude-work`.
+  With this app's own folder in the list, the Chat assistant uses that account after its next restart, and takes its conversation and
+  notes along. Take the line out and restart to go back.
 - Lost or shared your sign-in link? Delete `~/.config/review-board/view.key` and run the setup again. Every device is signed out.
 
 ## Limits
