@@ -10,6 +10,17 @@ const say = (t) => { help.textContent = t; help.hidden = !t; };
 const count = Number(document.body.dataset.count ?? 0);
 if (navigator.setAppBadge && "count" in document.body.dataset) (count ? navigator.setAppBadge(count) : navigator.clearAppBadge()).catch(() => {});
 
+// Back on a task or the usage page goes to the list the person came from. Without this file it goes to the page it was drawn with.
+try {
+  const link = document.querySelector("nav .back"), task = document.querySelector(".from"), usage = location.pathname === "/usage";
+  if (location.pathname === "/" || (!task && !usage)) sessionStorage.setItem("list", location.pathname + (new URLSearchParams(location.search).get("project") ? location.search : ""));
+  else if (link) {
+    const last = document.referrer && new URL(document.referrer), list = sessionStorage.getItem("list");
+    if (usage && last?.origin === location.origin && last.pathname.startsWith("/t/")) link.href = last.pathname;
+    else if (list && !(list === "/" && document.querySelector("form.answer"))) link.href = list; // home would show the same question again
+  }
+} catch {}
+
 // A tapped popup leaves its page here (sw.js). Whichever page comes to the front goes there, once.
 async function follow() {
   if (document.visibilityState !== "visible" || !window.caches) return;

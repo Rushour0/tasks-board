@@ -36,6 +36,8 @@ a{color:inherit}p{margin:0 0 12px}[hidden]{display:none!important}
 nav{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;color:var(--muted);font-size:15px}
 nav a,nav button{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:none;background:none;border:0;padding:0;font:inherit;cursor:pointer}
 nav button{color:var(--go);font-weight:600}
+/* The pill is drawn a little smaller than the area that takes the tap. */
+nav a.back{position:relative;isolation:isolate;gap:2px;padding:0 16px 0 8px;color:var(--go);font-weight:600;font-size:16px}nav a.back::before{content:"";position:absolute;inset:4px 0;z-index:-1;border-radius:99px;background:var(--soft)}nav a.back:active::before{background:var(--line)}@media(hover:hover){nav a.back:hover::before{background:var(--line)}}
 .offer{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1.5px solid var(--go);border-radius:var(--r-m);padding:4px 14px;margin:6px 0;font-size:15px}.offer:not(:has(button:not([hidden]))){display:none}.offer button{min-height:44px;border:0;background:none;color:var(--go);font:600 15px system-ui;white-space:nowrap}
 .say{background:var(--soft);border-radius:var(--r-m);padding:12px 14px;font-size:15px}
 h1{font:650 29px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;letter-spacing:-.01em;margin:28px 0 12px;text-wrap:balance}
@@ -152,7 +154,7 @@ ${Array.from({ length: 8 }, (_, n) => `.projects:has(#p${n}:checked) #panel${n}{
 form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.wide .talk{max-width:600px;margin-bottom:14px}.rest .talk{margin-top:28px;text-align:left}
 :is(.chat,[data-empty]) main{padding-bottom:0}[data-empty] main{height:100dvh}html:has([data-empty]){overscroll-behavior:none}#log{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px 0}
 /* Chat opens at the newest message, so its bar stays on the screen: the way back is always there. */
-.chat main{padding-top:0}.chat main>nav{position:sticky;top:0;z-index:2;background:var(--bg);margin-inline:-20px;padding:max(6px,env(safe-area-inset-top)) 20px 0}.chat nav .back{gap:4px;margin-left:-6px;padding-right:12px;color:var(--go);font-weight:600;font-size:17px}.chat nav [href="/chat"]{display:none}.chat .msg{scroll-margin-top:calc(60px + env(safe-area-inset-top))}
+.chat main{padding-top:0}.chat main>nav{position:sticky;top:0;z-index:2;background:var(--bg);margin-inline:-20px;padding:max(14px,env(safe-area-inset-top)) 20px 0}.chat nav [href="/chat"]{display:none}.chat .msg{scroll-margin-top:calc(68px + env(safe-area-inset-top))}
 .msg{max-width:88%;border-radius:var(--r-l);padding:11px 16px;overflow-wrap:anywhere}.msg.you{align-self:flex-end;background:var(--do);color:var(--on-do)}.msg.agent{align-self:flex-start;background:var(--soft)}.msg.agent a{color:var(--go)}.msg>:last-child{margin-bottom:0}.msg ul,.msg ol{padding-left:20px;margin:0 0 12px}
 /* A reply: the quote above the box and above the sent message. A pulled message shows an arrow on its left. */
 .quote{display:flex;align-items:center;gap:8px;margin:0 0 8px;border-left:4px solid var(--go);border-radius:var(--r-xs);padding-left:12px;font-size:15px;line-height:1.35}.quote p{flex:1;min-width:0;margin:0}.quote b,.q b{display:block;color:var(--go)}.quote span,.q span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.quote span{color:var(--muted)}.quote button{flex:none;width:44px;height:44px;margin-right:4px;border:0;background:none;color:var(--muted);font:300 26px/1 system-ui;cursor:pointer}
@@ -199,6 +201,8 @@ const ICONS = {
   tick: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   todo: '<circle cx="12" cy="12" r="9"/>',
 };
+// One way back on every page: same place, same word, same look. app.js points it at the list the person came from.
+const back = (href) => `<a href="${href}" class="back">${icon("back")}Back</a>`;
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 // Where an item stands, as an icon and one word.
 const STATUS = { review: ["ask", "Needs you"], answered: ["sent", "Sent"], building: ["working", "Working"], queued: ["next", "Up next"], done: ["done", "Done"] };
@@ -307,7 +311,7 @@ ${m.sessions.length ? `<ul>${m.sessions.toSorted((a, b) => b.busy - a.busy || b.
 export function allPage(items, vapid, only, machines = [], { midnight = 0 } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
-  return page("Everything", nav('<a href="/">Back</a>', vapid, true, machines) + lanes(items, running(items, machines), only, midnight, isOff(machines)) + (only ? "" : machinesFold(machines, items)), { count: items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length, wide: true });
+  return page("Everything", nav(back("/"), vapid, true, machines) + lanes(items, running(items, machines), only, midnight, isOff(machines)) + (only ? "" : machinesFold(machines, items)), { count: items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length, wide: true });
 }
 const isOff = (machines) => machines.length > 0 && !machines.some((m) => m.online);
 // What is running now: the busy sessions, each with its newest task. A task can say Working long after its session stopped, so the
@@ -384,7 +388,7 @@ export function usagePage(machines, zone, vapid) {
     return `${day(at) === day(Date.now()) ? "today" : day(at) === day(Date.now() + 86400_000) ? "tomorrow" : f({ weekday: "short", day: "numeric", month: "short" }).format(at)}, ${f({ hour: "numeric", minute: "2-digit" }).format(at)} ${name}`;
   };
   const list = accounts(machines);
-  return page("Claude usage", `${nav('<a href="/">Back</a>', vapid)}<h1>Claude usage left</h1>${list.map((u) => `<section class="tile use"><h2>${esc(u.name)}</h2>${u.limits.map((l) => `<div class="limit"><span class="acc"><span class="one">${limitName(l)}${l.of ? `, ${esc(l.of)} only` : ""}</span>${bar(l.left)}<b${l.left <= 20 ? ' class="low"' : ""}>${l.left}% left</b></span><small>${100 - l.left}% used. Full again ${clock(l.resets)}</small></div>`).join("") || "<p>Not known yet. The limits were reset since the last look.</p>"}<small>Checked ${ago(u.at)}</small></section>`).join("") || '<p class="sum">Nothing here yet. Your laptop sends this every 2 minutes while the assistant runs.</p>'}`);
+  return page("Claude usage", `${nav(back("/"), vapid)}<h1>Claude usage left</h1>${list.map((u) => `<section class="tile use"><h2>${esc(u.name)}</h2>${u.limits.map((l) => `<div class="limit"><span class="acc"><span class="one">${limitName(l)}${l.of ? `, ${esc(l.of)} only` : ""}</span>${bar(l.left)}<b${l.left <= 20 ? ' class="low"' : ""}>${l.left}% left</b></span><small>${100 - l.left}% used. Full again ${clock(l.resets)}</small></div>`).join("") || "<p>Not known yet. The limits were reset since the last look.</p>"}<small>Checked ${ago(u.at)}</small></section>`).join("") || '<p class="sum">Nothing here yet. Your laptop sends this every 2 minutes while the assistant runs.</p>'}`);
 }
 // The three ways to look at it. The tiles come first; the others are a swipe or a dot away.
 function tilesView({ work, title, note, finished, today, later, machines, midnight, all }) {
@@ -429,7 +433,7 @@ export function chatLog({ list, about, waiting, busy, awake, marks = [] }) {
 // A text box you can also speak into (voice.js).
 const speakBox = (textarea, send = "") => `<input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="own">${textarea}<button class="toss" type="button">Throw away</button><button class="mic" type="button" aria-label="Speak" hidden>${icon("mic")}<b></b></button><button class="send"${send}>Send</button></div>`;
 const chatBox = (placeholder, about = "", more = "") => `<form class="talk" method="post" action="/chat">${more}${about ? `<input type="hidden" name="about" value="${about}">` : ""}${speakBox(`<textarea name="text" rows="1" maxlength="10000" required aria-label="${placeholder}" placeholder="${placeholder}"></textarea>`)}</form>`;
-export const chatPage = (chat, vapid) => page("Chat", `${nav(`<a href="/" class="back">${icon("back")}Back</a>`, vapid, false, chat.machines)}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", yesBar(chat.yes ?? []) + '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}<form id="yes-form" method="post" action="/yes"></form>`, { chat: true });
+export const chatPage = (chat, vapid) => page("Chat", `${nav(back("/"), vapid, false, chat.machines)}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", yesBar(chat.yes ?? []) + '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}<form id="yes-form" method="post" action="/yes"></form>`, { chat: true });
 
 // Your answer, then how far it has got.
 function answerCard(i) {
@@ -442,7 +446,6 @@ function answerCard(i) {
 
 export function itemPage(i, { arrived = false, evening = true, open = [], all = [], machines = [], midnight = 0, sent = null, vapid = "", error = "", note = "" } = {}) {
   const asking = i.state === "review";
-  const at = open.findIndex((o) => o.id === i.id);
   // A swipe moves to the neighbour in the same lane, in the order the lane shows.
   const { yes, ask, working, next: waiting, done } = sort(all, running(all, machines), midnight);
   const lane = [[...yes, ...ask], working.filter((o) => o.id), ...[waiting, done].map((g) => g.flatMap(([, l]) => l))].find((l) => l.some((o) => o.id === i.id)) ?? [];
@@ -453,7 +456,7 @@ export function itemPage(i, { arrived = false, evening = true, open = [], all = 
   const buttons = order.map((n) => `<button class="opt${n === pick ? " pick" : ""}" name="choice" value="${n}">${esc(plain(i.options[n]))}${n === pick ? `<small>${esc(i.why ? `Suggested: ${i.why}` : "Suggested")}</small>` : ""}</button>`).join("");
   const form = asking ? `<form class="answer${arrived ? " hold" : ""}" method="post" action="/t/${i.id}/answer"><input type="hidden" name="version" value="${i.version}">${buttons}
 ${speakBox(`<textarea name="note" rows="1" maxlength="5000" aria-label="Your own answer or a note" placeholder="${i.options.length ? "Say something else" : "Your answer"}">${esc(note)}</textarea>`, ' name="choice" value=""')}</form>` : "";
-  const skip = asking && open.length > 1 ? `<a href="/?after=${i.id}">Skip for now</a>` : "";
+  const skip = asking && open.length > 1 ? `<a href="/?after=${i.id}">Skip for now, ${open.length - 1} more</a>` : "";
   const time = (value, name) => `<button class="opt" name="in" value="${value}">${name}</button>`;
   const later = !asking ? "" : i.back ? `<form class="later" method="post" action="/t/${i.id}/later"><p>This comes back ${esc(i.back)}.</p>${time("now", "Bring it back now")}</form>`
     : `<details><summary>Remind me later</summary><form class="later" method="post" action="/t/${i.id}/later">${time("1h", "In 1 hour")}${time("8h", "In 8 hours")}${evening ? time("tonight", "Tonight at 20:00") : ""}${time("morning", "Tomorrow at 09:00")}<div><label>Another time<input type="datetime-local" name="at"></label>${time("", "Set")}</div></form></details>`;
@@ -466,7 +469,7 @@ ${speakBox(`<textarea name="note" rows="1" maxlength="5000" aria-label="Your own
   const fold = (name, body, isOpen) => (body ? `<details${isOpen ? " open" : ""}><summary>${name}</summary><div class="body">${body}</div></details>` : "");
   const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
-  return page(i.title || i.id, `${nav(asking ? `<a href="/all">${at < 0 || open.length < 2 ? "Everything" : `${open.length} left`}</a>` : '<a href="/">Back</a>', vapid, false, machines)}${toast(sent)}
+  return page(i.title || i.id, `${nav(back(asking ? "/all" : "/"), vapid, false, machines)}${toast(sent)}
 <div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${factsBox(i.facts)}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${talk}${next}${form}
 <div class="folds">${fold(asking ? "Tell me more" : "Details", (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length });
 }

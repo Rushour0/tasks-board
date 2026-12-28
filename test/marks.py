@@ -80,7 +80,7 @@ try:
                 m = f.evaluate("({ wide: document.documentElement.scrollWidth - innerWidth, nav: [...document.querySelectorAll('main>nav a, main>nav button')].filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect()).map(r => [r.left, r.right, r.top, r.height]) })")
                 over = [1 for i, x in enumerate(m["nav"][:9]) for y in m["nav"][i + 1:9] if x[2] == y[2] and x[0] < y[1] - .5 and y[0] < x[1] - .5]
                 check(f"{w}, {path}: the bar has room for the count", m["wide"] <= 0 and not over and f.locator("nav .count").is_visible() and f.locator("nav .count").bounding_box()["x"] + f.locator("nav .count").bounding_box()["width"] <= w and not f.errs, (m, f.errs))
-                check(f"{w}, {path}: the bar is one line", f.locator("main>nav").first.bounding_box()["height"] <= 56, f.locator("main>nav").first.bounding_box())
+                check(f"{w}, {path}: the bar is one line", f.locator("main>nav").first.bounding_box()["height"] <= 60, f.locator("main>nav").first.bounding_box())
                 check(f"{w}, {path}: no note over a question", path != "/" or not f.locator(".note").count())
                 f.context.close()
         api("DELETE", "items/q"); made.remove("q"); f = phone(320, 568); f.goto(BASE + "/"); f.wait_for_timeout(500)
