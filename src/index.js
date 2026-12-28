@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usagePage } from "./pages.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 
 const device = (agent) => (/iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer");
@@ -153,13 +153,14 @@ export class Board extends DurableObject {
   }
   unsubscribe(endpoint) { this.sql.exec("DELETE FROM subs WHERE endpoint = ?", endpoint); }
   // The Claude sessions open on each machine. One row per machine, so one never overwrites another's list.
-  putMachine({ machine, sessions, ended }) {
+  putMachine({ machine, sessions, ended, usage }) {
     const text = (v, n) => String(v ?? "").slice(0, n), time = (v) => (Number.isFinite(v) ? v : 0), list = (v, n) => (Array.isArray(v) ? v : []).slice(0, n);
     const data = {
       name: text(machine.name, 30) || "Laptop",
       sessions: list(sessions, 60).map((s) => ({ name: text(s.name, 80), project: text(s.project, 40), account: text(s.account, 20), background: s.background === true, busy: s.busy === true,
         waiting: s.waiting === true, started: time(s.started), chat: /^session_[A-Za-z0-9]+$/.test(s.chat ?? "") ? s.chat : "", ours: s.ours === true })),
       ended: list(ended, 10).map((s) => ({ name: text(s.name, 80), started: time(s.started), ended: time(s.ended) })),
+      usage: list(usage, 5).map((u) => ({ account: text(u.account, 20), at: time(u.at), limits: list(u.limits, 6).map((l) => ({ kind: l.kind === "session" ? "session" : "week", of: text(l.of, 30), left: Math.min(100, Math.max(0, Math.round(time(l.left)))), resets: time(l.resets) })) })),
     };
     this.sql.exec("INSERT OR REPLACE INTO machines (id, at, data) VALUES (?, ?, ?)", machine.id, Date.now(), JSON.stringify(data));
     this.sql.exec("DELETE FROM machines WHERE at < ?", Date.now() - 30 * DAY);
@@ -549,6 +550,7 @@ async function handle(request, env, ctx) {
       const open = await board.list(0), chat = { ...(await board.chat(true)), yes: open, marks: marks([...open, ...(await board.finished())], await board.machines()) };
       return html(parts[1] === "log" ? chatLog(chat) + yesBar(open) : chatPage(chat, vapid));
     }
+    if (url.pathname === "/usage") return html(usagePage(await board.machines(), env.TIMEZONE || "UTC", vapid));
     if (url.pathname === "/marks") return html(marksList(marks([...(await board.list(0)), ...(await board.finished())], await board.machines())));
     if (url.pathname === "/all") return html(allPage([...(await board.list(0)), ...(await board.finished())], vapid, url.searchParams.get("project"), await board.machines(), { midnight: dayAt(0, 0, env) }));
     if (url.pathname === "/") {

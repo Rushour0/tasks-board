@@ -50,11 +50,15 @@ def remember(sid, name):
     write(OPENED, o)
 
 
+def homes():
+    """The folder of each Claude account on this machine, and what to call it."""
+    return [(H / ".claude", "personal" if ACCOUNTS else "")] + [(a, a.name.split("-", 1)[-1].strip(".")) for a in dict.fromkeys(ACCOUNTS.values())]
+
+
 def scan():
     """What the board gets: {sessions, ended}."""
     known, opened, out, live = read(CONF / "projects.json", {}), read(OPENED, {}), [], set()
-    homes = [(H / ".claude", "personal" if ACCOUNTS else "")] + [(a, a.name.split("-", 1)[-1].strip(".")) for a in dict.fromkeys(ACCOUNTS.values())]
-    for home, account in homes:
+    for home, account in homes():
         for f in (home / "sessions").glob("*.json"):
             s = read(f, {})
             if not alive(s.get("pid")) or str(s.get("entrypoint", "")).startswith("sdk"):
@@ -81,11 +85,11 @@ def scan():
 
 class Reporter:
     """Sends the list when it changed. Busy and idle flip all day, so those alone wait a minute; an unchanged list goes every ten."""
-    def __init__(self, call):
-        self.call, self.last, self.shape, self.at = call, None, None, 0
+    def __init__(self, call, usage=None):
+        self.call, self.usage, self.last, self.shape, self.at = call, usage, None, None, 0
 
     def look(self):
-        now = scan()
+        now = {**scan(), **({"usage": self.usage.look()} if self.usage else {})}
         shape = json.dumps([[{k: v for k, v in s.items() if k not in ("busy", "waiting")} for s in now["sessions"]], now["ended"]])
         age = time.time() - self.at
         if shape != self.shape or (now != self.last and age > 60) or age > 600:

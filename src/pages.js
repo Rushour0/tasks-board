@@ -120,6 +120,7 @@ main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:0;z-index:
 .work{grid-column:1/-1;min-width:0;background:var(--live);color:var(--on-live);min-height:0}.work h2{color:var(--live-title);font:650 24px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}.work p{margin:4px 0 0}.work>a{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}.work .head{margin-bottom:10px}.work time{color:inherit}.work>a .one{flex:1}.work>a .i{flex:none;color:inherit;opacity:.6}.work>.new .one{font-weight:650}.work>:is(.new,.ended) .i{color:var(--live-title);opacity:1}.work>.ended>:is(.one,time){opacity:.72}.work>.ended .i path{stroke:var(--live)}
 .pic{grid-row:span 2;height:clamp(168px,42cqh,248px);padding:0;overflow:hidden}.pic img{flex:1;min-height:0;width:100%;object-fit:cover;object-position:top}.pic span{margin:10px 14px 13px;font-size:16px;font-weight:600}.fin,.grid:not(:has(>.later:not([hidden]))) .pic,.grid:not(:has(>.pic:not([hidden]))) .later{grid-column:1/-1}
 .day{display:block;margin-top:16px}.rail{display:block;position:relative;height:3px;margin:0 11px;border-radius:2px;background:var(--line)}.rail i{position:absolute;top:50%;width:22px;height:22px;margin:-11px;border-radius:50%;background:var(--soft)}.rail .i{display:block;width:22px;height:22px}.rail .end path{stroke:var(--soft)}.day small{display:flex;justify-content:space-between;margin-top:13px;font-size:13px}
+.use{grid-column:1/-1;min-height:0;gap:8px;color:inherit;text-decoration:none}section.use{margin:0 0 12px;gap:14px}.use h2{margin:0;font-size:20px}.acc{display:grid;grid-template-columns:88px 1fr auto;align-items:center;gap:12px;font-size:16px}.tile .acc b{margin:0;min-width:74px;text-align:right;font:600 15px/1.3 system-ui,sans-serif}.gauge{display:block;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.gauge i{display:block;height:100%;border-radius:4px;background:var(--go)}.gauge.low i{background:var(--warn)}.use b.low{color:var(--warn)}.use .limit{display:grid;gap:5px}.use .limit .acc{grid-template-columns:1fr auto;gap:6px 12px}.use .limit .gauge{grid-area:2/1/auto/-1}.acc>small{grid-column:2/-1;text-align:right}
 /* What waits for a typed yes. */
 .yes{flex:none;border:2px solid var(--go);border-radius:var(--r-m);padding:12px 14px;margin:4px 0 10px}.yes p{margin:0}.yes>a.two{margin:0 0 4px;text-decoration:none;color:var(--muted);font-size:15px;line-height:1.35}.yes .words{margin:0;overflow-wrap:anywhere;font-size:20px;line-height:1.3;font-weight:650;user-select:none;-webkit-user-select:none}.yes-box{display:flex;gap:8px;margin:10px 0 0}.word{flex:1;min-width:0;min-height:44px;font:inherit;font-size:16px;color:inherit;background:var(--soft);border:1.5px solid transparent;border-radius:var(--r-m);padding:0 14px}.yes-go{min-height:44px;font-family:inherit;font-weight:600;font-size:16px;line-height:1;color:var(--on-do);background:var(--do);border:0;border-radius:var(--r-m);padding:0 18px;cursor:pointer}
 #yes .yes{padding:8px 12px;margin:0 0 8px;border-width:1.5px}#yes .words{font-size:17px}#yes .words a{color:inherit;text-decoration:none}#yes .yes-box{margin-top:6px}.yes-more{display:flex;align-items:center;min-height:36px;color:var(--go);font-size:15px;font-weight:600;text-decoration:none}
@@ -358,11 +359,38 @@ function liveList(work, finished, machines) {
   const rows = [...now.map((w, n) => ({ ...w, kind: within(w.fresh, NEW) ? "new" : "", drop: n ? 20 - n : 24 })), ...ended.slice(0, ROWS - now.length).map((e, n) => ({ ...e, kind: "ended", drop: 12 - n }))].sort((a, b) => b.since - a.since);
   return { shown: now.length, html: rows.map((r) => `<a href="${esc(r.href)}"${r.kind ? ` class="${r.kind}"` : ""}${r.kind === "ended" ? "" : " data-row"}${drop(r.drop)}>${icon(r.kind === "ended" ? "done" : "run")}<span class="sr">${r.kind === "ended" ? "Ended" : "Working"}: </span><span class="one">${esc(r.title)}</span>${time(r.since)}</a>`).join("") };
 }
+// How much is left on each Claude account. Two machines can use the same account: the newest reading counts. A limit whose reset time has
+// passed is left out, since nobody looked at it after that.
+const accounts = (machines) => {
+  const best = new Map();
+  for (const u of machines.flatMap((m) => m.usage ?? [])) if (!(best.get(u.account)?.at > u.at)) best.set(u.account, u);
+  return [...best.values()].map((u) => ({ ...u, name: u.account ? u.account[0].toUpperCase() + u.account.slice(1) : "Claude", limits: u.limits.filter((l) => l.resets > Date.now()) }));
+};
+const bar = (left) => `<span class="gauge${left <= 20 ? " low" : ""}" aria-hidden="true"><i style="width:${left}%"></i></span>`;
+// The number that counts is the tightest limit for all models. The rest is a tap away.
+function usageTile(machines) {
+  const list = accounts(machines);
+  if (!list.length) return "";
+  const old = Date.now() - Math.min(...list.map((u) => u.at)) > 3600_000;
+  return `<a class="tile use" href="/usage"${drop(22)}><span class="sr">Claude usage left</span>${list.slice(0, 3).map((u) => {
+    const all = u.limits.filter((l) => !l.of), left = Math.min(...all.map((l) => l.left));
+    return `<span class="acc"><span class="one">${esc(u.name)}</span>${all.length ? `${bar(left)}<b${left <= 20 ? ' class="low"' : ""}>${left}% left</b>` : "<small>Not known yet</small>"}</span>`;
+  }).join("")}${old ? `<small>From ${ago(Math.min(...list.map((u) => u.at)))}</small>` : ""}</a>`;
+}
+export function usagePage(machines, zone, vapid) {
+  const clock = (at) => {
+    const f = (o, l = "en-US") => new Intl.DateTimeFormat(l, { timeZone: zone, ...o }), day = (t) => f({ dateStyle: "short" }).format(t);
+    const name = f({ timeZoneName: "short" }, zone === "Asia/Kolkata" ? "en-IN" : "en-US").formatToParts(at).find((p) => p.type === "timeZoneName").value;
+    return `${day(at) === day(Date.now()) ? "today" : day(at) === day(Date.now() + 86400_000) ? "tomorrow" : f({ weekday: "short", day: "numeric", month: "short" }).format(at)}, ${f({ hour: "numeric", minute: "2-digit" }).format(at)} ${name}`;
+  };
+  const list = accounts(machines);
+  return page("Claude usage", `${nav('<a href="/">Back</a>', vapid)}<h1>Claude usage left</h1>${list.map((u) => `<section class="tile use"><h2>${esc(u.name)}</h2>${u.limits.map((l) => `<div class="limit"><span class="acc"><span class="one">${l.kind === "session" ? "5 hours" : "Week"}${l.of ? `, ${esc(l.of)} only` : ""}</span>${bar(l.left)}<b${l.left <= 20 ? ' class="low"' : ""}>${l.left}% left</b></span><small>Full again ${clock(l.resets)}</small></div>`).join("") || "<p>Not known yet. The limits were reset since the last look.</p>"}<small>Checked ${ago(u.at)}</small></section>`).join("") || '<p class="sum">Nothing here yet. Your laptop sends this every 10 minutes while the assistant runs.</p>'}`);
+}
 // The three ways to look at it. The tiles come first; the others are a swipe or a dot away.
 function tilesView({ work, title, note, finished, today, later, machines, midnight, all }) {
   const list = liveList(work, finished, machines);
   const pic = finished.slice(0, 6).find(pictureOf), at = later?.back.replace(/^at /, "") ?? "";
-  return `<div class="grid"><div class="tile work"><div class="head"><h2>${title}</h2>${moreOf(work, list.shown)}</div>${note ? `<p>${note}</p>` : ""}${list.html}</div><a class="tile fin" href="/all#lane3"><b>${today}</b><small>finished today</small>${dayLine(marks(all, machines), midnight)}</a>${
+  return `<div class="grid"><div class="tile work"><div class="head"><h2>${title}</h2>${moreOf(work, list.shown)}</div>${note ? `<p>${note}</p>` : ""}${list.html}</div>${usageTile(machines)}<a class="tile fin" href="/all#lane3"><b>${today}</b><small>finished today</small>${dayLine(marks(all, machines), midnight)}</a>${
     pic ? `<a class="tile pic" href="/t/${pic.id}"${drop(3)}>${picture(pic)}<span class="two">${esc(pic.title || pic.id)}</span></a>` : ""}${
     later ? `<a class="tile later" href="/t/${later.id}"${drop(23)}><b${at.length > 5 ? ' class="long"' : ""}>${esc(at[0].toUpperCase() + at.slice(1))}</b><small class="two">${esc(later.title || later.id)}</small></a>` : ""}</div>`;
 }

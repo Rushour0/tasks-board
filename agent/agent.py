@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import sessions
+import sessions, usage
 from board import BASE, BIN, CONF, H, OWNER
 
 HERE = Path(__file__).resolve().parent
@@ -22,7 +22,7 @@ EVERY, TURN_LIMIT = float(os.environ.get("AGENT_EVERY", 4)), 30 * 60
 BEAT, MOST, WAIT = float(os.environ.get("AGENT_BEAT", 20)), 15, 12  # during a turn; between failed polls; for one answer
 LOOK, GRACE = float(os.environ.get("AGENT_LOOK", 15)), float(os.environ.get("AGENT_GRACE", 90))  # how often to look for answers; how long the session that asked has to take its own
 NAME = "Tasks chat"
-SESSIONS = float(os.environ.get("AGENT_SESSIONS", 20))
+SESSIONS, USAGE = float(os.environ.get("AGENT_SESSIONS", 20)), float(os.environ.get("AGENT_USAGE", 600))  # usage: 0 never looks
 LOST = (OSError, http.client.HTTPException, ValueError)
 KEY = (CONF / "publish.key").read_text().strip()
 
@@ -81,9 +81,12 @@ def save(s):
     tmp.replace(STATE)
 
 
+ENV = {k: os.environ[k] for k in ("HOME", "USER", "LOGNAME", "SHELL", "LANG", "TMPDIR", "PATH") if k in os.environ}
+
+
 def run(text, session):
     """One turn. Returns (reply, session id)."""
-    env = {k: os.environ[k] for k in ("HOME", "USER", "LOGNAME", "SHELL", "LANG", "TMPDIR", "PATH") if k in os.environ}
+    env = dict(ENV)
     cmd = [CLAUDE, "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto", "--name", NAME]
     (HERE / "CLAUDE.md").write_text(instructions())  # Claude reads it from its folder at every turn
     if session:
@@ -198,7 +201,7 @@ def main():
         s["working"] = False
         save(s)
     me = sessions.machine()["id"]
-    reporter = sessions.Reporter(call)
+    reporter = sessions.Reporter(call, usage.Usage(CLAUDE, sessions.homes(), ENV, USAGE, CONF))
 
     def report():  # beside the turns, so a long one does not freeze the list
         while True:

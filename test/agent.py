@@ -81,7 +81,7 @@ print(json.dumps({{"type": "result", "result": "Done", "session_id": "s"}}), flu
 """); claude.chmod(0o755)
 web = ThreadingHTTPServer(("127.0.0.1", 0), Board); web.daemon_threads = True
 threading.Thread(target=web.serve_forever, daemon=True).start()
-env = {**os.environ, "HOME": str(home), "REVIEW_BOARD_URL": f"http://127.0.0.1:{web.server_port}", "AGENT_CLAUDE": str(claude), "AGENT_EVERY": "1", "AGENT_BEAT": "3", "AGENT_LOOK": "1", "AGENT_GRACE": "5"}
+env = {**os.environ, "HOME": str(home), "REVIEW_BOARD_URL": f"http://127.0.0.1:{web.server_port}", "AGENT_CLAUDE": str(claude), "AGENT_USAGE": "0", "AGENT_EVERY": "1", "AGENT_BEAT": "3", "AGENT_LOOK": "1", "AGENT_GRACE": "5"}
 src = (HERE / "agent/agent.py").read_text()
 check("real gaps are far under the page's 90 seconds", '"AGENT_BEAT", 20), 15, 12' in src.replace(")), 15", "), 15") and "90_000" in (HERE / "src/index.js").read_text())
 start_agent = lambda: subprocess.Popen([sys.executable, str(HERE / "agent/agent.py")], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
