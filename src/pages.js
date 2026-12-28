@@ -146,6 +146,16 @@ ${Array.from({ length: 8 }, (_, n) => `.projects:has(#p${n}:checked) #panel${n}{
 @container (max-height:480px){.tile{min-height:78px}.tile:not(.pic){padding:11px 14px}.tile b{font-size:26px;margin-bottom:3px}.tile b.long{font-size:18px}.tile small.two,.pic .two,.row .two,.now p.two{-webkit-line-clamp:1}.work h2{font-size:21px}.work .head{margin-bottom:5px}.sessions .head h2{font-size:24px}.sessions .head{margin-bottom:4px}.panel{--y:12px;--x:16px}.now h2{font-size:21px;-webkit-line-clamp:2}.panel .now+.now{margin-top:8px}.panel .now+.fact{margin-top:8px}}
 @container (max-height:300px){.circles span{display:none}.circles :is(label,a){width:44px}.circles i{width:40px;height:40px;font-size:15px}.circles .dot{top:20px;height:20px;font-size:12px}.circles .dot .i{width:16px;height:16px}.now h2{-webkit-line-clamp:1}}
 .dots{display:flex;justify-content:center;min-height:0}.dots a{display:grid;place-items:center;width:34px;min-height:36px}.dots a::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.4}.dots a[aria-current]::before{background:var(--go);opacity:1}
+/* The checks: one line that is a link, and its page. The line is 32px high and takes a tap on 44. */
+nav:has(.checks-line){flex-wrap:wrap;row-gap:0}.checks-line,nav a.checks-line{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:14px;color:var(--muted);text-decoration:none;white-space:nowrap}.checks-line::after{content:"";position:absolute;inset:-6px 0}.checks-line.warn,nav a.checks-line.warn{color:var(--warn);font-weight:600}.checks-line .i{width:17px;height:17px}
+nav .checks-line{flex:0 0 100%}@media (min-width:700px){nav:has(.checks-line) .left-line{flex:1 1 calc(100% - 220px)}nav .left-line+.checks-line{flex:none}}
+.foot{position:relative}.foot .checks-line{position:absolute;right:0;top:calc(50% - 16px)}
+@media (max-width:479px){.foot .checks-line{font-size:13px;gap:4px}.foot .checks-line .c{display:none}}
+@media (max-width:359px){.foot .checks-line.warn .c{display:inline}.foot .checks-line :is(.look,.u){display:none}.foot .checks-line .un{display:inline-block}.foot .checks-line .un::first-letter{text-transform:uppercase}.foot .checks-line .i{width:15px;height:15px}}
+.check summary{gap:10px;padding:4px 0}.check .words{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;column-gap:10px}.check strong{min-width:0;font-weight:600;color:var(--ink)}.check .found{flex:1 1 auto;min-width:0;display:flex;align-items:center;font-size:15px}.check .found span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.check a.found{min-height:44px;margin:-4px 0;color:var(--go);font-weight:600;text-decoration:none}.check time{flex:none;font-size:15px}.check summary::after{width:14px;flex:none;text-align:right}
+.check .told{color:var(--muted);font-size:15px;padding-bottom:12px}.check .told p{margin:0}
+.check.bad{border-left:2px solid var(--warn);padding:2px 0 0 12px;margin:0 0 14px}.check.bad p{margin:0;font-size:15px}.check.bad a{display:inline-flex;align-items:center;min-height:44px;color:var(--go);font-weight:600;font-size:15px;text-decoration:none}
+.check.unknown{opacity:.65}.lost{margin:16px 0 8px;color:var(--muted);font-size:15px}
 .sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 .lane{flex:0 0 100%;scroll-snap-align:start;display:grid;gap:10px}.lane h2{display:none;align-items:center;gap:8px;margin:8px 0 2px}.lane.ask h2,.lane.working h2{color:var(--go)}.lane h3{display:flex;gap:8px;margin:10px 0 0;font-size:15px;font-weight:600}.lane h3:first-of-type{margin-top:0}.lane h3 span{color:var(--muted);font-weight:400}
 .card{display:grid;gap:8px;padding:14px 16px;border-radius:var(--r-m);background:var(--soft);text-decoration:none;font-size:16px}.card strong{font-weight:600;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
@@ -194,9 +204,9 @@ const said = (a) => [plain(a.choice), a.note].filter(Boolean).join(". ");
 
 // Every page offers the next setup step (install, then notifications) until it is done. Question pages say why in a line of their own.
 // "machines" adds the line with what is left on the Claude accounts, on every page that does not show it already.
-const nav = (left, vapid, setup = false, machines = []) => {
+const nav = (left, vapid, setup = false, machines = [], checks = "") => {
   const buttons = `<button id="install" type="button" hidden>Install app</button><button id="bell" type="button" hidden data-key="${esc(vapid)}">${setup ? "Notify me" : "Turn on"}</button>`;
-  return `<nav>${left}<span class="right">${setup ? buttons : ""}<a href="/chat" class="go">${icon("chat")}Chat</a></span>${usageLine(machines)}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
+  return `<nav>${left}<span class="right">${setup ? buttons : ""}<a href="/chat" class="go">${icon("chat")}Chat</a></span>${usageLine(machines)}${checks}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
 };
 const toast = (i) => (i?.back ? `<div class="toast" role="status"><span>Back ${esc(i.back)}</span><form method="post" action="/t/${i.id}/later"><button name="in" value="now">Undo</button></form></div>` : i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
 const ICONS = {
@@ -209,6 +219,7 @@ const ICONS = {
   working: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
   next: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
   done: '<circle cx="12" cy="12" r="9" fill="currentColor"/><path d="m8 12.3 2.8 2.7L16 9.6" stroke="var(--bg)"/>',
+  warn: '<path d="M12 4 2.8 20h18.4z"/><path d="M12 10v4.5M12 17.3v.1"/>',
   tick: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   todo: '<circle cx="12" cy="12" r="9"/>',
 };
@@ -326,7 +337,7 @@ ${m.assistant ? `<ul><li><div><strong>${ASSISTANT}</strong><span>${m.assistant}<
 export function allPage(items, vapid, only, machines = [], { midnight = 0 } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
-  return page("Everything", nav(back("/"), vapid, true, machines) + lanes(items, running(items, machines), only, midnight, isOff(machines)) + (only ? "" : machinesFold(machines, items)), { count: items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length, wide: true });
+  return page("Everything", nav(back("/"), vapid, true, machines, checksLine(machines)) + lanes(items, running(items, machines), only, midnight, isOff(machines)) + (only ? "" : machinesFold(machines, items)), { count: items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length, wide: true });
 }
 const isOff = (machines) => machines.length > 0 && !machines.some((m) => m.online);
 // What is running now: the busy sessions, each with its newest task. A task can say Working long after its session stopped, so the
@@ -396,14 +407,57 @@ export function usageLine(machines) {
   const at = Math.min(...list.map((u) => u.at));
   return `<a class="left-line" href="/usage"><span class="sr">Claude usage left</span>${list.map((u) => `<span>${esc(u.name)} ${u.limits.map((l) => `${l.kind === "session" ? "5h" : "wk"} <b${l.left <= 20 ? ' class="low"' : ""}>${l.left}%</b>`).join(" ")}</span>`).join("")}${Date.now() - at > 3600_000 ? `<span>${ago(at)}</span>` : ""}</a>`;
 }
+// A time in words on the person's own clock: the day, the time, and the time with its zone's name.
+function clockIn(zone) {
+  const f = (o, l = "en-US") => new Intl.DateTimeFormat(l, { timeZone: zone, ...o }), date = (t) => f({ dateStyle: "short" }).format(t);
+  const day = (at) => (date(at) === date(Date.now()) ? "today" : date(at) === date(Date.now() + 86400_000) ? "tomorrow" : date(at) === date(Date.now() - 86400_000) ? "yesterday" : f({ weekday: "short", day: "numeric", month: "short" }).format(at));
+  const short = (at) => f({ hour: "numeric", minute: "2-digit" }).format(at);
+  const time = (at) => `${short(at)} ${f({ timeZoneName: "short" }, zone === "Asia/Kolkata" ? "en-IN" : "en-US").formatToParts(at).find((p) => p.type === "timeZoneName").value}`;
+  return { day, short, time, date: (at) => f({ day: "numeric", month: "short" }, "en-GB").format(at) };
+}
 export function usagePage(machines, zone, vapid) {
-  const clock = (at) => {
-    const f = (o, l = "en-US") => new Intl.DateTimeFormat(l, { timeZone: zone, ...o }), day = (t) => f({ dateStyle: "short" }).format(t);
-    const name = f({ timeZoneName: "short" }, zone === "Asia/Kolkata" ? "en-IN" : "en-US").formatToParts(at).find((p) => p.type === "timeZoneName").value;
-    return `${day(at) === day(Date.now()) ? "today" : day(at) === day(Date.now() + 86400_000) ? "tomorrow" : f({ weekday: "short", day: "numeric", month: "short" }).format(at)}, ${f({ hour: "numeric", minute: "2-digit" }).format(at)} ${name}`;
-  };
+  const t = clockIn(zone), clock = (at) => `${t.day(at)}, ${t.time(at)}`;
   const list = accounts(machines);
   return page("Claude usage", `${nav(back("/"), vapid)}<h1>Claude usage left</h1>${list.map((u) => `<section class="tile use"><h2>${esc(u.name)}</h2>${u.limits.map((l) => `<div class="limit"><span class="acc"><span class="one">${limitName(l)}${l.of ? `, ${esc(l.of)} only` : ""}</span>${bar(l.left)}<b${l.left <= 20 ? ' class="low"' : ""}>${l.left}% left</b></span><small>Full again ${clock(l.resets)}</small></div>`).join("") || "<p>Not known yet. The limits were reset since the last look.</p>"}<small>Checked ${ago(u.at)}</small></section>`).join("") || '<p class="sum">Nothing here yet. Your laptop sends this every 2 minutes while the assistant runs.</p>'}`);
+}
+// Whether a check can be believed. A machine that is off, or has not sent for 15 minutes (an unchanged list comes every 10), knows nothing.
+export function checkState(c, machine, now = Date.now()) {
+  if (!machine.online || now - machine.sent > 900_000) return "unknown";
+  return c.problem ? "failed" : c.late > 0 && now > c.late && !c.running ? "late" : "ok";
+}
+const checksOf = (machines, now = Date.now()) => machines.flatMap((m) => (m.checks ?? []).map((c) => ({ c, m, state: checkState(c, m, now) })));
+const stopped = (x) => x.state === "late" || x.state === "failed";
+// One quiet line, a link to the page. On the home page it sits beside the dots, where a narrow screen drops some of the words (see CSS).
+export function checksLine(machines) {
+  const all = checksOf(machines), n = all.filter(stopped).length, some = (count) => `${count} ${count === 1 ? "check" : "checks"}`, word = (count) => `<span class="c">${count === 1 ? "check" : "checks"} </span>`;
+  if (!all.length) return "";
+  const [label, words] = n ? [`${some(n)} ${n === 1 ? "needs" : "need"} a look`, `${n} ${word(n)}<span class="look">${n === 1 ? "needs" : "need"} a look</span>`]
+    : all.some((x) => x.state === "unknown") ? ["Checks unknown", '<span class="u">Checks </span><span class="un">unknown</span>']
+    : [`${some(all.length)} on time`, `${all.length} ${word(all.length)}on time`];
+  return `<a class="checks-line${n ? " warn" : ""}" href="/checks" aria-label="${label}">${n ? icon("warn") : ""}<span>${words}</span></a>`;
+}
+const sentence = (s) => `${esc(String(s).replace(/[.\s]+$/, ""))}.`;
+// "tasks" holds the ids the board really has, so a link never leads nowhere.
+export function checksPage(machines, zone, vapid, tasks) {
+  const now = Date.now(), t = clockIn(zone), all = checksOf(machines, now);
+  const when = (at) => { const d = t.day(at); return d === "today" ? t.time(at) : /^(tomorrow|yesterday)$/.test(d) ? `${t.time(at)} ${d}` : `${t.time(at)} on ${d}`; };
+  const row = ({ c, state }) => {
+    const known = state !== "unknown", found = known && c.running ? "Running now" : c.ran ? c.found : "Not run yet";
+    const at = !c.ran ? "" : t.day(c.ran) === "today" ? t.short(c.ran) : t.day(c.ran) === "yesterday" ? "Yesterday" : t.date(c.ran);
+    const what = [c.reads, c.often].filter(Boolean).join(", "), next = known && c.next && !c.running ? ` ${c.next > now ? "Next" : "Due"} about ${when(c.next)}.` : "";
+    const more = [c.lives && sentence(c.lives), c.ran ? `Last ran ${when(c.ran)}.` : ""].filter(Boolean).join(" ");
+    return `<details class="check${known ? "" : " unknown"}"><summary><span class="words"><strong>${esc(c.name)}</strong>${c.task && c.ran && tasks.has(c.task) ? `<a class="found" href="/t/${esc(c.task)}" aria-label="Open the task: ${esc(found)}"><span>${esc(found)}</span></a>` : `<span class="found"><span>${esc(found)}</span></span>`}</span>${at ? `<time>${at}</time>` : ""}</summary><div class="told">${
+      what || next ? `<p>${what ? sentence(what[0].toUpperCase() + what.slice(1)) : ""}${next}</p>` : ""}${more ? `<p>${more}</p>` : ""}</div></details>`;
+  };
+  const block = ({ c, state }) => {
+    const why = state === "failed" ? `${sentence(c.problem)}${c.ran ? ` Last ran ${when(c.ran)}.` : ""}` : `Due ${when(c.next)} and it has not run.${c.why ? ` ${sentence(c.why)}` : ""}`;
+    return `<section class="check bad"><strong>${esc(c.name)}</strong><p>${why}</p>${c.chat && !/closed|not open/.test(c.problem) ? `<a href="https://claude.ai/code/${esc(c.chat)}">Open its session</a>` : '<a href="/chat">Ask Claude in Chat</a>'}</section>`;
+  };
+  const lost = machines.map((m) => {
+    const its = all.filter((x) => x.m === m && x.state === "unknown");
+    return its.length ? `<p class="lost">${m.online ? `No news from ${esc(m.name)} since ${when(m.sent)}.` : `${esc(m.name)} is offline, so this is not known. Last heard ${when(m.seen)}.`}</p>${its.map(row).join("")}` : "";
+  }).join("");
+  return page("Checks", `${nav(back("/"), vapid)}<h1>Checks</h1>${all.length ? all.filter(stopped).map(block).join("") + all.filter((x) => x.state === "ok").map(row).join("") + lost : '<p class="sum">Nothing here yet.</p>'}`);
 }
 // The three ways to look at it. The tiles come first; the others are a swipe or a dot away.
 function tilesView({ work, title, note, finished, today, later, machines, midnight, all }) {
@@ -423,6 +477,8 @@ function sessionsView({ work, title, note, finished, today, midnight, machines }
   return `<div class="head"><h2>${title}</h2>${moreOf(work, 12)}</div>${note ? `<p class="muted">${note}</p>` : ""}${work.slice(0, 12).map((w, n) => `<a class="row" href="${esc(w.href)}" data-row${drop(n && 40 - n)}>${badge(w.project || w.title)}<div><strong class="two">${esc(w.title)}</strong><p><span class="one">${esc(w.note)}</span>${w.at ? `<time>${ago(w.at)}</time>` : ""}</p></div></a>`).join("")}${machines[0]?.assistant ? `<a class="row" href="/chat"${drop(8)}>${badge(ASSISTANT)}<div><strong>${ASSISTANT}</strong><p><span class="one">${machines[0].assistant}</span></p></div></a>` : ""}${
     pic ? `<a class="hero" href="/t/${pic.id}">${picture(pic, 4)}<div class="fact">${icon("done")}<span class="one">${esc(pic.title || pic.id)}</span>${time(doneAt(pic))}</div></a>` : ""}${recent.filter((i) => i !== pic).map((i, n) => fact(i, pic || n ? 3 - n : 0)).join("")}${left > 0 ? `<a class="fact others" href="/all#lane3" data-drop="1">${left} more finished today</a>` : ""}`;
 }
+// The checks line shares the row of the dots, outside their nav and out of its flow, so the dots stay in the middle and nothing gets taller.
+const foot = (dots, line) => (line ? `<div class="foot">${dots}${line}</div>` : dots);
 // Shown when no question is open. "midnight" is when today began on the person's clock.
 export function homePage(items, { sent, vapid, machines = [], midnight = 0, done = items }) {
   const work = running(items, machines), finished = items.filter((i) => i.state === "done").sort(byDone);
@@ -430,7 +486,7 @@ export function homePage(items, { sent, vapid, machines = [], midnight = 0, done
   const about = { work, finished, machines, all: [...items.filter((i) => i.state !== "done"), ...done.filter((i) => i.state === "done")], midnight, today: done.filter((i) => i.state === "done" && doneToday(i, midnight)).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
     title: off ? "Laptop offline" : work.length ? `${work.length} ${work.length === 1 ? "session" : "sessions"} working` : "Nothing running", note: off ? `Last seen ${ago(machines[0].seen)}` : "" };
   const views = [["tiles", "Overview", tilesView], ["projects", "Projects", projectsView], ["sessions", "Sessions", sessionsView]];
-  return page("Tasks", `${nav('<a href="/all">Everything</a>', vapid, true, machines)}${toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div><nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>${chatBox("Ask for something")}`, { empty: true, count: waits.length });
+  return page("Tasks", `${nav('<a href="/all">Everything</a>', vapid, true, machines)}${toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div>${foot(`<nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>`, checksLine(machines))}${chatBox("Ask for something")}`, { empty: true, count: waits.length });
 }
 
 // The start of a message as plain text, for a quote.

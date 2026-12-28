@@ -13,7 +13,7 @@ const shown = (e) => {
 };
 // What the up and down arrows move through. An open list of sessions covers the page, so then it is that list.
 const rows = () => $$($(".machines")?.open ? ".machines>summary, .machines a[href]"
-  : ".views a[href], main>.yes>a[href], main>a.yes-more, .lane .card, .lane .yes>a, .lane summary, .machines>summary").filter(shown);
+  : ".views a[href], main>.yes>a[href], main>a.yes-more, .lane .card, .lane .yes>a, .lane summary, .machines>summary, .check>summary, .check.bad a[href]").filter(shown);
 // Only the answers of a question: never the box for a typed yes, and never its Send button.
 const answers = () => $$("form.answer button.opt").slice(0, 6);
 const scrollsSideways = (e) => { for (; e && e !== document.body; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX) && !e.matches(".views, .lanes")) return true; return false; };
