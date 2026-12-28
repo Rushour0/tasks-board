@@ -21,6 +21,7 @@ on your phone, so you can answer with a tap and the work carries on.
   them, and send them with one tap. Chat has to be on for Claude to pick them up.
 - **Send and carry on.** Your message shows the moment you send it. If the connection drops, it stays there with one tap to try again.
 - **Reply to one message.** Swipe a message in Chat to the right. On a computer, double-click it or press the up arrow in the empty box.
+- **Use the keyboard.** 1 to 6 answer a question, the arrows move, h, e and c open home, Everything and Chat, and ? lists the keys of the page you are on.
 - **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
   project at a time, or for every session with its latest note. At the bottom of Everything is a list of the open Claude sessions on your laptop (with Chat on).
 - **See how much Claude usage is left.** The home page and the top of every other page show it for each account. Tap it for every limit and when it is full again (with Chat on).
@@ -184,6 +185,8 @@ that nothing big is bright in dark mode, and that every corner is one of four si
 its answer, and `test/lanes.py` that Everything opens on a list with something in it, and
 `test/steady.py` that the assistant never looks closed.
 `test/reads.py` counts the rows each page reads from storage (start its board with `--var COUNT_READS:1`): the free plan stops at 5 million a day.
+`test/keys.py` tries every key and what must never be pressed by one, and `test/pick.py` the list of projects by
+keyboard, by tap and without scripts.
 They all need an
 empty board and run like `test/swipe.py`.
 
