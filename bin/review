@@ -27,8 +27,8 @@
                      All three also take a short video (mp4, mov, webm; 25 MB at most). Use one when movement is the point.
         --body-file is folded under Details. Show an image inside it with ![caption](name.png).
         --yes "Put the back button live"   for a release, a sent mail or a delete, on ask or task. A tap is never a yes for those. The
-                     board shows these exact words under "To say yes, type this in Chat" on the home page, on the task and above the box in Chat,
-                     until they are typed. The options are then only the other ways out: "Change something", "Not now". No --pick.
+                     board shows these exact words with a small box on the home page, on the task and in Chat. "yes" typed there, or the
+                     words typed in Chat, reach the assistant. The options are then only the other ways out: "Not now". No --pick.
   review wait ID [ID ...] [--timeout SECONDS]
         Block until one of them is answered, print the answer as JSON and mark it picked up.
         Run it in the background so the answer wakes your session. Exit 3 means timed out.

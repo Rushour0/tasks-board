@@ -103,7 +103,19 @@ export class Board extends DurableObject {
   // and does the work; this takes the request off the list, so that nobody types it twice.
   typedYes(text) {
     const plain = (t) => t.toLowerCase().replace(/["'“”‘’*.!]/g, "").replace(/\s+/g, " ").trim();
-    for (const i of this.list(0).filter((i) => needsYes(i) && plain(i.yes) === plain(text))) {
+    this.markTyped((i) => plain(i.yes) === plain(text));
+  }
+  // "yes" typed in the box of a card. It counts for the words that card showed and for nothing else: if they changed since, nothing happens.
+  // The assistant gets it with those words.
+  yes(id, words, word) {
+    const i = this.get(id);
+    if (!/^\s*yes[.!]?\s*$/i.test(word) || !i || !needsYes(i) || i.yes !== words) return false;
+    this.markTyped((o) => o.id === id);
+    this.say("you", `Yes: ${words}`, id);
+    return true;
+  }
+  markTyped(which) {
+    for (const i of this.list(0).filter((i) => needsYes(i) && which(i))) {
       const { id, state, version: _v, updated: _u, files: _f, back: _b, ...data } = i;
       this.save(id, state === "review" ? "building" : state, { ...data, typed: Date.now(), ...(state === "building" ? {} : { begun: Date.now() }) });
     }
@@ -520,6 +532,11 @@ async function handle(request, env, ctx) {
       await board.subscribe(endpoint);
       await board.opened(String(request.headers.get("user-agent") ?? ""));
       return json({ ok: true });
+    }
+    if (parts[0] === "yes" && request.method === "POST") {
+      const form = await request.formData(), f = (k) => String(form.get(k) ?? "");
+      if (!ID.test(f("id"))) return html("Not found", 404);
+      return go((await board.yes(f("id"), f("words"), f("word"))) ? "/chat" : `/t/${f("id")}`); // not taken: the task shows what it says now
     }
     if (parts[0] === "chat") {
       if (request.method === "POST") {

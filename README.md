@@ -139,8 +139,8 @@ whole conversation again.
 - Words you have not sent yet stay in that browser on that device, so a lost connection or a locked screen does not lose them.
 - A spoken message or answer is marked "Spoken". Claude expects misheard names in it, and it never counts as your yes to a push, deploy, sent
   mail or delete. Words from the mic on your keyboard look typed, and get no mark.
-- What waits for your typed yes shows under "To say yes, type this in Chat", with the exact words: on the home page, on the task and right
-  above the box in Chat. It goes away once you type them. Sessions set it with `review ask --yes "words"` or `review task --yes "words"`.
+- What waits for your typed yes shows its exact words with a small box, on the home page, on the task and in Chat. Type "yes" there and
+  tap Send. It counts for those words only. Sessions set it with `review ask --yes "words"` or `review task --yes "words"`.
 - No mic button? That browser has no speech recognition. The mic on your keyboard works everywhere.
 
 ## Before you turn on Chat
