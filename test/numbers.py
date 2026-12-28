@@ -35,7 +35,7 @@ def read(everything):
     ids = [re.findall(r'class="card [^"]*" href="(?:/t/)?([^"]+)"', l) for l in lanes]
     today = lanes[3].split('<h3>Earlier')[0]
     return tabs, lanes, ids, re.findall(r'class="card [^"]*" href="/t/([^"]+)"', today)
-def finished(home): return int(re.search(r"<b>(\d+)</b><small>finished today", home)[1])
+def finished(home): return int((re.search(r"<b>(\d+)</b> finished today", home) or [0, 0])[1])  # none finished: no row
 def sessions(home): m = re.search(r"(\d+) sessions? working", home); return int(m[1]) if m else 0
 
 

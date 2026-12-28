@@ -64,13 +64,13 @@ with sync_playwright() as p:
     g = phone(); g.goto(BASE + "/"); check("no reading: no line", not g.locator(".left-line").count())
     g.goto(BASE + "/usage"); check("and the page says why", "Nothing here yet" in g.locator("main").inner_text())
     personal, work = account("personal", ("session", "", 94, 4), ("week", "", 51, 27)), account("work", ("week", "", 12, 160), ("week", "Fable", 3, 160))
-    line = g.locator(".left-line"); words = lambda: " ".join(line.inner_text().split()).removeprefix("Claude usage "); ALL = "Left Personal 5 h 94% Week 51% Work Week 12%"
+    line = g.locator(".left-line"); words = lambda: " ".join(line.inner_text().split()).removeprefix("Claude usage left "); ALL = "Personal 5h 94% wk 51% Work wk 12%"
     report(personal, work, sessions=busy[:2]); g.goto(BASE + "/"); check("the home page shows both limits of both accounts, as Claude counts them", words() == ALL, words())
     check("little left is marked, the rest is not", g.locator(".left-line b.low").all_inner_texts() == ["12%"])
     for n in range(3):
         g.locator(".dots a").nth(n).tap(); g.wait_for_timeout(700); box = line.bounding_box(); check(f"home view {n + 1}: the line stays at the top", box["x"] >= 0 and box["y"] < 100 and box["height"] >= 32, box); OUT and g.screenshot(path=f"{OUT}/view-{n + 1}.png")
     line.tap(); g.wait_for_url("**/usage"); text = g.locator("main").inner_text()
-    check("a tap shows every limit and when it is full again", all(t in text for t in ("5 hours", "94% left", "51% left", "Week, Fable only", "3% left", "49% used. Full again tomorrow", "Checked")), text); OUT and g.screenshot(path=f"{OUT}/usage-page.png")
+    check("a tap shows every limit and when it is full again", all(t in text for t in ("5 hours", "94% left", "51% left", "Week, Fable only", "3% left", "Full again tomorrow", "Checked")), text); OUT and g.screenshot(path=f"{OUT}/usage-page.png")
     g_ = [x for x in g.locator(".use .gauge, .use .gauge i").evaluate_all("l => l.map(e => e.getBoundingClientRect().width)")]
     check("the bars there are as long as the numbers", abs(g_[1] / g_[0] - .94) < .02 and abs(g_[3] / g_[2] - .51) < .02, g_)
     api("PUT", "items/q", {"project": "Recipe site", "title": "Which colour?", "state": "review", "options": ["Blue", "Red"], "pick": 0, "why": "w", "silent": True})
@@ -80,7 +80,7 @@ with sync_playwright() as p:
     report(); g.goto(BASE + "/chat"); g.wait_for_timeout(300); check("Chat opened before the first reading: no line", not line.count())
     again = lambda: (g.evaluate("document.dispatchEvent(new Event('visibilitychange'))"), g.wait_for_timeout(900))
     report(personal, work); again(); check("it appears in an open Chat by itself", line.count() == 1 and words() == ALL, line.all_inner_texts())
-    report(account("personal", ("session", "", 90, 4), ("week", "", 50, 27)), work); again(); check("and follows the newest numbers", line.count() == 1 and "5 h 90% Week 50%" in words(), line.all_inner_texts()); report(personal, work, sessions=busy[:2])
+    report(account("personal", ("session", "", 90, 4), ("week", "", 50, 27)), work); again(); check("and follows the newest numbers", line.count() == 1 and "5h 90% wk 50%" in words(), line.all_inner_texts()); report(personal, work, sessions=busy[:2])
     api("DELETE", "items/q"); api("PUT", "items/y", {"project": "Recipe site", "title": "Put the menu live?", "state": "building", "yes": "Put the menu live", "silent": True})
     for w, h in ((390, 844), (390, 664), (320, 568)):
         f = phone(w, h); f.goto(BASE + "/"); f.wait_for_timeout(400); l = f.locator(".left-line"); check(f"{w} by {h}: a waiting yes does not push the numbers away", f.locator(".yes").count() > 0 and l.count() == 1 and l.is_visible() and l.bounding_box()["y"] < 100); OUT and f.screenshot(path=f"{OUT}/yes-{w}-{h}.png"); f.context.close()

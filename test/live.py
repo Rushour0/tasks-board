@@ -30,7 +30,7 @@ def laptop(*busy, ended=(), online=True):
 
 # (kind, title, time) for each line, top to bottom
 def rows(page):
-    tile = page[page.index('<div class="tile work">'):page.index("finished today")]
+    tile = page[page.index('<div class="tile work">'):page.index('<section class="projects"')]
     return [(k or "", re.sub(r"&#39;", "'", t), a) for k, t, a in re.findall(r'<a href="[^"]*"(?: class="(\w+)")?[^>]*><svg.*?</svg><span class="sr">[^<]*</span><span class="one">([^<]*)</span>(?:<time>([^<]*)</time>)?', tile)]
 
 

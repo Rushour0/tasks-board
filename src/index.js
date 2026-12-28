@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady } from "./pages.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 
 const device = (agent) => (/iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer");
@@ -194,7 +194,7 @@ export class Board extends DurableObject {
       // Right after a restart nobody has called yet: believe a list that is not old.
       const online = Date.now() - seen < 90_000 || (Date.now() - this.born < 90_000 && Date.now() - seen < 15 * 60_000);
       return { ...JSON.parse(r.data), seen, online };
-    }).sort((a, b) => b.online - a.online || b.seen - a.seen);
+    }).sort((a, b) => b.online - a.online || b.seen - a.seen).map((m, n) => steady(m, Boolean(this.busy), !n));
   }
   // What a phone should pop up now: questions first, then a chat reply. It asks after every push, so nothing is lost when two
   // arrive together; the service worker skips what it already showed.

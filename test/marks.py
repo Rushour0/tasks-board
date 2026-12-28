@@ -68,10 +68,10 @@ try:
         g.reload(); g.wait_for_timeout(600); check("also after a reload", not n.is_visible())
         g.goto(BASE + "/chat"); g.wait_for_timeout(700)
         lines = g.locator("#log .ev").all_inner_texts()
-        check("Chat has a line for each, after the message they followed", len(lines) == 3 and "Export a month" in lines[-1] and "cooking" in lines[0] and g.evaluate("document.querySelector('#log .msg').compareDocumentPosition(document.querySelector('#log .ev')) & 4") == 4, lines); shot(g, "chat")
+        check("Chat has one line with how many, after the message they followed", [" ".join(l.split()) for l in lines] == ["2 started 1 ended"] and g.evaluate("document.querySelector('#log .msg').compareDocumentPosition(document.querySelector('#log .ev')) & 4") == 4, lines); shot(g, "chat")
         for k in range(5): task(f"m{k}", "done", f"Small job {k}")
         g.wait_for_timeout(100); g.reload(); g.wait_for_timeout(600); lines = g.locator("#log .ev").all_inner_texts()
-        check("a busy stretch is three lines and a count", len(lines) == 4 and "5 more started or ended" in lines[0], lines)
+        check("a busy stretch is one line with how many", [" ".join(l.split()) for l in lines] == ["2 started 6 ended"], lines)
         check("new ones count again", n.get_attribute("aria-label") == "0 started, 5 ended since you last looked", n.get_attribute("aria-label"))
         task("q", "review", "Which colour?", options=["Red", "Blue"], pick=0, why="w")
         for w, h in ((320, 568), (390, 844)):

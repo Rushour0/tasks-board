@@ -37,7 +37,7 @@ nav{display:flex;justify-content:space-between;align-items:center;gap:12px;min-h
 nav a,nav button{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:none;background:none;border:0;padding:0;font:inherit;cursor:pointer}
 nav button{color:var(--go);font-weight:600}
 /* The pill is drawn a little smaller than the area that takes the tap. */
-nav a.back{position:relative;isolation:isolate;gap:2px;padding:0 16px 0 8px;color:var(--go);font-weight:600;font-size:16px}nav a.back::before{content:"";position:absolute;inset:4px 0;z-index:-1;border-radius:99px;background:var(--soft)}nav a.back:active::before{background:var(--line)}@media(hover:hover){nav a.back:hover::before{background:var(--line)}}
+nav a.back{position:relative;isolation:isolate;gap:2px;padding:0 16px 0 8px;color:var(--go);font-weight:600;font-size:16px}nav a.back::before{content:"";position:absolute;inset:4px 0;z-index:-1;border-radius:var(--r-l);background:var(--soft)}nav a.back:active::before{background:var(--line)}@media(hover:hover){nav a.back:hover::before{background:var(--line)}}
 .offer{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1.5px solid var(--go);border-radius:var(--r-m);padding:4px 14px;margin:6px 0;font-size:15px}.offer:not(:has(button:not([hidden]))){display:none}.offer button{min-height:44px;border:0;background:none;color:var(--go);font:600 15px system-ui;white-space:nowrap}
 .say{background:var(--soft);border-radius:var(--r-m);padding:12px 14px;font-size:15px}
 h1{font:650 29px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;letter-spacing:-.01em;margin:28px 0 12px;text-wrap:balance}
@@ -112,23 +112,23 @@ main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:0;z-index:
 .tabs a{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:start;padding-top:9px;gap:0 6px;min-height:58px;border-radius:var(--r-m);font-size:14px;text-align:center}.tabs .i{width:20px;height:20px}.tabs b{font-size:17px;line-height:20px;color:var(--ink)}.tabs span{grid-column:1/-1}
 .tabs a.on{background:var(--soft);color:var(--go);font-weight:600}
 .lanes{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -20px;padding:0 20px 20px;scroll-padding:20px;scrollbar-width:none;align-items:flex-start;flex:1}
-.only{margin:4px 0 8px}.only label{display:flex;align-items:center;gap:10px}.only label span{color:var(--muted);font-size:15px}.only select{flex:1;max-width:280px;min-height:46px;font:600 16px system-ui;color:inherit;background:var(--soft);border:0;border-radius:var(--r-m);padding:0 12px}
+.only{margin:4px 0 8px}.only label{display:flex;align-items:center;gap:10px}.only select{flex:1;max-width:280px;min-height:46px;font:600 16px system-ui;color:inherit;background:var(--soft);border:0;border-radius:var(--r-m);padding:0 12px}
 .older{border:0}.older[open]{display:grid;gap:10px}.older summary{justify-content:center;gap:8px}
 .views{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior:none;scrollbar-width:none;margin:0 -20px}
 /* A view never scrolls up and down: app.js leaves out what does not fit, and then marks it. Without room for even that, it scrolls. */
 .views>section{position:relative;container-type:size;flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden auto;padding:10px 20px 12px}.views>.fits{overflow:hidden}.head{display:flex;align-items:center;justify-content:space-between;gap:10px}.more-of{flex:none;display:flex;align-items:center;min-height:44px;margin:-8px 0;font-size:15px;font-weight:600}.views a{text-decoration:none}.views h2{margin:0}
 .views time{flex:none;font-size:15px;color:var(--muted);white-space:nowrap}.views .i{color:var(--go)}.one,.two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;min-width:0}.two{-webkit-line-clamp:2}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tile{display:flex;flex-direction:column;min-width:0;min-height:112px;border-radius:var(--r-l);padding:15px 16px;background:var(--soft);line-height:1.3}.tile b{font:650 34px/1 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;margin-bottom:6px}.tile b.long{font-size:22px;line-height:1.15}.tile small{font-size:15px;color:var(--muted)}
-.work{grid-column:1/-1;min-width:0;background:var(--live);color:var(--on-live);min-height:0}.work h2{color:var(--live-title);font:650 24px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}.work p{margin:4px 0 0}.work>a{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}.work .head{margin-bottom:10px}.work time{color:inherit}.work>a .one{flex:1}.work>a .i{flex:none;color:inherit;opacity:.6}.work>.new .one{font-weight:650}.work>:is(.new,.ended) .i{color:var(--live-title);opacity:1}.work>.ended>:is(.one,time){opacity:.72}.work>.ended .i path{stroke:var(--live)}
-.pic{grid-row:span 2;height:clamp(168px,42cqh,248px);padding:0;overflow:hidden}.pic img{flex:1;min-height:0;width:100%;object-fit:cover;object-position:top}.pic span{margin:10px 14px 13px;font-size:16px;font-weight:600}.fin,.grid:not(:has(>.later:not([hidden]))) .pic,.grid:not(:has(>.pic:not([hidden]))) .later{grid-column:1/-1}
-.day{display:block;margin-top:16px}.rail{display:block;position:relative;height:3px;margin:0 11px;border-radius:var(--r-xs);background:var(--line)}.rail i{position:absolute;top:50%;width:22px;height:22px;margin:-11px;border-radius:50%;background:var(--soft)}.rail .i{display:block;width:22px;height:22px}.rail .end path{stroke:var(--soft)}.day small{display:flex;justify-content:space-between;margin-top:13px;font-size:13px}
+.work{grid-column:1/-1;min-width:0;background:var(--live);color:var(--on-live);min-height:0}.work h2{color:var(--live-title);font:650 24px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}.work p{margin:4px 0 0}.work .sum-up b{font:inherit;font-weight:650}.work>a{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}.work .head{margin-bottom:10px}.work time{color:inherit}.work>a .one{flex:1}.work>a .i{flex:none;color:inherit;opacity:.6}.work>.new .one{font-weight:650}.work>:is(.new,.ended) .i{color:var(--live-title);opacity:1}.work>.ended>:is(.one,time){opacity:.72}.work>:is(.ended,.fin) .i path:last-child{stroke:var(--live)}
+.day{display:block;flex:0 0 100%;margin:4px 0 12px}.rail{display:block;position:relative;height:3px;margin:0 11px;border-radius:var(--r-xs);background:color-mix(in srgb,currentColor 25%,transparent)}.rail i{position:absolute;top:50%;width:22px;height:22px;margin:-11px;border-radius:50%;background:var(--live)}.rail .i{display:block;width:22px;height:22px}.rail .end path{stroke:var(--live)}.day small{display:flex;justify-content:space-between;margin-top:13px;font-size:13px}
+.work>.fin{flex-wrap:wrap;padding-top:10px}.work>.fin .rail .i{opacity:1;color:var(--live-title)}
 .use{grid-column:1/-1;min-height:0;gap:8px;color:inherit;text-decoration:none}section.use{margin:0 0 12px;gap:14px}.use h2{margin:0;font-size:20px}.acc{display:grid;grid-template-columns:88px 1fr auto;align-items:center;gap:12px;font-size:16px}.tile .acc b{margin:0;min-width:74px;text-align:right;font:600 15px/1.3 system-ui,sans-serif}.gauge{display:block;height:8px;border-radius:var(--r-xs);background:var(--line);overflow:hidden}.gauge i{display:block;height:100%;border-radius:var(--r-xs);background:var(--go)}.gauge.low i{background:var(--warn)}.use b.low{color:var(--warn)}.use .limit{display:grid;gap:5px}.use .limit .acc{grid-template-columns:1fr auto;gap:6px 12px}.use .limit .gauge{grid-area:2/1/auto/-1}.acc>small{grid-column:2/-1;text-align:right}
-nav:has(.left-line){flex-wrap:wrap;row-gap:0}nav .left-line{flex:0 0 100%;min-height:32px;flex-wrap:wrap;align-content:center;gap:0 12px;font-size:14px;white-space:nowrap}.left-line b{color:var(--ink);font-weight:600}.left-line b.low{color:var(--warn)}
+nav:has(.left-line){flex-wrap:wrap;row-gap:0}nav .left-line{flex:0 0 100%;min-height:32px;flex-wrap:wrap;align-content:center;gap:0 14px;font-size:13px;white-space:nowrap;color:var(--muted)}.left-line b{color:inherit;font-weight:600}.left-line b.low{color:var(--warn)}
 /* What waits for a typed yes. */
 .yes{flex:none;border:2px solid var(--go);border-radius:var(--r-m);padding:12px 14px;margin:4px 0 10px}.yes p{margin:0}.yes>a.two{margin:0 0 4px;text-decoration:none;color:var(--muted);font-size:15px;line-height:1.35}.yes .words{margin:0;overflow-wrap:anywhere;font-size:20px;line-height:1.3;font-weight:650;user-select:none;-webkit-user-select:none}.yes-box{display:flex;gap:8px;margin:10px 0 0}.word{flex:1;min-width:0;min-height:44px;font:inherit;font-size:16px;color:inherit;background:var(--soft);border:1.5px solid transparent;border-radius:var(--r-m);padding:0 14px}.yes-go{min-height:44px;font-family:inherit;font-weight:600;font-size:16px;line-height:1;color:var(--on-do);background:var(--do);border:0;border-radius:var(--r-m);padding:0 18px;cursor:pointer}
 #yes .yes{padding:8px 12px;margin:0 0 8px;border-width:1.5px}#yes .words{font-size:17px}#yes .words a{color:inherit;text-decoration:none}#yes .yes-box{margin-top:6px}.yes-more{display:flex;align-items:center;min-height:36px;color:var(--go);font-size:15px;font-weight:600;text-decoration:none}
 /* The other quiet marks (marks.js): the count in the bar with its list, the note above the box, and the circles. */
-.ev{display:flex;align-items:center;gap:10px;min-height:44px;text-decoration:none}.ev .i{flex:none;color:var(--go)}.ev .one{flex:1}.ev time{flex:none;font-size:14px;color:var(--muted)}#log .ev{min-height:32px;padding:0 4px;color:var(--muted);font-size:15px}#log .ev+.ev{margin-top:-8px}#log .ev.rest-of{justify-content:center;text-align:center;font-weight:600;color:var(--go)}
+.ev{display:flex;align-items:center;gap:10px;min-height:44px;text-decoration:none}.ev .i{flex:none;color:var(--go)}.ev .one{flex:1}.ev time{flex:none;font-size:14px;color:var(--muted)}#log .ev{min-height:32px;padding:0 4px;color:var(--muted);font-size:15px}#log .ev+.ev{margin-top:-8px}#log .ev.rest-of{justify-content:center;gap:16px}.rest-of span{display:inline-flex;align-items:center;gap:5px}.rest-of .i{width:18px;height:18px}#log .ev .i{color:inherit}
 nav .count{gap:8px;min-height:44px;font-weight:600}.count span{display:inline-flex;align-items:center;gap:3px}.count .i{width:20px;height:20px}.right:has(.count){gap:12px}nav>a{white-space:nowrap}@media (max-width:374px){.right:has(#bell:not([hidden])):has(.count:not([hidden])) .go:not(.off){font-size:0;gap:0}}
 dialog.sheet{width:100%;max-width:600px;height:fit-content;max-height:80dvh;margin:auto auto 0;padding:8px 20px max(20px,env(safe-area-inset-bottom));border-radius:var(--r-l) var(--r-l) 0 0;background:var(--bg);color:var(--ink);overflow:auto;overscroll-behavior:contain}dialog.sheet::backdrop{background:rgb(0 0 0/.5)}.sheet h2{margin:12px 0 2px;font-size:15px;color:var(--muted)}.sheet button{align-self:flex-end;min-height:44px;padding:0 0 0 20px;border:0;background:none;color:var(--go);font:600 16px system-ui;cursor:pointer}
 .talk{position:relative}.note{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);z-index:3;pointer-events:none;width:max-content;max-width:calc(100% - 40px);padding:0 18px 0 10px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--bg);box-shadow:0 4px 18px rgb(0 0 0/.25);font-size:15px;animation:note 4s both}.note time{display:none}@keyframes note{0%,100%{opacity:0}8%,88%{opacity:1}}
@@ -147,10 +147,10 @@ ${Array.from({ length: 8 }, (_, n) => `.projects:has(#p${n}:checked) #panel${n}{
 @container (max-height:300px){.circles span{display:none}.circles :is(label,a){width:44px}.circles i{width:40px;height:40px;font-size:15px}.circles .dot{top:20px;height:20px;font-size:12px}.circles .dot .i{width:16px;height:16px}.now h2{-webkit-line-clamp:1}}
 .dots{display:flex;justify-content:center;min-height:0}.dots a{display:grid;place-items:center;width:34px;min-height:36px}.dots a::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.4}.dots a[aria-current]::before{background:var(--go);opacity:1}
 .sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
-.lane{flex:0 0 100%;scroll-snap-align:start;display:grid;gap:10px}.lane h2{display:flex;align-items:center;gap:8px;margin:8px 0 2px}.lane.ask h2,.lane.working h2{color:var(--go)}.lane h3{display:flex;gap:8px;margin:10px 0 0;font-size:15px;font-weight:600}.lane h3:first-of-type{margin-top:0}.lane h3 span{color:var(--muted);font-weight:400}
+.lane{flex:0 0 100%;scroll-snap-align:start;display:grid;gap:10px}.lane h2{display:none;align-items:center;gap:8px;margin:8px 0 2px}.lane.ask h2,.lane.working h2{color:var(--go)}.lane h3{display:flex;gap:8px;margin:10px 0 0;font-size:15px;font-weight:600}.lane h3:first-of-type{margin-top:0}.lane h3 span{color:var(--muted);font-weight:400}
 .card{display:grid;gap:8px;padding:14px 16px;border-radius:var(--r-m);background:var(--soft);text-decoration:none;font-size:16px}.card strong{font-weight:600;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .card.review{background:none;border:2px solid var(--go)}.card .ans{font-weight:500}.card .ans>span{-webkit-line-clamp:1}
-@media (min-width:1000px){.lane{flex:1 1 0}.tabs{display:none}}
+@media (min-width:1000px){.lane{flex:1 1 0}.lane h2{display:flex}.tabs{display:none}}
 form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.wide .talk{max-width:600px;margin-bottom:14px}.rest .talk{margin-top:28px;text-align:left}
 :is(.chat,[data-empty]) main{padding-bottom:0}[data-empty] main{height:100dvh}html:has([data-empty]){overscroll-behavior:none}#log{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px 0}
 /* Chat opens at the newest message, so its bar stays on the screen: the way back is always there. */
@@ -282,7 +282,7 @@ function lanes(all, work, only, midnight, off) {
   for (const i of all) if (i.project && i.state !== "done") count[i.project] = (count[i.project] ?? 0) + 1;
   const names = [...new Set(all.map((i) => i.project).filter(Boolean))].sort((a, b) => (count[b] ?? 0) - (count[a] ?? 0) || a.localeCompare(b));
   const mine = (l) => (only ? l.filter((i) => i.project === only) : l);
-  const filter = names.length > 1 ? `<form class="only" action="/all"><label><span>Project</span><select name="project"><option value="">All projects</option>${names.map((n) => `<option${n === only ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label><noscript><button>Show</button></noscript></form>` : "";
+  const filter = names.length > 1 ? `<form class="only" action="/all"><label><select name="project" aria-label="Project"><option value="">All projects</option>${names.map((n) => `<option${n === only ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label><noscript><button>Show</button></noscript></form>` : "";
   const l = sort(mine(all), mine(work), midnight);
   const none = (text) => `<p class="muted">${text}</p>`;
   const cards = (list) => list.slice(0, SHOWN).map(card).join("") + (list.length > SHOWN ? `<details class="older"><summary>${list.length - SHOWN} more</summary>${list.slice(SHOWN, LISTED).map(card).join("")}${list.length > LISTED ? none(`Only the last ${LISTED} are listed.`) : ""}</details>` : "");
@@ -295,18 +295,22 @@ function lanes(all, work, only, midnight, off) {
   return `${filter}<nav class="tabs" style="--n:${LANES.length}" aria-label="Lanes">${LANES.map(([k, name], n) => `<a href="#lane${n}">${icon(k)}<b>${show[k][0]}</b><span>${name}</span></a>`).join("")}</nav>
 <div class="lanes">${LANES.map(([k, name], n) => `<section id="lane${n}" class="lane ${k}"><h2>${icon(k)}${name}</h2>${show[k][1]}</section>`).join("")}</div>`;
 }
+// The assistant starts for a message and leaves after its reply, so in a list of sessions it would come and go all day. It is there as long
+// as a laptop is online: one steady row for the whole board (here), and never a session that started, works or ended.
+const ASSISTANT = "Tasks chat";
+export const steady = (m, answering = false, here = true) => ({ ...m, assistant: !here ? "" : !m.online ? "Laptop offline" : answering ? "Answering" : "Ready", sessions: m.sessions.filter((s) => s.name !== ASSISTANT), ended: m.ended.filter((s) => s.name !== ASSISTANT) });
 // The open Claude sessions, machine by machine. Only to look at.
 function machinesFold(machines, items) {
   if (!machines.length) return "";
   const task = (name) => items.find((i) => i.state === "building" && i.session === name)?.title;
   const row = (s, m) => {
     const state = !m.online ? "" : s.busy ? "Busy" : s.waiting ? "Waiting" : "Idle";
-    const facts = [state, s.background ? "in the background" : "open terminal", s.account, s.ours && "started from Chat"].filter(Boolean).join(", ");
-    return `<li><div>${project(s.project)}<strong>${esc(s.name)}</strong>${m.online && s.busy && task(s.name) ? `<span>On: ${esc(task(s.name))}</span>` : ""}<span>${esc(facts[0].toUpperCase() + facts.slice(1))}. Opened ${ago(s.started)}.${s.chat ? "" : " Only on the machine itself."}</span></div>${s.chat ? `<a href="https://claude.ai/code/${s.chat}">Open chat</a>` : ""}</li>`;
+    const facts = [state, s.account].filter(Boolean).join(", ");
+    return `<li><div>${project(s.project)}<strong>${esc(s.name)}</strong>${m.online && s.busy && task(s.name) ? `<span>On: ${esc(task(s.name))}</span>` : ""}<span>${facts ? `${esc(facts[0].toUpperCase() + facts.slice(1))}. ` : ""}Opened ${ago(s.started)}</span></div>${s.chat ? `<a href="https://claude.ai/code/${s.chat}">Open chat</a>` : ""}</li>`;
   };
-  const open = machines.filter((m) => m.online).reduce((n, m) => n + m.sessions.length, 0);
+  const open = machines.filter((m) => m.online).reduce((n, m) => n + m.sessions.length + (m.assistant ? 1 : 0), 0);
   return `<details class="machines"><summary><span>Sessions</span><span class="n">${open} open</span></summary><div class="list">${machines.map((m) => `<section${m.online ? "" : ' class="asleep"'}><h2>${esc(m.name)}<small>${m.online ? `Online, updated ${ago(m.seen)}` : `Asleep or offline. This is from ${ago(m.seen)}.`}</small></h2>
-${m.sessions.length ? `<ul>${m.sessions.toSorted((a, b) => b.busy - a.busy || b.started - a.started).map((s) => row(s, m)).join("")}</ul>` : `<p class="muted">No open sessions.</p>`}${m.ended.length ? `<h3>Started from Chat, now closed</h3><ul>${m.ended.map((s) => `<li><div><strong>${esc(s.name)}</strong><span>Closed ${ago(s.ended)}</span></div></li>`).join("")}</ul>` : ""}</section>`).join("")}</div></details>`;
+${m.assistant ? `<ul><li><div><strong>${ASSISTANT}</strong><span>${m.assistant}</span></div><a href="/chat">Open chat</a></li></ul>` : ""}${m.sessions.length ? `<ul>${m.sessions.toSorted((a, b) => b.busy - a.busy || b.started - a.started).map((s) => row(s, m)).join("")}</ul>` : (m.assistant ? "" : `<p class="muted">No open sessions.</p>`)}${m.ended.length ? `<h3>Started from Chat, now closed</h3><ul>${m.ended.map((s) => `<li><div><strong>${esc(s.name)}</strong><span>Closed ${ago(s.ended)}</span></div></li>`).join("")}</ul>` : ""}</section>`).join("")}</div></details>`;
 }
 export function allPage(items, vapid, only, machines = [], { midnight = 0 } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
@@ -379,7 +383,7 @@ export function usageLine(machines) {
   const list = accounts(machines).map((u) => ({ ...u, limits: u.limits.filter((l) => !l.of).sort((a, b) => a.kind.localeCompare(b.kind)) })).filter((u) => u.limits.length).slice(0, 3);
   if (!list.length) return "";
   const at = Math.min(...list.map((u) => u.at));
-  return `<a class="left-line" href="/usage"><span class="sr">Claude usage</span><span>Left</span>${list.map((u) => `<span>${esc(u.name)} ${u.limits.map((l) => `${l.kind === "session" ? "5 h" : "Week"} <b${l.left <= 20 ? ' class="low"' : ""}>${l.left}%</b>`).join(" ")}</span>`).join("")}${Date.now() - at > 3600_000 ? `<span>${ago(at)}</span>` : ""}</a>`;
+  return `<a class="left-line" href="/usage"><span class="sr">Claude usage left</span>${list.map((u) => `<span>${esc(u.name)} ${u.limits.map((l) => `${l.kind === "session" ? "5h" : "wk"} <b${l.left <= 20 ? ' class="low"' : ""}>${l.left}%</b>`).join(" ")}</span>`).join("")}${Date.now() - at > 3600_000 ? `<span>${ago(at)}</span>` : ""}</a>`;
 }
 export function usagePage(machines, zone, vapid) {
   const clock = (at) => {
@@ -388,15 +392,12 @@ export function usagePage(machines, zone, vapid) {
     return `${day(at) === day(Date.now()) ? "today" : day(at) === day(Date.now() + 86400_000) ? "tomorrow" : f({ weekday: "short", day: "numeric", month: "short" }).format(at)}, ${f({ hour: "numeric", minute: "2-digit" }).format(at)} ${name}`;
   };
   const list = accounts(machines);
-  return page("Claude usage", `${nav(back("/"), vapid)}<h1>Claude usage left</h1>${list.map((u) => `<section class="tile use"><h2>${esc(u.name)}</h2>${u.limits.map((l) => `<div class="limit"><span class="acc"><span class="one">${limitName(l)}${l.of ? `, ${esc(l.of)} only` : ""}</span>${bar(l.left)}<b${l.left <= 20 ? ' class="low"' : ""}>${l.left}% left</b></span><small>${100 - l.left}% used. Full again ${clock(l.resets)}</small></div>`).join("") || "<p>Not known yet. The limits were reset since the last look.</p>"}<small>Checked ${ago(u.at)}</small></section>`).join("") || '<p class="sum">Nothing here yet. Your laptop sends this every 2 minutes while the assistant runs.</p>'}`);
+  return page("Claude usage", `${nav(back("/"), vapid)}<h1>Claude usage left</h1>${list.map((u) => `<section class="tile use"><h2>${esc(u.name)}</h2>${u.limits.map((l) => `<div class="limit"><span class="acc"><span class="one">${limitName(l)}${l.of ? `, ${esc(l.of)} only` : ""}</span>${bar(l.left)}<b${l.left <= 20 ? ' class="low"' : ""}>${l.left}% left</b></span><small>Full again ${clock(l.resets)}</small></div>`).join("") || "<p>Not known yet. The limits were reset since the last look.</p>"}<small>Checked ${ago(u.at)}</small></section>`).join("") || '<p class="sum">Nothing here yet. Your laptop sends this every 2 minutes while the assistant runs.</p>'}`);
 }
 // The three ways to look at it. The tiles come first; the others are a swipe or a dot away.
 function tilesView({ work, title, note, finished, today, later, machines, midnight, all }) {
-  const list = liveList(work, finished, machines);
-  const pic = finished.slice(0, 6).find(pictureOf), at = later?.back.replace(/^at /, "") ?? "";
-  return `<div class="grid"><div class="tile work"><div class="head"><h2>${title}</h2>${moreOf(work, list.shown)}</div>${note ? `<p>${note}</p>` : ""}${list.html}</div><a class="tile fin" href="/all#lane3"><b>${today}</b><small>finished today</small>${dayLine(marks(all, machines), midnight)}</a>${
-    pic ? `<a class="tile pic" href="/t/${pic.id}"${drop(3)}>${picture(pic)}<span class="two">${esc(pic.title || pic.id)}</span></a>` : ""}${
-    later ? `<a class="tile later" href="/t/${later.id}"${drop(23)}><b${at.length > 5 ? ' class="long"' : ""}>${esc(at[0].toUpperCase() + at.slice(1))}</b><small class="two">${esc(later.title || later.id)}</small></a>` : ""}</div>`;
+  const list = liveList(work, finished, machines), day = dayLine(marks(all, machines), midnight);
+  return `<div class="grid"><div class="tile work"><div class="head"><h2>${title}</h2>${moreOf(work, list.shown)}</div>${note ? `<p>${note}</p>` : ""}${list.html}${later ? `<a class="sum-up set" href="/t/${later.id}"${drop(23)}>${icon("next")}<span class="one">${esc(later.title || later.id)}</span><time>${esc(later.back.replace(/^at /, ""))}</time></a>` : ""}${today || day ? `<a class="sum-up fin" href="/all#lane3"${drop(13)}>${icon("done")}<span class="one"><b>${today}</b> finished today</span>${day}</a>` : ""}</div></div>`;
 }
 function projectsView({ work, finished }) {
   const names = [...new Set([...work, ...finished].map((i) => i.project).filter(Boolean))].slice(0, 8);
@@ -406,9 +407,9 @@ function projectsView({ work, finished }) {
     return `<div class="panel" id="panel${n}" style="--h:${hue(p)}">${now.slice(0, 3).map((w, k) => `<a class="now" href="${esc(w.href)}"${drop(k && 6 - k)}><span class="status building">${icon("working")}Working${w.at ? `, ${ago(w.at)}` : ""}</span><h2 class="two">${esc(w.title)}</h2>${w.note ? `<p class="two"${drop(9)}>${esc(w.note)}</p>` : ""}</a>`).join("") || `<div class="now"><h2>Nothing running</h2></div>`}${done.map((i, k) => fact(i, 7 - k * 3)).join("")}<a class="fact others" href="/all?project=${encodeURIComponent(p)}" data-drop="8">All of ${esc(p)}</a>${pic ? `<a class="look" href="/t/${pic.id}" aria-label="${esc(pic.title || pic.id)}" data-drop="6">${picture(pic)}</a>` : ""}</div>`;
   }).join("")}`;
 }
-function sessionsView({ work, title, note, finished, today, midnight }) {
+function sessionsView({ work, title, note, finished, today, midnight, machines }) {
   const recent = finished.slice(0, 3), pic = recent.find(pictureOf), left = today - recent.filter((i) => doneToday(i, midnight)).length;
-  return `<div class="head"><h2>${title}</h2>${moreOf(work, 12)}</div>${note ? `<p class="muted">${note}</p>` : ""}${work.slice(0, 12).map((w, n) => `<a class="row" href="${esc(w.href)}" data-row${drop(n && 40 - n)}>${badge(w.project || w.title)}<div><strong class="two">${esc(w.title)}</strong><p><span class="one">${esc(w.note)}</span>${w.at ? `<time>${ago(w.at)}</time>` : ""}</p></div></a>`).join("")}${
+  return `<div class="head"><h2>${title}</h2>${moreOf(work, 12)}</div>${note ? `<p class="muted">${note}</p>` : ""}${work.slice(0, 12).map((w, n) => `<a class="row" href="${esc(w.href)}" data-row${drop(n && 40 - n)}>${badge(w.project || w.title)}<div><strong class="two">${esc(w.title)}</strong><p><span class="one">${esc(w.note)}</span>${w.at ? `<time>${ago(w.at)}</time>` : ""}</p></div></a>`).join("")}${machines[0]?.assistant ? `<a class="row" href="/chat"${drop(8)}>${badge(ASSISTANT)}<div><strong>${ASSISTANT}</strong><p><span class="one">${machines[0].assistant}</span></p></div></a>` : ""}${
     pic ? `<a class="hero" href="/t/${pic.id}">${picture(pic, 4)}<div class="fact">${icon("done")}<span class="one">${esc(pic.title || pic.id)}</span>${time(doneAt(pic))}</div></a>` : ""}${recent.filter((i) => i !== pic).map((i, n) => fact(i, pic || n ? 3 - n : 0)).join("")}${left > 0 ? `<a class="fact others" href="/all#lane3" data-drop="1">${left} more finished today</a>` : ""}`;
 }
 // Shown when no question is open. "midnight" is when today began on the person's clock.
@@ -423,8 +424,12 @@ export function homePage(items, { sent, vapid, machines = [], midnight = 0, done
 
 // The start of a message as plain text, for a quote.
 const snippet = (text) => text.replace(/\]\([^)]*\)|^\s*[-#>]+ |[*_`#[]/gm, "").replace(/\s+/g, " ").trim().slice(0, 160);
-// The marks between two messages: the last three, and how many more.
-const between = (list) => (list.length > 3 ? `<a class="ev rest-of" href="/all">${list.length - 3} more started or ended</a>` : "") + list.slice(-3).map(markLine).join("");
+// The marks between two messages, on one line: what it was, or how many.
+const between = (list) => {
+  if (list.length < 2) return list.map(markLine).join("");
+  const n = (kind, word) => { const c = list.filter((m) => m.kind === kind).length; return c ? `<span>${icon(kind === "end" ? "done" : "run")}${c} ${word}</span>` : ""; };
+  return `<a class="ev rest-of" href="/all">${n("start", "started")}${n("end", "ended")}</a>`;
+};
 export function chatLog({ list, about, waiting, busy, awake, marks = [] }) {
   const old = marks.toReversed(), until = (at, from) => between(old.filter((m) => m.at >= from && m.at < at));
   return `<div id="log" data-waiting="${waiting ? 1 : ""}">${list.length ? "" : `<div class="rest"><h1>What do you need?</h1><p class="sum">Ask anything, or describe some work and I'll start a session for it.</p></div>`}${list.map((m, n) => `${n ? until(m.at, list[n - 1].at) : ""}<div class="msg ${m.who}" id="m${m.id}" data-id="${m.id}" data-text="${esc(snippet(m.text))}"${m.cid ? ` data-cid="${m.cid}"` : ""}>${m.about && m.who === "you" ? `<a class="ref" href="/t/${m.about}">${esc(about[m.about])}</a>` : ""}${m.quote ? `<a class="q" href="#m${m.quote.id}"><b>${m.quote.who === "agent" ? "Claude" : "You"}</b><span>${esc(snippet(m.quote.text))}</span></a>` : ""}${m.spoken ? `<span class="ref">${icon("mic")}Spoken</span>` : ""}${m.who === "you" ? esc(m.text).replaceAll("\n", "<br>") : markdown(m.text, "none")}</div>`).join("")}${list.length ? until(Infinity, list.at(-1).at) : ""}${
@@ -445,7 +450,7 @@ function answerCard(i) {
 }
 
 export function itemPage(i, { arrived = false, evening = true, open = [], all = [], machines = [], midnight = 0, sent = null, vapid = "", error = "", note = "" } = {}) {
-  const asking = i.state === "review";
+  const asking = i.state === "review", deciding = asking || needsYes(i);
   // A swipe moves to the neighbour in the same lane, in the order the lane shows.
   const { yes, ask, working, next: waiting, done } = sort(all, running(all, machines), midnight);
   const lane = [[...yes, ...ask], working.filter((o) => o.id), ...[waiting, done].map((g) => g.flatMap(([, l]) => l))].find((l) => l.some((o) => o.id === i.id)) ?? [];
@@ -470,8 +475,8 @@ ${speakBox(`<textarea name="note" rows="1" maxlength="5000" aria-label="Your own
   const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
   return page(i.title || i.id, `${nav(back(asking ? "/all" : "/"), vapid, false, machines)}${toast(sent)}
-<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${factsBox(i.facts)}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${talk}${next}${form}
-<div class="folds">${fold(asking ? "Tell me more" : "Details", (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length });
+<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${deciding ? factsBox(i.facts) : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${talk}${next}${form}
+<div class="folds">${fold(asking ? "Tell me more" : "Details", (deciding ? "" : factsBox(i.facts)) + (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length });
 }
 
 export const downPage = (answering, note, at) => page("Board is paused", `<h1>The board is paused until ${at}</h1>
