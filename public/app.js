@@ -189,6 +189,9 @@ if (lanes) {
   };
   lanes.addEventListener("scroll", mark, { passive: true });
   tabs.forEach((t, n) => t.addEventListener("click", (e) => { e.preventDefault(); lanes.scrollTo({ left: all[n].offsetLeft - all[0].offsetLeft, behavior: "smooth" }); scrollTo({ top: 0 }); }));
+  // Nothing in the first list: open on the first one that holds something. A link to one list, or a place the browser put back, stays.
+  const full = tabs.findIndex((t) => t.querySelector("b").textContent !== "0");
+  if (full > 0 && !location.hash && !lanes.scrollLeft) lanes.scrollTo({ left: all[full].offsetLeft - all[0].offsetLeft, behavior: "instant" });
   mark();
 }
 

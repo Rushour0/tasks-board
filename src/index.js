@@ -249,8 +249,12 @@ export class Board extends DurableObject {
   // Fields the caller leaves out keep their old value. Answers can only come from answer().
   put(id, input) {
     const old = this.get(id);
+    // Sent again after a lost connection: it was already saved, and an answer may have come in since. Changing nothing keeps that answer.
+    const once = /^[A-Za-z0-9-]{8,64}$/.exec(input.try ?? "")?.[0];
+    if (once && old?.tries?.includes(once)) return { item: old, asked: false };
     const data = { history: old?.history ?? [], answer: old?.answer ?? null, created: old?.created ?? Date.now() };
     for (const k of ["title", "summary", "body", "project", "session", "chat", "why", "research"]) data[k] = String(input[k] ?? old?.[k] ?? "");
+    data.tries = [...(old?.tries ?? []), ...(once ? [once] : [])].slice(-10);
     data.options = (input.options ?? old?.options ?? []).map(String).slice(0, 6);
     const pick = input.pick === undefined && !input.options ? old?.pick : input.pick;
     data.pick = Number.isInteger(pick) && pick >= 0 && pick < data.options.length ? pick : null;

@@ -40,7 +40,10 @@ def check(name, ok):
 
 
 def cli(*a, stdin=None):
-    return subprocess.run([CLI, *a], input=stdin, capture_output=True, text=True, env={**os.environ, "REVIEW_BOARD_URL": BASE, "REVIEW_SILENT": "1"})
+    r = subprocess.run([CLI, *a], input=stdin, capture_output=True, text=True, env={**os.environ, "REVIEW_BOARD_URL": BASE, "REVIEW_SILENT": "1"})
+    if "could not reach" in r.stderr:  # say so here, not as a puzzling failure ten steps later
+        raise SystemExit(f"The connection failed at: review {' '.join(a[:2])}\n{r.stderr}")
+    return r
 
 
 check("board is locked", http("GET", "/")[0] == 401)

@@ -48,7 +48,7 @@ Use an existing name when one fits: `review projects` lists them.
 IDs are lowercase letters, digits and dashes. Asking again with the same ID updates the item
 and asks for a new answer. Never put secrets or customer personal data on the board.
 """
-import argparse, json, os, re, subprocess, sys, time, urllib.error, urllib.request
+import argparse, json, os, re, subprocess, sys, time, urllib.error, urllib.request, uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -59,6 +59,8 @@ SECRET = re.compile(r"sk-ant-|sk-proj-|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30
 
 
 def call(method, path, data=None, raw=None, path_=None):
+    if method == "PUT" and data is not None:
+        data = {**data, "try": str(uuid.uuid4())}  # the same on every repeat, so the board saves it once and a late repeat cannot undo an answer
     body = raw if raw is not None else (json.dumps(data).encode() if data is not None else None)
     req = urllib.request.Request(f"{BASE}/api/{path_ or ('items' + path if method != 'POST' else path)}", data=body, method=method, headers={
         "Authorization": "Bearer " + (CONF / "publish.key").read_text().strip(),
