@@ -57,7 +57,7 @@ async function look() {
   const list = r?.ok && !r.redirected && new DOMParser().parseFromString(await r.text(), "text/html").querySelector("#marks");
   if (list) { all = [...list.children]; if (!sheet.open) draw(); note(); }
   clearTimeout(timer);
-  timer = setTimeout(look, 20_000);
+  timer = setTimeout(look, 5000);
 }
 if (bar) {
   bar.prepend(button);

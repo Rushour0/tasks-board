@@ -154,7 +154,7 @@ if (chatting) {
     if (document.visibilityState !== "visible") return;
     await load();
     clearTimeout(timer);
-    timer = setTimeout(loop, log.dataset.waiting ? 3000 : 20000);
+    timer = setTimeout(loop, log.dataset.waiting ? 2000 : 5000);
   };
   const out = outbox.sender((arrived) => { draw(); if (arrived) loop(); });
   document.addEventListener("visibilitychange", loop);
