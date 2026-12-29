@@ -17,7 +17,7 @@ on your phone, so you can answer with a tap and the work carries on.
   wrong and how to undo it. Failed tests and any risk that is not low stand out. Anything the session did not check says so.
 - **See everything in one place.** Tasks is one list: what needs you, what's being worked on, what's waiting, what's done and the open
   sessions, for all your projects. Home, Tasks and Chat are in a bar at the bottom of a phone, at the
-  same place on every page.
+  same place on every page. On a laptop they are at the top, and every page keeps to one column under them.
 - **Answer without leaving the list.** A tap on a row opens the task over the list, on a laptop beside it. What waits for a typed yes
   can only be opened from there.
 - **Compare before you choose.** When a question shows how something looks now and how it could look, the two
@@ -30,7 +30,7 @@ on your phone, so you can answer with a tap and the work carries on.
 - **Send and carry on.** Your message shows the moment you send it. If the connection drops, it stays there with one tap to try again.
 - **Reply to one message.** Swipe a message in Chat to the right. On a computer, double-click it or press the up arrow in the empty box.
 - **Use the keyboard.** 1 to 6 answer a question, the arrows move, / goes to the text box, v starts and stops the voice, u adds a file, h, e and c open Home,
-  Tasks and Chat. With a mouse each key stands in a small box on what it presses, and ? lists them all.
+  Tasks and Chat. ? lists them all.
 - **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
   project at a time, or for every session with its latest note. At the end of Tasks is a list of the open Claude sessions on your laptop (with Chat on).
 - **Know that your loops still run.** One line says your checks are on time, or how many need a look (with Chat on).
@@ -38,7 +38,7 @@ on your phone, so you can answer with a tap and the work carries on.
 
 | One question | Tasks | Chat |
 |---|---|---|
-| <img src="docs/question.png" width="240" alt="A question with a suggested answer"> | <img src="docs/board.png" width="240" alt="Lists of what needs you, what is being worked on, what waits and what is done"> | <img src="docs/chat.png" width="240" alt="A chat message that started new work"> |
+| <img src="docs/question.png" width="240" alt="A question with a suggested answer"> | <img src="docs/board.png" width="240" alt="One list of what needs you, what is being worked on, what waits and what is done"> | <img src="docs/chat.png" width="240" alt="A chat message that started new work"> |
 
 ## Install
 

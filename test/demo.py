@@ -36,14 +36,17 @@ Object.assign(d.style,{position:'fixed',zIndex:9999,width:'44px',height:'44px',m
 document.documentElement.append(d);const m=e=>{const t=e.touches[0];if(t){d.style.left=t.clientX+'px';d.style.top=t.clientY+'px';d.style.opacity=1}};
 addEventListener('touchstart',m,{capture:true,passive:true});addEventListener('touchmove',m,{capture:true,passive:true});addEventListener('touchend',()=>d.style.opacity=0,{capture:true,passive:true})})"""
 
+# A phone with popups already on: a headless browser cannot turn them on, and would show the row that offers it.
+POPUPS_ON = """addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='.offer,#bell{display:none!important}';document.head.append(s)})"""
+
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chromium-headless-shell")
     tmp = tempfile.mkdtemp()
     ck = {"name": "board", "value": COOKIE, "url": BASE}
     c = b.new_context(viewport={"width": W, "height": HT}, has_touch=True, is_mobile=True, record_video_dir=tmp, record_video_size={"width": W, "height": HT})
-    c.add_cookies([ck]); c.add_init_script(FINGER)
+    c.add_cookies([ck]); c.add_init_script(FINGER); c.add_init_script(POPUPS_ON)
     still = b.new_context(viewport={"width": W, "height": HT}, has_touch=True, is_mobile=True, device_scale_factor=2)
-    still.add_cookies([ck]); s = still.new_page()
+    still.add_cookies([ck]); still.add_init_script(POPUPS_ON); s = still.new_page()
     g = c.new_page(); x = c.new_cdp_session(g)
     api("GET", "messages?after=0")  # the laptop is on
     hold = lambda sec: g.wait_for_timeout(sec * 1000)
