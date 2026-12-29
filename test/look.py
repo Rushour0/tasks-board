@@ -88,9 +88,9 @@ try:
             g.goto(BASE + "/")
             for n, v in enumerate(("tiles", "projects", "sessions")):
                 g.evaluate("n => { const v = document.querySelector('.views'); v.scrollTo({ left: n * v.clientWidth, behavior: 'instant' }); }", n); look(v)
-            g.goto(BASE + "/all"); scheme == "dark" and check("dark: every project colour can be read", not g.evaluate(HUES), g.evaluate(HUES)); g.reload(); g.evaluate("document.querySelector('.machines').open = true"); look("everything")
+            g.goto(BASE + "/all"); look("everything")
             api("PUT", "items/ask", ask); [api("PUT", f"items/ask/files/{f}.png", raw=png()) for f in ("now", "next")]
-            g.goto(BASE + "/t/ask"); g.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)"); look("question")
+            g.goto(BASE + "/t/ask"); scheme == "dark" and check("dark: every project colour can be read", not g.evaluate(HUES), g.evaluate(HUES)); g.reload(); g.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)"); look("question")
             g.locator(".opt.pick").tap(); g.wait_for_url("**/?sent=*"); g.goto(BASE + "/t/ask"); look("answered question"); api("DELETE", "items/ask")
             if scheme == "dark":
                 g.goto(BASE + "/chat"); g.fill(".talk textarea", "Add a print button"); g.tap(".send"); g.wait_for_timeout(500)

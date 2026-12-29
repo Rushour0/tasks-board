@@ -11,9 +11,8 @@ const shown = (e) => {
   const r = e.getBoundingClientRect(), middle = r.left + r.width / 2; // a view or a list that is swiped away is not on show
   return r.width > 0 && middle > 0 && middle < innerWidth;
 };
-// What the up and down arrows move through. An open list of sessions covers the page, so then it is that list.
-const rows = () => $$($(".machines")?.open ? ".machines>summary, .machines a[href]"
-  : ".views a[href], main>.yes>a[href], main>a.yes-more, .lane .card, .lane .yes>a, .lane summary, .machines>summary, .check>summary, .check.bad a[href]").filter(shown);
+// What the up and down arrows move through.
+const rows = () => $$(".views a[href], main>.yes>a[href], main>a.yes-more, .lane .card, .lane .yes>a, .lane summary, .machines li>a, .machines summary, .check>summary, .check.bad a[href]").filter(shown);
 // Only the answers of a question: never the box for a typed yes, and never its Send button.
 const answers = () => $$("form.answer button.opt[name=choice]").slice(0, 6);
 // The box to write in, with its voice and file buttons: a message, or the person's own answer. Nothing here sends it.
@@ -40,7 +39,7 @@ function keyList() {
   if (voice()) add(["v"], "Speak, and stop");
   if (upload()) add(["u"], "Add a picture or file");
   for (const [key, [path, name]] of Object.entries(PAGES)) if (here !== path) add([key], name);
-  if ($("nav a.back") || up()) add(["Esc"], "Close, or go back"); else if ($(".machines, .toast")) add(["Esc"], "Close");
+  if ($("nav a.back") || up()) add(["Esc"], "Close, or go back"); else if ($(".toast")) add(["Esc"], "Close");
   add(["?"], "This list");
   return out;
 }
@@ -112,11 +111,12 @@ function press(e) {
     return;
   }
   if (key in MOVES) {
-    const list = rows(), i = list.indexOf(at), row = list[i < 0 ? 0 : i + MOVES[key]];
+    // With nothing focused the arrows start at the first row in view: a link may have opened the page halfway down the list.
+    const list = rows(), i = list.indexOf(at), row = i < 0 ? (scrollY && list.find((r) => r.getBoundingClientRect().top >= 40)) || list[0] : list[i + MOVES[key]];
     if (!row) return; // past the end the arrow scrolls the page, as usual
     e.preventDefault();
     row.focus({ preventScroll: true, focusVisible: true });
-    if (!row.closest(".machines>summary")) row.scrollIntoView({ block: "nearest", inline: "nearest" }); // that one never leaves the screen
+    row.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 }
 addEventListener("keydown", press);

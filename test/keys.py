@@ -251,7 +251,7 @@ try:
             seen = []
             for k in range(len(cards)):
                 press("ArrowDown", wait=30); seen.append(focus())
-                over = g.evaluate("(a => { const r = a.getBoundingClientRect(); return [r.top + 6, r.bottom - 6].map(y => [y, document.elementFromPoint(r.left + r.width / 2, y)]).filter(([, e]) => !a.contains(e)).map(([y, e]) => `${Math.round(y)} ${e?.closest('.tabs, .machines, nav')?.className} ${Math.round(r.top)}-${Math.round(r.bottom)} scroll ${Math.round(scrollY)}`); })(document.activeElement)")
+                over = g.evaluate("(a => { const r = a.getBoundingClientRect(); return [r.top + 6, r.bottom - 6].map(y => [y, document.elementFromPoint(r.left + r.width / 2, y)]).filter(([, e]) => !a.contains(e)).map(([y, e]) => `${Math.round(y)} ${e?.closest('.gh, .tabbar, nav')?.className} ${Math.round(r.top)}-${Math.round(r.bottom)} scroll ${Math.round(scrollY)}`); })(document.activeElement)")
                 if over: seen.append(f"covered {over}")
             check(f"{w}: down goes through the cards on show, none covered", cards and seen == cards and g.evaluate("getComputedStyle(document.activeElement).outlineStyle") != "none", (cards, seen))
             check(f"{w}: the ring is inside the card", g.evaluate("parseFloat(getComputedStyle(document.activeElement).outlineOffset)") < 0)
@@ -260,10 +260,8 @@ try:
         go("/all"); press("?"); keys = listed()
         check("Everything: its keys", keys == ["↑ ↓ k j: Move", "Enter: Open", "/: Go to Chat", "h: Home", "c: Chat", "Esc: Close, or go back", "?: This list"], keys); press("Escape", wait=400)
         check("that Esc only closed the list", here() == "/all", here())
-        g.focus(".machines>summary"); press("Enter"); check("Enter opens the sessions", g.locator(".machines[open]").count() == 1)
-        press("ArrowDown"); one = focus(); press("ArrowDown"); check("then the arrows go through them", one == "/chat" and focus().startswith("https://claude.ai/code/"), (one, focus()))
-        press("?"); press("Escape"); check("Esc closes the list of keys first", not g.locator(".keys").count() and g.locator(".machines[open]").count() == 1)
-        press("Escape"); check("then the sessions", not g.locator(".machines[open]").count() and here() == "/all" and focus() == "SUMMARY.", (here(), focus()))
+        g.focus(".machines li>a"); one = focus(); press("ArrowDown"); check("the sessions are the end of the list, and the arrows go through them", one == "/chat" and focus().startswith("https://claude.ai/code/"), (one, focus()))
+        press("?"); press("Escape"); check("Esc closes the list of keys first", not g.locator(".keys").count() and here() == "/all")
         press("Escape", wait=500); check("then goes back", here() == "/", here())
         go("/all"); g.focus(".picker [role=combobox]"); press("Enter"); press("h", "e", "c", "1", "?")
         check("over the open project list the page keys wait", here() == "/all" and not g.locator(".keys").count() and g.locator("[aria-expanded=true]").count() == 1, here())

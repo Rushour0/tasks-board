@@ -133,18 +133,21 @@ body:has(.tabbar) main .talk{bottom:var(--tb);padding-bottom:10px}
 body:has(textarea:focus,.word:focus){--tb:0px;transition:none}body:has(textarea:focus,.word:focus) .tabbar{visibility:hidden;transition:none}
 }
 /* Always in view at the bottom of the screen. It keeps its own room on the page, so it covers nothing, and opens upwards. */
-main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:var(--tb,0px);z-index:3;margin:18px -20px 0;padding:0 20px env(safe-area-inset-bottom);background:var(--bg)}
-.machines .list{max-height:60dvh;overflow-y:auto;overscroll-behavior:contain;margin:0 -20px;padding:0 20px 14px}.machines[open]{box-shadow:0 -6px 24px rgb(0 0 0/.14)}main:has(textarea:focus) .machines{position:static}
-.machines .n{margin-left:auto;margin-right:10px;font-size:15px}.machines h2{display:grid;margin:14px 0 6px}.machines small,.machines li span:not(.proj){color:var(--muted);font-size:14px;font-weight:400}.machines h3{font-size:15px;color:var(--muted);margin:14px 0 4px}
-.machines ul{list-style:none;margin:0;padding:0}.machines li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid var(--line)}.machines li div{display:grid;justify-items:start;gap:2px;min-width:0}.machines li strong{font-weight:600}.machines li a{flex:none;text-decoration:none;display:flex;align-items:center;min-height:44px;color:var(--go);font-weight:600;font-size:15px}:where(.asleep li){opacity:.6}
-@media (min-width:1000px){.machines ul{display:grid;grid-template-columns:repeat(3,1fr);gap:0 24px}}
 .right{display:flex;gap:18px;white-space:nowrap}nav .go{gap:6px;color:var(--go);font-weight:600}.nextq{margin-top:12px;min-height:50px;text-align:center;text-decoration:none}
-.wide main{max-width:1320px}.tabs{position:sticky;top:0;z-index:2;background:var(--bg);display:grid;align-items:stretch;grid-template-columns:repeat(var(--n),1fr);gap:6px;padding:8px 0;margin-bottom:6px}
-.tabs a{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:start;padding-top:9px;gap:0 6px;min-height:58px;border-radius:var(--r-m);font-size:14px;text-align:center}.tabs .i{width:20px;height:20px}.tabs b{font-size:17px;line-height:20px;color:var(--ink)}.tabs span{grid-column:1/-1}
-.tabs a.on{background:var(--soft);color:var(--go);font-weight:600}
-.lanes{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -20px;padding:0 20px 20px;scroll-padding:20px;scrollbar-width:none;align-items:flex-start;flex:1}
-.only{margin:4px 0 8px}.only label{display:flex;align-items:center;gap:10px}.only select{flex:1;max-width:280px;min-height:46px;font:600 16px system-ui;color:inherit;background:var(--soft);border:0;border-radius:var(--r-m);padding:0 12px}
-.parked{border-top:1px solid var(--line)}.parked[open]{display:grid;gap:10px}.parked summary{font-size:15px;font-weight:600;color:var(--ink)}.parked b{margin-left:8px;color:var(--muted);font-weight:400}.older{border:0}.older[open]{display:grid;gap:10px}.older summary{justify-content:center;gap:8px}
+.wide main{max-width:700px;margin-left:max(0px,calc(50vw - 610px))}
+/* The list of tasks: one dense column, a mark for the state, few lines. The headings stay while their rows pass under them. */
+.calm{padding-bottom:20px}.lane,.machines{margin-top:12px}.calm>:first-child{margin-top:0}
+.gh{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;background:var(--bg)}.gh h2{margin:0;font-size:13px;font-weight:600;color:var(--muted)}.gh h2 b,.older summary b{margin-left:6px;font-weight:500}
+.calm .none{margin:0;padding:10px 0;font-size:15px;color:var(--muted)}.calm .yes{margin:4px 0 8px}
+.card,.machines li>*{display:flex;align-items:center;gap:12px;min-height:48px;margin:0 -10px;padding:0 10px;border-radius:var(--r-s);font-size:16px;text-decoration:none}
+a.card:active,.machines li>a:active{background:var(--soft)}@media(hover:hover){a.card:hover,.machines li>a:hover{background:var(--soft)}}
+.card>.i,.machines li .i{flex:none;width:18px;height:18px;color:var(--muted)}.lane:is(.ask,.working) .card>.i,.machines .busy .i{color:var(--go)}
+.calm .t{flex:1;min-width:0}.calm .t>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.card strong{font-weight:400}.card small,.machines li span span{font-size:13px;color:var(--muted)}
+.lane.ask .card{align-items:flex-start;padding-block:13px}.lane.ask .card strong{font-weight:650;line-height:21px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.lane.ask .card>.i{margin-top:1.5px}.lane.ask .card :is(.tag,time){line-height:21px}
+.card .tag{flex:none;min-width:22px;text-align:right;font-size:12px;font-weight:600;color:var(--muted)}.card time{flex:none;min-width:46px;text-align:right;font-size:13px;color:var(--muted);white-space:nowrap}
+.older{border:0}.older summary{justify-content:flex-start;gap:8px}.older summary::after,.older[open]>summary::after{content:"";width:6px;height:6px;margin-top:-4px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.older[open]>summary::after{margin-top:2px;transform:rotate(225deg)}.calm .older summary{min-height:48px;padding-left:30px;font-size:14px;color:var(--muted)}
+.only{margin:0}.only select{min-height:44px;max-width:220px;border:0;background:none;color:var(--muted);font:500 13px system-ui}.only .picker{flex:none;max-width:220px}.only .picker>button{min-height:44px;justify-content:flex-end;gap:8px;padding:0 0 0 8px;background:none;color:var(--muted);font:500 13px system-ui}.only .picker [role=listbox]{left:auto;right:0}
+.machines section.asleep li{opacity:.6}.machines h3{display:grid;margin:8px 0 2px;font-size:15px}.machines h3 small{font-size:13px;font-weight:400;color:var(--muted)}.machines ul{list-style:none;margin:0;padding:0}.machines li span span{line-height:1.4}.machines li>*{padding-block:6px}
 .views{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior:none;scrollbar-width:none;margin:0 -20px}
 /* A view never scrolls up and down: app.js leaves out what does not fit, and then marks it. Without room for even that, it scrolls. */
 .views>section{position:relative;container-type:size;flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden auto;padding:10px 20px 12px}.views>.fits{overflow:hidden}.head{display:flex;align-items:center;justify-content:space-between;gap:10px}.more-of{flex:none;display:flex;align-items:center;min-height:44px;margin:-8px 0;font-size:15px;font-weight:600}.views a{text-decoration:none}.views h2{margin:0}
@@ -193,10 +196,6 @@ nav .checks-line{flex:0 0 100%}@media (min-width:700px){nav:has(.checks-line) .l
 .check.bad{border-left:2px solid var(--warn);padding:2px 0 0 12px;margin:0 0 14px}.check.bad p{margin:0;font-size:15px}.check.bad a{display:inline-flex;align-items:center;min-height:44px;color:var(--go);font-weight:600;font-size:15px;text-decoration:none}
 .check.unknown{opacity:.65}.lost{margin:16px 0 8px;color:var(--muted);font-size:15px}
 .sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
-.lane{flex:0 0 100%;scroll-snap-align:start;display:grid;align-content:start;gap:10px}.parked+.parked{margin-top:-10px}.lane h2{display:none;align-items:center;gap:8px;margin:8px 0 2px}.lane.ask h2,.lane.working h2{color:var(--go)}.lane h3{display:flex;gap:8px;margin:10px 0 0;font-size:15px;font-weight:600}.lane h3:first-of-type{margin-top:0}.lane h3 span{color:var(--muted);font-weight:400}
-.card{display:grid;gap:8px;padding:14px 16px;border-radius:var(--r-m);background:var(--soft);text-decoration:none;font-size:16px}.card strong{font-weight:600;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-.card.review{background:none;border:2px solid var(--go)}.card .ans{font-weight:500}.card .ans>span{-webkit-line-clamp:1}
-@media (min-width:1000px){.lane{flex:1 1 0}.lane h2{display:flex}.tabs{display:none}}
 form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.wide .talk{max-width:600px;margin-bottom:14px}.rest .talk{margin-top:28px;text-align:left}
 :is(.chat,[data-empty]) main{padding-bottom:0}[data-empty] main{height:100dvh}html:has([data-empty]){overscroll-behavior:none}#log{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px 0}
 /* Chat opens at the newest message, so its bar stays on the screen: the way back is always there. */
@@ -223,10 +222,10 @@ form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.wide .talk{max-widt
 .own>.key{box-sizing:border-box;width:22px;margin:0 12px 16px -42px;pointer-events:none}.own>textarea:is(:focus,:not(:placeholder-shown))+.key,.live>.key{display:none}.own button .key{color:inherit}.clip:has(.key){width:auto;gap:6px;padding:0 6px}
 .step,.all-keys{padding:0;border:0;background:none;color:var(--muted);cursor:pointer}.step{min-width:28px;min-height:28px}.all-keys{min-height:44px;font:500 15px/1 inherit}.all-keys .key{margin:0 6px 0 0}.sides{margin-left:auto}.from:has(.sides){display:flex;align-items:center;margin-bottom:-10px}.sides{display:flex;gap:0;margin-right:-4px}.from:has(.sides) .proj{margin:0;padding:0}.dots .step{display:grid;place-items:center}
 /* Focus that stays whole and can be seen: inside where a box cuts its edges, and in a colour that shows on green and black. */
-.card:focus-visible,.older summary:focus-visible,.shots a:focus-visible,.panel .look:focus-visible,.circles a:focus-visible{outline-offset:-3px}.card.review:focus-visible{outline-offset:-7px}
+.card:focus-visible,.machines li>a:focus-visible,.older summary:focus-visible,.shots a:focus-visible,.panel .look:focus-visible,.circles a:focus-visible{outline-offset:-3px}
+/* A focused row is scrolled clear of the heading that sticks to the top and the bar at the bottom. */
+html:has(.calm){scroll-padding:48px 0 8px}@media (max-width:699px){html:has(.calm){scroll-padding-bottom:64px}}
 .sheet button:focus-visible{border-radius:var(--r-s)}.work a:focus-visible{outline-color:var(--on-live)}.msg.you a:focus-visible{outline-color:var(--on-do)}dialog:not(.sheet) :focus-visible{outline-color:#fff;outline-offset:-3px}
-/* A focused card is scrolled clear of the tabs that stick to the top and the sessions that stick to the bottom. */
-html:has(.lanes){scroll-padding:84px 0 90px}@media (max-width:699px){html:has(.lanes){scroll-padding-bottom:143px}}
 /* A small phone: the words in the empty box stay on one line beside the buttons. */
 @media (max-width:374px){.own{gap:4px}.own textarea{padding-left:10px;padding-right:10px}.own:not(.live) .mic{min-width:44px;padding:0 10px}.own .send{padding:0 10px}.own .clip{margin:0 -6px}.with .own textarea{padding-left:8px;padding-right:6px}.with .own .send{padding:0 8px}}
 /* Pictures and files (files.js): the button, the row above the box, and how a message shows them. */
@@ -367,11 +366,8 @@ export function yesBar(items) {
   const list = oldest(items), i = list[0];
   return `<div id="yes">${i ? `<div class="yes"><p class="words"><a href="/t/${i.id}">${esc(i.yes)}</a></p>${yesBox(i, ' form="yes-form"')}</div>` : ""}${list.length > 1 ? `<a class="yes-more" href="/all">${list.length - 1} more waiting for a typed yes</a>` : ""}</div>`;
 }
-// Side by side: swipe on a phone, all four at once on a wide screen.
-const card = (i) => `<a class="card ${i.back ? "queued" : i.state}" href="${esc(i.href ?? `/t/${i.id}`)}">${project(i.project)}<strong>${esc(i.title || i.id)}</strong>${i.answer && i.state !== "review" ? `<span class="ans">${icon("tick")}<span>${esc(said(i.answer))}</span></span>` : ""}${i.back ? `<span class="ans">${icon("next")}<span>Back ${esc(i.back)}</span></span>` : ""}</a>`;
-const SHOWN = 6;
-const LANES = [["ask", "Needs you"], ["working", "Working"], ["next", "Waiting"], ["done", "Done"]];
-const LISTED = 1000; // cards in one group
+const LISTED = 1000; // rows in one group
+const SHOWN_DONE = 4; // finished today, before the fold
 // When a task was finished. One from before the board kept that time (finished) counts as today's only if it was also made today: its last
 // change may be a later edit, and then nobody knows the day. "finishedBy" is its last change before such an edit.
 const doneAt = (i) => i.finished ?? i.finishedBy ?? i.updated;
@@ -391,45 +387,57 @@ function sort(items, work, midnight) {
     done: [["Today", done.filter((i) => doneToday(i, midnight))], ["Earlier", done.filter((i) => !doneToday(i, midnight))]],
   };
 }
-function lanes(all, work, only, midnight, off) {
+// One row: a mark for where it stands (and a word for it, for a screen reader), the title, the project's two letters and how long ago.
+const MARKS = { review: ["ask", "Needs you"], answered: ["sent", "Sent"], building: ["working", "Started"], queued: ["next", "Next"], done: ["done", "Done"] };
+const card = (i, { word, why = "" } = {}) => {
+  const state = i.back ? "queued" : i.state, [mark, name] = MARKS[state] ?? MARKS.queued;
+  return `<a class="card ${state}" href="${esc(i.href ?? `/t/${i.id}`)}">${icon(mark)}<span class="sr">${word ?? name}: </span><span class="t"><strong>${esc(i.title || i.id)}</strong>${why && `<small>${esc(why)}</small>`}</span><span class="tag">${i.project ? `<span aria-hidden="true">${esc(initials(i.project))}</span><span class="sr">${esc(i.project)}</span>` : ""}</span>${time(state === "done" ? doneAt(i) : i.updated) || "<time></time>"}</a>`;
+};
+const why = (i) => (i.back ? `Back ${i.back}` : i.wait === "hold" ? "On hold" : i.wait ? `Waits for ${i.wait}` : "");
+const heading = (name, n, extra = "") => `<div class="gh"><h2>${name}<b>${n}</b></h2>${extra}</div>`;
+const fold = (words, inner) => `<details class="older"><summary>${words}</summary>${inner}</details>`;
+// One list: what needs the person, what is being worked on, what waits and what is done. The ids are what links from elsewhere land on.
+function taskList(all, work, only, midnight, off) {
   const count = {};
   for (const i of all) if (i.project && i.state !== "done") count[i.project] = (count[i.project] ?? 0) + 1;
   const names = [...new Set(all.map((i) => i.project).filter(Boolean))].sort((a, b) => (count[b] ?? 0) - (count[a] ?? 0) || a.localeCompare(b));
   const mine = (l) => (only ? l.filter((i) => i.project === only) : l);
   const filter = names.length > 1 ? `<form class="only" action="/all"><label><select name="project" aria-label="Project" data-pick><option value="">All projects</option>${names.map((n) => `<option${n === only ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label><noscript><button>Show</button></noscript></form>` : "";
   const l = sort(mine(all), mine(work), midnight);
-  const none = (text) => `<p class="muted">${text}</p>`;
-  const cards = (list) => list.slice(0, SHOWN).map(card).join("") + (list.length > SHOWN ? `<details class="older"><summary>${list.length - SHOWN} more</summary>${list.slice(SHOWN, LISTED).map(card).join("")}${list.length > LISTED ? none(`Only the last ${LISTED} are listed.`) : ""}</details>` : "");
-  const groups = (all, empty) => { const some = all.filter(([, list]) => list.length); return [some.reduce((n, [, list, folded]) => n + (folded ? 0 : list.length), 0), some.map(([name, list, folded]) => (folded ? `<details class="parked"><summary><span>${name}<b>${list.length}</b></span></summary>${cards(list)}</details>` : `<h3>${name}<span>${list.length}</span></h3>${cards(list)}`)).join("") || none(empty)]; };
-  const show = {
-    ask: [l.yes.length + l.ask.length, l.yes.map((i) => yesCard(i)).join("") + cards(l.ask) || none("Nothing needs you.")],
-    working: [l.working.length, cards(l.working) || none(off ? "Laptop offline." : "Nothing is being worked on.")],
-    next: groups(l.next, "Nothing is waiting."), done: groups(l.done, "Nothing is finished yet."),
-  };
-  return `${filter}<nav class="tabs" style="--n:${LANES.length}" aria-label="Lanes">${LANES.map(([k, name], n) => `<a href="#lane${n}">${icon(k)}<b>${show[k][0]}</b><span>${name}</span></a>`).join("")}</nav>
-<div class="lanes">${LANES.map(([k, name], n) => `<section id="lane${n}" class="lane ${k}"><h2>${icon(k)}${name}</h2>${show[k][1]}</section>`).join("")}</div>`;
+  const none = (text) => `<p class="none">${text}</p>`;
+  const rows = (list, more = () => ({})) => list.slice(0, LISTED).map((i) => card(i, more(i))).join("") + (list.length > LISTED ? none(`Only the last ${LISTED} are listed.`) : "");
+  // A folded group is left out of the count: nothing in it moves until someone else does, or the person says so.
+  const waiting = l.next.filter(([, , folded]) => !folded).flatMap(([, list]) => list), parked = l.next.filter(([, , folded]) => folded).flatMap(([, list]) => list);
+  const [[, today], [, earlier]] = l.done;
+  const parts = [
+    ["ask", "Needs you", l.yes.length + l.ask.length, l.yes.map((i) => yesCard(i)).join("") + rows(l.ask) || none("Nothing needs you."), filter],
+    ["working", "Working", l.working.length, rows(l.working, () => ({ word: "Working" })) || none(off ? "Laptop offline." : "Nothing is being worked on.")],
+    ["next", "Waiting", waiting.length, rows(waiting) + (parked.length ? fold(`${parked.length} on hold${parked.some((i) => i.back) ? ", for later" : ""} or waiting for someone`, rows(parked, (i) => ({ why: why(i) }))) : "") || none("Nothing is waiting.")],
+    ["done", today.length ? "Done today" : "Done", today.length, rows(today.slice(0, SHOWN_DONE)) + (today.length > SHOWN_DONE ? fold(`${today.length - SHOWN_DONE} more`, rows(today.slice(SHOWN_DONE))) : "") + (earlier.length ? fold(`Earlier<b>${earlier.length}</b>`, rows(earlier)) : "") || none("Nothing is finished yet.")],
+  ];
+  return parts.map(([k, name, n, body, extra], at) => `<section id="lane${at}" class="lane ${k}">${heading(name, n, extra)}${body}</section>`).join("");
 }
 // The assistant starts for a message and leaves after its reply, so in a list of sessions it would come and go all day. It is there as long
 // as a laptop is online: one steady row for the whole board (here), and never a session that started, works or ended.
 const ASSISTANT = "Tasks chat";
 export const steady = (m, answering = false, here = true) => ({ ...m, assistant: !here ? "" : !m.online ? "Laptop offline" : answering ? "Answering" : "Ready", sessions: m.sessions.filter((s) => s.name !== ASSISTANT), ended: m.ended.filter((s) => s.name !== ASSISTANT) });
-// The open Claude sessions, machine by machine. Only to look at.
-function machinesFold(machines, items) {
+// The open Claude sessions, machine by machine, at the end of the list. Only to look at.
+function sessionRows(machines, items) {
   if (!machines.length) return "";
   const task = (name) => items.find((i) => i.state === "building" && i.session === name)?.title;
+  const line = (mark, body, href, busy) => `<li${busy ? ' class="busy"' : ""}>${href ? `<a href="${href}">` : "<div>"}${icon(mark)}<span class="t">${body}</span>${href ? "</a>" : "</div>"}</li>`;
   const row = (s, m) => {
-    const state = !m.online ? "" : s.busy ? "Busy" : s.waiting ? "Waiting" : "Idle";
-    const facts = [state, s.account].filter(Boolean).join(", ");
-    return `<li><div>${project(s.project)}<strong>${esc(s.name)}</strong>${m.online && s.busy && task(s.name) ? `<span>On: ${esc(task(s.name))}</span>` : ""}<span>${facts ? `${esc(facts[0].toUpperCase() + facts.slice(1))}. ` : ""}Opened ${ago(s.started)}</span></div>${s.chat ? `<a href="https://claude.ai/code/${s.chat}">Open chat</a>` : ""}</li>`;
+    const state = !m.online ? "" : s.busy ? "Busy" : s.waiting ? "Waiting" : "Idle", facts = [state, s.account].filter(Boolean).join(", "), busy = m.online && s.busy;
+    return line(busy ? "working" : "todo", `<strong>${esc(s.name)}</strong>${busy && task(s.name) ? `<span>On: ${esc(task(s.name))}</span>` : ""}<span>${facts ? `${esc(facts[0].toUpperCase() + facts.slice(1))}. ` : ""}Opened ${ago(s.started)}</span>`, s.chat ? `https://claude.ai/code/${s.chat}` : "", busy);
   };
   const open = machines.filter((m) => m.online).reduce((n, m) => n + m.sessions.length + (m.assistant ? 1 : 0), 0);
-  return `<details class="machines"><summary><span>Sessions</span><span class="n">${open} open</span></summary><div class="list">${machines.map((m) => `<section${m.online ? "" : ' class="asleep"'}><h2>${esc(m.name)}<small>${m.online ? `Online, updated ${ago(m.seen)}` : `Asleep or offline. This is from ${ago(m.seen)}.`}</small></h2>
-${m.assistant ? `<ul><li><div><strong>${ASSISTANT}</strong><span>${m.assistant}</span></div><a href="/chat">Open chat</a></li></ul>` : ""}${m.sessions.length ? `<ul>${m.sessions.toSorted((a, b) => b.busy - a.busy || b.started - a.started).map((s) => row(s, m)).join("")}</ul>` : (m.assistant ? "" : `<p class="muted">No open sessions.</p>`)}${m.ended.length ? `<h3>Started from Chat, now closed</h3><ul>${m.ended.map((s) => `<li><div><strong>${esc(s.name)}</strong><span>Closed ${ago(s.ended)}</span></div></li>`).join("")}</ul>` : ""}</section>`).join("")}</div></details>`;
+  return `<section class="machines">${heading("Sessions", `${open} open`)}${machines.map((m) => `<section${m.online ? "" : ' class="asleep"'}><h3>${esc(m.name)}<small>${m.online ? `Online, updated ${ago(m.seen)}` : `Asleep or offline. This is from ${ago(m.seen)}.`}</small></h3>
+<ul>${m.assistant ? line("chat", `<strong>${ASSISTANT}</strong><span>${m.assistant}</span>`, "/chat") : ""}${m.sessions.toSorted((a, b) => b.busy - a.busy || b.started - a.started).map((s) => row(s, m)).join("")}</ul>${m.assistant || m.sessions.length ? "" : `<p class="none">No open sessions.</p>`}${m.ended.length ? fold("Started from Chat, now closed", `<ul>${m.ended.map((s) => line("done", `<strong>${esc(s.name)}</strong><span>Closed ${ago(s.ended)}</span>`)).join("")}</ul>`) : ""}</section>`).join("")}</section>`;
 }
 export function allPage(items, vapid, only, machines = [], { midnight = 0 } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
-  return page("Everything", nav("", vapid, true, machines, checksLine(machines), { here: "/all", needs: needsCount(items) }) + lanes(items, running(items, machines), only, midnight, isOff(machines)) + (only ? "" : machinesFold(machines, items)), { count: needsCount(items), wide: true });
+  return page("Everything", nav("", vapid, true, machines, checksLine(machines), { here: "/all", needs: needsCount(items) }) + `<h1 class="sr">Tasks</h1><div class="calm">${taskList(items, running(items, machines), only, midnight, isOff(machines))}${only ? "" : sessionRows(machines, items)}</div>`, { count: needsCount(items), wide: true });
 }
 const isOff = (machines) => machines.length > 0 && !machines.some((m) => m.online);
 // What is running now: the busy sessions, each with its newest task. A task can say Working long after its session stopped, so the

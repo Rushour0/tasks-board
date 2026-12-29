@@ -42,7 +42,7 @@ if (note) {
   // On the document, so it has its turn before the page's own Esc (keys.js), which goes back.
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || !note.isConnected) return;
-    if (document.activeElement?.matches("input, textarea, select") || document.querySelector("dialog[open], .machines[open], [aria-expanded=true]")) return;
+    if (document.activeElement?.matches("input, textarea, select") || document.querySelector("dialog[open], [aria-expanded=true]")) return;
     e.preventDefault();
     away();
   });

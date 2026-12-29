@@ -1,4 +1,4 @@
-"""Everything opens on a list with something in it. Needs an empty local board.
+"""Tasks opens on the first screen with something in it, and a link to one group lands there. Needs an empty local board.
 Usage: BASE=http://localhost:8799 uv run --with playwright==1.58.0 python test/lanes.py"""
 import glob, hashlib, hmac, json, os, urllib.request
 from pathlib import Path
@@ -29,22 +29,19 @@ with sync_playwright() as p:
         c = b.new_context(viewport={"width": w, "height": h}, has_touch=True, is_mobile=True)
         c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}])
         g = c.new_page()
-        def seen(path, reload=False):
+        def seen(path):  # the groups with a row on the first screen
             g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(300)
-            inside = g.evaluate("[...document.querySelectorAll('.lane')].findIndex((l) => { const r = l.getBoundingClientRect(); return r.left >= 0 && r.left < innerWidth / 2; })")
-            return inside, g.locator(".tabs a.on span").text_content()
-        check(f"{w}: an empty board stays on the first list", seen("/all") == (0, "Needs you"), seen("/all"))
+            return g.evaluate("[...document.querySelectorAll('.lane')].flatMap((l, n) => [...l.querySelectorAll('.card')].some((c) => { const r = c.getBoundingClientRect(); return c.checkVisibility() && r.top >= 0 && r.bottom <= innerHeight - 53; }) ? [n] : [])")
+        check(f"{w}: an empty board has nothing but its headings", seen("/all") == [] and g.locator("#lane0 h2").is_visible(), seen("/all"))
         item("later", "queued", "Garden")
-        check(f"{w}: only waiting tasks: it opens there", seen("/all") == (2, "Waiting"), seen("/all"))
+        check(f"{w}: only waiting tasks: they are on the first screen", seen("/all") == [2], seen("/all"))
         item("work", "building", "Photo app")
-        check(f"{w}: nothing needs you: it opens on Working", seen("/all") == (1, "Working"), seen("/all"))
-        check(f"{w}: the same for one project", seen("/all?project=Garden") == (2, "Waiting"), seen("/all?project=Garden"))
+        check(f"{w}: what is being worked on is there too", seen("/all") == [1, 2], seen("/all"))
+        check(f"{w}: the same for one project", seen("/all?project=Garden") == [2], seen("/all?project=Garden"))
         item("done", "done", "Garden")
-        check(f"{w}: a link to one list wins", seen("/all#lane3") == (3, "Done"), seen("/all#lane3"))
-        seen("/all"); g.locator(".tabs a").first.click(); g.wait_for_timeout(900)
-        check(f"{w}: the empty list is still one tap away", g.locator(".tabs a.on span").text_content() == "Needs you")
+        check(f"{w}: a link to one group shows it", 3 in seen("/all#lane3"), seen("/all#lane3"))
         item("ask", "review", "Photo app")
-        check(f"{w}: a question comes first", seen("/all") == (0, "Needs you"), seen("/all"))
+        check(f"{w}: a question comes first", seen("/all")[:1] == [0], seen("/all"))
         for i in ("later", "work", "done", "ask"): api("DELETE", "items/" + i)
         c.close()
     b.close()

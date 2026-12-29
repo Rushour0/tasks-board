@@ -29,11 +29,11 @@ def render(items, machines, midnight, only=""):
 
 
 def read(everything):
-    """The four tabs: name and number, the cards under each, and in the last one the cards under "Today"."""
-    tabs = [(n, int(c)) for c, n in re.findall(r"<b>(\d+)</b><span>([^<]*)</span></a>", everything)]
+    """The four groups: heading and number, the rows under each, and in the last one the rows of today (before the fold called Earlier)."""
+    tabs = [(n, int(c)) for n, c in re.findall(r'<section id="lane\d" class="lane \w+"><div class="gh"><h2>([^<]+)<b>(\d+)</b></h2>', everything)]
     lanes = [s.split("</section>")[0] for s in re.split(r'<section id="lane\d"', everything)[1:]]
     ids = [re.findall(r'class="card [^"]*" href="(?:/t/)?([^"]+)"', l) for l in lanes]
-    today = lanes[3].split('<h3>Earlier')[0]
+    today = lanes[3].split('<summary>Earlier')[0]
     return tabs, lanes, ids, re.findall(r'class="card [^"]*" href="/t/([^"]+)"', today)
 def finished(home): return int(re.search(r"<b>(\d+)</b><small>finished today", home)[1])
 def sessions(home): m = re.search(r"(\d+) sessions? working", home); return int(m[1]) if m else 0
@@ -53,9 +53,9 @@ items = [item(f"t{n}", "done", finished=at(20, 9, n % 60), updated=at(20, 9, n %
     item("edited-old", "done", finished=at(12, 9, 0), updated=at(20, 14, 0)), item("old-no-time", "done", created=at(3, 9, 0), updated=at(20, 14, 0)), item("made-today-no-time", "done", created=at(20, 8, 0))]
 home, everything = render(items, laptop(), MIDNIGHT); tabs, lanes, ids, today = read(everything)
 check("55 finished today, one just after midnight in India and one made today are 57", finished(home) == 57, finished(home))
-check("Done counts every finished task", tabs[3] == ("Done", 60), tabs)
-groups = lambda lane: re.findall(r"<h3>([^<]+)<span>(\d+)</span></h3>", lane)
-check("today says the same as the home page, and the rest is earlier", groups(lanes[3]) == [("Today", "57"), ("Earlier", "3")], groups(lanes[3]))
+check("Done counts every finished task", tabs[3] == ("Done today", 57) and "<summary>Earlier<b>3</b></summary>" in lanes[3], tabs)
+groups = lambda lane: re.findall(r"<summary>([^<]+)(?:<b>(\d+)</b>)?</summary>", lane)
+check("today says the same as the home page, and the rest is earlier", groups(lanes[3]) == [("53 more", ""), ("Earlier", "3")], groups(lanes[3]))
 check("today lists exactly those", len(today) == 57 and "just-after" in today and not {"just-before", "edited-old", "old-no-time"} & set(today), len(today))
 check("and every finished task is in the list", len(ids[3]) == 60, len(ids[3]))
 check("an edit does not move an old task up the home page", "/t/t54" in home and "/t/edited-old" not in home)
@@ -68,7 +68,7 @@ home, everything = render(items, laptop("A", "C", idle=("B",)), MIDNIGHT); tabs,
 check("two busy sessions are two on both pages", (sessions(home), tabs[1]) == (2, ("Working", 2)), (sessions(home), tabs))
 check("the list has the task of the one and the chat of the other", ids[1] == ["on-it", "https://claude.ai/code/session_01A"], ids[1])
 check("open but nobody on it is under Waiting", tabs[2] == ("Waiting", 6) and set(ids[2]) == {"same-session-older", "session-idle", "standing", "not-picked-up", "queued-1", "queued-2", "put-off"}, (tabs, ids[2]))
-check("split into what it waits for, and the parts add up", groups(lanes[2]) == [("Started", "4"), ("Next", "2")] and "Back later<b>1</b>" in lanes[2], groups(lanes[2]))
+check("started ones then the next ones are counted, the one put off is folded and says when it is back", groups(lanes[2]) == [("1 on hold, for later or waiting for someone", "")] and set(ids[2][4:6]) == {"queued-1", "queued-2"} and ids[2][6] == "put-off" and "<small>Back tomorrow at 09:00</small>" in lanes[2], (groups(lanes[2]), ids[2]))
 check("no task is in two places or in none", sorted(i for l in ids for i in l if "claude.ai" not in i) == sorted(i["id"] for i in items), ids)
 home, everything = render(items, laptop("A", "C", online=False), MIDNIGHT); tabs, lanes, ids, today = read(everything)
 check("with the laptop off nobody works, on both pages", sessions(home) == 0 and "Laptop offline" in home and tabs[1][1] == 0 and "Laptop offline" in lanes[1], (sessions(home), tabs))
@@ -78,7 +78,7 @@ check("and its tasks wait", "on-it" in ids[2] and tabs[2][1] == 7, tabs)
 for only in ("Budget app", "Recipe site"):
     home, everything = render(items, laptop("A", "C"), MIDNIGHT, only); tabs, lanes, ids, today = read(everything); mine = {i["id"] for i in items if i["project"] == only}
     check(f"filter {only}: only its tasks", {i for l in ids for i in l} == mine, ids)
-    check(f"filter {only}: each number is its list", [n for _, n in tabs] == [len([i for i in l if i != "put-off"]) for l in ids] and [n for _, n in tabs] == ([0, 0, 1, 1] if only == "Budget app" else [1, 1, 5, 2]), (tabs, ids))
+    check(f"filter {only}: each number is its list", [n for _, n in tabs] == [len([i for i in l if i != "put-off"]) for l in ids[:3]] + [len(today)] and [n for _, n in tabs] == ([0, 0, 1, 1] if only == "Budget app" else [1, 1, 5, 1]), (tabs, ids))
     check(f"filter {only}: no unfiltered number stays", 'class="machines"' not in everything)
 home, _ = render([item("a", "done", finished=at(20, 9, 0)), item("b", "done", finished=at(12, 9, 0)), item("c", "done", finished=at(12, 8, 0))], laptop(), MIDNIGHT)
 check("the home page's rest of today is not made of older ones", finished(home) == 1 and "more finished today" not in home)
@@ -101,7 +101,7 @@ try:
     for n in range(320): put(f"m{n}", state="done", title=f"Finished {n}", project="Tea timer" if n % 2 else "Bike log")
     everything = page("/all"); tabs, lanes, ids, today = read(everything)
     check("more than 300 newer tasks do not push an open one off the board", "early" in ids[2] and "asked" in ids[0] and {"early", "asked"} <= {i["id"] for i in api("GET", "items")}, (tabs, ids[:3]))
-    check("321 finished are 321, and listed", tabs[3] == ("Done", 321) and len(ids[3]) == len(today) == 321, (tabs, len(today)))
+    check("321 finished are 321, and listed", tabs[3] == ("Done today", 321) and len(ids[3]) == len(today) == 321, (tabs, len(today)))
     tabs, lanes, ids, today = read(page("/all?project=" + urllib.parse.quote("Tea timer"))); check("the filter counts all of them too", tabs[3][1] == len(today) == 161 and tabs[2][1] == 1, (tabs, len(today)))
     api("DELETE", "items/asked"); check("home says the same", finished(page("/")) == 321, finished(page("/")))
 finally:

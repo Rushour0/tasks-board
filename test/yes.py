@@ -45,7 +45,7 @@ try:
         check("the box and its button are big enough to tap", min(card.locator(x).bounding_box()["height"] for x in (".word", ".yes-go")) >= 44)
         n = len(api("GET", "messages?after=0")); card.locator(".word").fill("no"); card.locator(".yes-go").tap(); g.wait_for_timeout(300); check("another word is not sent", len(api("GET", "messages?after=0")) == n and "/chat" not in g.url)
         g.goto(BASE + "/all"); lane = g.locator(".lane.ask").inner_text()
-        check("Everything has it under Needs you, once", WORDS in lane and g.locator(".tabs a b").first.inner_text() == "1" and g.locator(".lane .card[href='/t/a']").count() == 0, lane); shot(g, "yes-everything")
+        check("Everything has it under Needs you, once", WORDS in lane and g.locator("#lane0 .gh h2 b").inner_text() == "1" and g.locator(".lane .card[href='/t/a']").count() == 0, lane); shot(g, "yes-everything")
         g.goto(BASE + "/t/a"); check("its own page too", WORDS in g.locator("main>.yes").inner_text()); shot(g, "yes-task")
         g.goto(BASE + "/chat"); g.wait_for_timeout(200); bar = g.locator("#yes")
         check("Chat shows it right above the box", WORDS in bar.inner_text() and bar.bounding_box()["y"] + bar.bounding_box()["height"] <= g.locator(".talk .own").bounding_box()["y"] + 1); shot(g, "yes-chat")

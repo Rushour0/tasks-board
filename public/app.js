@@ -267,10 +267,10 @@ document.addEventListener("keydown", (e) => {
 
 document.querySelector(".only select")?.addEventListener("change", (e) => e.target.form.submit());
 
-// What unfolds over the page, the other answers or the sessions: a tap anywhere else closes it and does nothing more, and so does Esc.
-const sheet = document.querySelector(".abar .alt, .machines");
+// The other answers unfold over the page: a tap anywhere else closes it and does nothing more, and so does Esc.
+const sheet = document.querySelector(".abar .alt");
 if (sheet) {
-  const all = sheet.closest(".abar") ?? sheet;
+  const all = sheet.closest(".abar");
   document.addEventListener("click", (e) => { if (sheet.open && !all.contains(e.target) && !e.target.closest("dialog, .toast")) { e.preventDefault(); e.stopPropagation(); sheet.open = false; } }, true);
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.defaultPrevented || !sheet.open || e.target.matches("textarea, input") || document.querySelector("dialog[open]")) return;
@@ -279,23 +279,6 @@ if (sheet) {
     sheet.open = false;
     if (inside) sheet.querySelector("summary").focus();
   });
-}
-
-// The lanes' tabs follow the swipe.
-const lanes = document.querySelector(".lanes");
-if (lanes) {
-  const tabs = [...document.querySelectorAll(".tabs a")], all = [...lanes.children];
-  const mark = () => {
-    const end = lanes.scrollLeft + lanes.clientWidth > lanes.scrollWidth - 4;
-    const n = end && lanes.scrollLeft > 4 ? all.length - 1 : all.findIndex((l) => l.offsetLeft + l.offsetWidth / 2 > lanes.scrollLeft + lanes.offsetLeft);
-    tabs.forEach((t, k) => t.classList.toggle("on", k === n));
-  };
-  lanes.addEventListener("scroll", mark, { passive: true });
-  tabs.forEach((t, n) => t.addEventListener("click", (e) => { e.preventDefault(); lanes.scrollTo({ left: all[n].offsetLeft - all[0].offsetLeft, behavior: "smooth" }); scrollTo({ top: 0 }); }));
-  // Nothing in the first list: open on the first one that holds something. A link to one list, or a place the browser put back, stays.
-  const full = tabs.findIndex((t) => t.querySelector("b").textContent !== "0");
-  if (full > 0 && !location.hash && !lanes.scrollLeft) lanes.scrollTo({ left: all[full].offsetLeft - all[0].offsetLeft, behavior: "instant" });
-  mark();
 }
 
 // The home page's views: the dots follow the swipe. The page refreshes itself, so this tab remembers the view and the project.
