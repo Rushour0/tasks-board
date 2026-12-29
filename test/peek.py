@@ -51,7 +51,8 @@ with sync_playwright() as p:
             check(f"{name}: everything to tap is at least 44 high", not small, small)
             if OUT: g.screenshot(path=f"{OUT}/peek-{w}.png")
             long = "A long line about what changes and why it matters to the people who use it. " * 3
-            item("long", summary=long, title="Show the cooking time on every recipe card?", why="Most popular sites do."); go(g); open_(g, "long")
+            item("long", summary=long, title="Show the cooking time on every recipe card?", why="Most popular sites do.", project="Neighbourhood garden newsletter"); go(g); open_(g, "long")
+            i = g.locator(".peek .proj i").evaluate("e => [e.offsetWidth, e.offsetHeight, e.scrollHeight]"); check(f"{name}: a long project name leaves its two letters on one line", i[0] >= 24 and i[2] <= i[1] + 1, i)
             g.locator(".peek textarea[name=note]").evaluate("e => e.scrollIntoView({ block: 'center' })"); f = g.locator(".peek textarea[name=note]").bounding_box(); check(f"{name}: with a long text every answer and the box can be scrolled to", f["y"] + f["height"] <= h and g.locator(".peek .opt[name=choice]").last.is_visible() and g.evaluate("document.querySelector('.pk-body').scrollWidth <= innerWidth"), f)
             api("DELETE", "items/long"); go(g); open_(g, "q")
             g.keyboard.press("Escape"); check(f"{name}: Esc closes it", closed(g))
