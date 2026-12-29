@@ -38,7 +38,7 @@ with sync_playwright() as p:
         item("t1", "building"); item("t2", "building")
         for w, h, scheme in ((1280, 800, "dark"), (1280, 800, "light"), (760, 700, "dark")):
             g = page(w, h, scheme); name = f"{w} {scheme}"
-            g.goto(BASE + "/t/a"); g.wait_for_timeout(300)
+            g.goto(BASE + "/t/a"); g.wait_for_timeout(300); g.locator(".alt>summary").click()
             check(f"{name}: a question shows its keys", sorted(keys(g)) == sorted(["Esc", "c", "?", "1", "2", "/", "u", "v", "→"]), keys(g))
             check(f"{name}: no box lies on the words beside it", g.evaluate("""[...document.querySelectorAll('.opt:has(>.key)')].every((o) => { const k = o.querySelector('.key').getBoundingClientRect(), r = document.createRange(); r.setStart(o, 0); r.setEndBefore(o.querySelector('.key'));
               return [...r.getClientRects()].every((t) => t.right <= k.left || t.bottom <= k.top || t.top >= k.bottom); })"""))
@@ -61,7 +61,7 @@ with sync_playwright() as p:
         check("u picks a file", f.value.is_multiple())
         g.keyboard.press("v"); g.wait_for_timeout(300); check("v starts to listen", g.locator(".own.live").count() == 1); check("then only its own box is left", "u" not in keys(g) and "/" not in keys(g), keys(g))
         g.evaluate("document.activeElement.blur()"); g.keyboard.press("v"); g.wait_for_timeout(400); check("v again stops, and nothing is sent", not g.locator(".own.live").count() and here(g) == "/t/b" and api("GET", "items/b")["state"] == "review", here(g))
-        g.locator(".all-keys").click(); text = g.locator(".keys").inner_text(); check("the Keys button opens the list, with the new ones", all(t in text for t in ("Write your own answer", "Speak, and stop", "Add a picture or file")), text); g.keyboard.press("Escape")
+        g.keyboard.press("Escape"); g.locator(".all-keys").click(); text = g.locator(".keys").inner_text(); check("the Keys button opens the list, with the new ones", all(t in text for t in ("Write your own answer", "Speak, and stop", "Add a picture or file")), text); g.keyboard.press("Escape")
         api("DELETE", "items/a"); api("DELETE", "items/b"); item("y", "building", yes="Put the gate live")
         g.goto(BASE + "/"); g.wait_for_timeout(300); check("a typed yes has no key", not g.locator(".yes .key, .yes [aria-keyshortcuts]").count())
         for k in ("u", "v", "1"): g.keyboard.press(k) if k != "u" else None

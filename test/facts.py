@@ -28,7 +28,7 @@ FACTS = {
     "long": {"tests": "1204 of 1204 pass", "size": "128 files, +10422 -9318", "risk": "Saved filters reset once for all", "undo": "Put back the last version, 5 min"},
 }
 LOOK = """() => { const r = (s) => [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()), f = r('.facts')[0];
-  return { wide: document.documentElement.scrollWidth, box: f ? f.height : 0, end: f ? f.bottom : 0, first: r('.opt')[0].top, last: Math.max(...r('form.answer .opt').map((o) => o.bottom)),
+  return { wide: document.documentElement.scrollWidth, box: f ? f.height : 0, end: f ? f.bottom : 0, first: r('.opt')[0].top, last: Math.max(...[...document.querySelectorAll('form.answer .opt')].filter((o) => o.checkVisibility()).map((o) => o.getBoundingClientRect().bottom)),
     cut: [...document.querySelectorAll('.facts dd')].some((e) => e.scrollWidth > e.clientWidth + 1), taps: document.querySelectorAll('.facts :is(a,button,summary)').length }; }"""
 ids = {k: f"facts-{os.getpid()}-{k}" for k in FACTS}
 try:
@@ -48,7 +48,9 @@ try:
                     m = g.evaluate(LOOK); at = f"{w} {scheme} {k}: "
                     if k == "plain":
                         check(at + "no box", not m["box"]); continue
-                    check(at + "nothing sticks out, nothing to tap", m["wide"] <= w and not m["cut"] and not m["taps"] and 0 < m["end"] <= m["first"], m)
+                    # The answers stay at the bottom of the screen. On the smallest phone a long title can put the facts under them until scrolled.
+                    above = 0 < m["end"] <= m["first"] or w == 320 and g.evaluate("(() => { const f = document.querySelector('.facts'); scrollBy(0, f.getBoundingClientRect().bottom - document.querySelector('.abar').getBoundingClientRect().top + 8); const r = f.getBoundingClientRect(); return r.top >= 0 && r.bottom <= document.querySelector('.abar').getBoundingClientRect().top; })()")
+                    check(at + "nothing sticks out, nothing to tap", m["wide"] <= w and not m["cut"] and not m["taps"] and above, m)
                     # On the smallest phone the second answer is below the fold even without facts, so there it is the suggested one's words.
                     if w > 320 or k != "long": check(at + "answers on the first screen", (m["last"] if w > 320 else m["first"] + 45) <= h, m)
                 c.close()

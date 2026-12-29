@@ -64,6 +64,8 @@ dialog{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding
 .hold{animation:hold .7s}@keyframes hold{0%,99%{pointer-events:none}}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:-4px 0 16px;padding:9px 14px;border:1px solid var(--line);border-radius:var(--r-m);font-size:15px;line-height:1.35}.facts dt{color:var(--muted)}.facts dd{margin:0;min-width:0;font-weight:600}
 .facts .good{color:var(--go)}.facts .risk{color:var(--warn)}.facts .none{color:var(--muted);font-weight:400}
+/* On a page that asks, the same facts are one quiet line. Their names are only read out. Only what should worry has a colour. */
+.facts.line{display:flex;flex-wrap:wrap;column-gap:5px;margin:-8px 0 16px;padding:0;border:0;font-size:14px;line-height:1.5;color:var(--muted)}.facts.line dt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.facts.line dd{font-weight:400;color:var(--muted)}.facts.line dd:not(:last-child)::after{content:" ·"}.facts.line .risk{color:var(--warn)}
 form.answer{margin-top:auto;display:grid;gap:10px}
 .opt{width:100%;min-height:56px;text-align:left;font-family:inherit;font-weight:600;font-size:17px;line-height:1.35;color:inherit;background:transparent;border:1.5px solid var(--line);border-radius:var(--r-m);padding:14px 18px;cursor:pointer}
 .opt.pick{background:var(--do);border-color:var(--do);color:var(--on-do);font-size:20px;padding:18px}
@@ -104,6 +106,17 @@ main:has(.from){touch-action:pan-y pinch-zoom}
 .from{margin:22px 0 -18px}.from .proj{font-size:17px}.from .proj i{min-width:30px;height:30px;font-size:14px;border-radius:var(--r-s)}
 @media (prefers-color-scheme:dark){.proj{color:hsl(var(--h) 24% 76%)}.asleep li{opacity:.8}}
 .later{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:2px 0 16px}.later p{grid-column:1/-1;margin:14px 0 0}.later .opt{margin:0;min-height:52px;text-align:center;font-size:16px;padding:8px}.later label{display:grid;gap:4px;font-size:15px;color:var(--muted);min-width:0}.later input{min-height:48px;min-width:0;width:100%;font:16px system-ui;color:inherit;background:var(--soft);border:0;border-radius:var(--r-m);padding:0 10px}.later div{grid-column:1/-1;display:flex;align-items:end;gap:10px}.later div label{flex:1}.later div .opt{width:88px;min-height:48px}
+/* The answer bar: the suggested answer stays in view, the rest unfolds under it. It keeps its own room on the page, so it covers nothing. */
+html:has(.abar){scroll-padding-bottom:150px}main:has(>.abar){padding-bottom:0}.abar{position:sticky;bottom:0;z-index:3;margin:auto -20px 0;padding:12px 20px max(6px,env(safe-area-inset-bottom));max-height:85dvh;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border-top:1px solid var(--line)}
+main:has(>.abar) .folds{margin-bottom:16px}.abar form.answer{margin:0;gap:4px}.abar:has(.alt[open]){box-shadow:0 0 0 100vmax rgb(0 0 0/.45)}
+.ab-top{display:flex;align-items:center;justify-content:space-between;gap:16px}.ab-top p{margin:0;min-width:0;font-size:15px;line-height:1.35}.ab-top small{display:block;font-size:13px;color:var(--muted)}
+.ab-top.tall{flex-direction:column;align-items:stretch;gap:10px}.tall .opt.pick{align-self:flex-end}
+.abar .opt.pick{flex:none;width:auto;max-width:100%;min-height:48px;padding:10px 22px;font-size:17px;text-align:center}.abar .opt.pick:has(>.key){padding-right:48px}
+.ab-two,.alt .inside{display:grid;gap:8px}.abar .opt{min-height:48px;padding:10px 16px}
+.alt{border:0}.alt>summary{justify-content:flex-start;gap:8px;min-height:44px;font-size:15px;font-weight:500}.alt>summary::after,.alt[open]>summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:1.5px 0 0 1.5px;transform:rotate(45deg);margin-top:4px}.alt[open]>summary::after{transform:rotate(225deg);margin-top:-3px}
+.alt .inside{padding-bottom:6px}.alt .say{margin:0}.alt summary em{display:none;font-style:normal;font-weight:600;color:var(--go)}.answer:has(textarea:not(:placeholder-shown)) summary em,.answer.with summary em{display:inline}
+.remind summary{min-height:44px;font-size:15px}.remind .later{padding-bottom:0}
+@media (min-width:700px){.abar{margin-inline:0;padding-inline:0}}
 /* Always in view at the bottom of the screen. It keeps its own room on the page, so it covers nothing, and opens upwards. */
 main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:0;z-index:3;margin:18px -20px 0;padding:0 20px env(safe-area-inset-bottom);background:var(--bg)}
 .machines .list{max-height:60dvh;overflow-y:auto;overscroll-behavior:contain;margin:0 -20px;padding:0 20px 14px}.machines[open]{box-shadow:0 -6px 24px rgb(0 0 0/.14)}main:has(textarea:focus) .machines{position:static}
@@ -145,7 +158,7 @@ ${Array.from({ length: 8 }, (_, n) => `.projects:has(#p${n}:checked) #panel${n}{
 /* Every view starts at the same line: words start at the top of their letters. */
 .sessions .head h2,.projects>.muted{text-box:trim-start cap alphabetic}@supports not (text-box:trim-start cap alphabetic){.sessions .head h2,.projects>.muted{margin-top:-.23em}}.row{display:grid;grid-template-columns:34px 1fr;gap:12px;padding:9px 0}.row>i{display:grid;place-items:center;height:34px;margin-top:2px;border-radius:var(--r-s);font:700 14px/1 system-ui;color:var(--pt);background:hsl(var(--h) var(--ps) var(--pl))}.row>div{min-width:0}.row strong{font-weight:600;line-height:1.35}.row p{display:flex;justify-content:space-between;gap:12px;margin:1px 0 0;font-size:15px;line-height:1.4;color:var(--muted)}
 @media (prefers-color-scheme:dark){.offer{border-color:var(--line)}.panel{background:var(--soft)}.panel .now~.fact{border-color:var(--line)}}
-.hero{display:block;margin:10px 0 6px;border-radius:var(--r-l);overflow:hidden;background:var(--soft)}.hero img{display:block;width:100%;height:clamp(110px,28cqh,190px);object-fit:cover;object-position:top}.hero .fact{padding:4px 14px;font-weight:600}.sessions>.fact{padding:0 14px}.others{color:var(--go);font-weight:600}
+.hero{display:block;margin:10px 0 6px;border-radius:var(--r-l);overflow:hidden;background:var(--soft)}.hero img{display:block;width:100%;height:clamp(110px,28cqh,190px);object-fit:cover;object-position:top}.hero .fact{padding:4px 14px;font-weight:600}.sessions>.fact{padding:0 14px}.alt{color:var(--go);font-weight:600}
 @container (max-height:480px){.tile{min-height:78px}.tile:not(.pic){padding:11px 14px}.tile b{font-size:26px;margin-bottom:3px}.tile b.long{font-size:18px}.tile small.two,.pic .two,.row .two,.now p.two{-webkit-line-clamp:1}.work h2{font-size:21px}.work .head{margin-bottom:5px}.sessions .head h2{font-size:24px}.sessions .head{margin-bottom:4px}.panel{--y:12px;--x:16px}.now h2{font-size:21px;-webkit-line-clamp:2}.panel .now+.now{margin-top:8px}.panel .now+.fact{margin-top:8px}}
 @container (max-height:300px){.circles span{display:none}.circles :is(label,a){width:44px}.circles i{width:40px;height:40px;font-size:15px}.circles .dot{top:20px;height:20px;font-size:12px}.circles .dot .i{width:16px;height:16px}.now h2{-webkit-line-clamp:1}}
 .dots{display:flex;justify-content:center;min-height:0}.dots a{display:grid;place-items:center;width:34px;min-height:36px}.dots a::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.4}.dots a[aria-current]::before{background:var(--go);opacity:1}
@@ -276,6 +289,18 @@ function factsBox(facts = {}) {
   const tests = !all ? "" : passed === all ? "good" : "risk";
   const row = (name, text, look) => `<dt>${name}</dt><dd${text ? look && ` class="${look}"` : ' class="none"'}>${esc(text || "Not checked")}</dd>`;
   return `<dl class="facts">${row("Tests", facts.tests, tests)}${row("Size", facts.size, "")}${row("Risk", facts.risk, /^(nothing|none)\b/i.test(facts.risk) ? "" : "risk")}${row("Undo", facts.undo, "")}</dl>`;
+}
+
+// The same facts as one line, where someone is about to decide. Risk is always said, and it is calm only when it starts with "Low".
+function factsLine(facts = {}) {
+  if (!Object.keys(facts).length) return "";
+  const [, passed, all] = /^(\d+) of (\d+) pass$/.exec(facts.tests ?? "") ?? [], low = /^low\b/i.test(facts.risk ?? "");
+  const row = (name, text, look = "") => `<dt>${name}</dt><dd${look && ` class="${look}"`}>${esc(text)}</dd>`;
+  return `<dl class="facts line">${
+    all ? (passed === all ? row("Tests", `${passed} of ${all} tests`, "good") : row("Tests", `${all - passed} of ${all} tests failed`, "risk")) : row("Tests", facts.tests || "Tests not checked", facts.tests ? "" : "none")}${
+    row("Size", facts.size || "Size not checked", facts.size ? "" : "none")}${
+    row("Risk", !facts.risk ? "Risk not checked" : /^(low|medium|high)$/i.test(facts.risk) ? `${facts.risk} risk` : low ? facts.risk : `Risk: ${facts.risk}`, low ? "" : "risk")}${
+    row("Undo", facts.undo || "Undo not checked", facts.undo ? "" : "none")}</dl>`;
 }
 
 const KIND = { now: "Now", proposed: "Proposed" };
@@ -543,6 +568,32 @@ const speakBox = (textarea, send = "") => `<input type="hidden" name="spoken"><p
 const chatBox = (placeholder, about = "", more = "") => `<form class="talk" method="post" action="/chat">${more}${about ? `<input type="hidden" name="about" value="${about}">` : ""}${speakBox(`<textarea name="text" rows="1" maxlength="10000" required aria-label="${placeholder}" placeholder="${placeholder}"></textarea>`)}</form>`;
 export const chatPage = (chat, vapid) => page("Chat", `${nav(back("/"), vapid, false, chat.machines)}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", yesBar(chat.yes ?? []) + '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}<form id="yes-form" method="post" action="/yes"></form>`, { chat: true });
 
+// The pictures of a task: Now and Proposed in pairs, else what was attached to a question.
+function pictures(i, asking) {
+  const pairs = pairsOf(i);
+  return pairs.length ? `<div class="pair${pairs[0].some((s) => s.wide) ? " wide" : ""}">${pairs[0].map((s) => shot(i, s)).join("")}</div>${pairs.length > 1 ? `<a class="more" href="/t/${i.id}/see/${pairs[1][0].file}">More pictures</a><template id="rest">${pairs.slice(1).flat().map((s) => shot(i, s)).join("")}</template>` : ""}` : i.files.length && asking ? `<div class="shots">${i.files.map((f) => `<a class="view" href="/t/${i.id}/see/${f}">${media(i.id, f, f.replace(/\.\w+$/, "").replaceAll("-", " "))}</a>`).join("")}</div>` : "";
+}
+// The ways to put a question off. With "form" the buttons belong to a form elsewhere: one form cannot hold another.
+const times = (evening, form = "") => {
+  const b = (value, name) => `<button class="opt" name="in" value="${value}"${form}>${name}</button>`;
+  return `${b("1h", "In 1 hour")}${b("8h", "In 8 hours")}${evening ? b("tonight", "Tonight at 20:00") : ""}${b("morning", "Tomorrow at 09:00")}<div><label>Another time<input type="datetime-local" name="at"${form}></label>${b("", "Set")}</div>`;
+};
+const answerBox = (i, note) => speakBox(`<textarea name="note" rows="1" maxlength="5000" aria-label="Your own answer or a note" placeholder="${i.options.length ? "Say something else" : "Your answer"}">${esc(note)}</textarea>`, ' name="choice" value=""');
+const answerStart = (i, arrived) => `<form class="answer${arrived ? " hold" : ""}" method="post" action="/t/${i.id}/answer"><input type="hidden" name="version" value="${i.version}">`;
+// The bar at the bottom of a question: the suggested answer (without one, the first two), then the rest, the own words and "later" under one
+// fold that needs no script. Its buttons are in the order of the keys 1 to 6. A question that waits for a typed yes has no bar.
+function answerBar(i, { arrived, note, evening }) {
+  const pick = pickOf(i), order = i.options.map((_, n) => n).sort((a, b) => (b === pick) - (a === pick));
+  const button = (n, more = "") => `<button class="opt${n === pick ? " pick" : ""}" name="choice" value="${n}"${more}>${esc(plain(i.options[n]))}</button>`;
+  const shown = pick >= 0 ? 1 : 2, rest = order.slice(shown);
+  const top = pick >= 0 ? `<div class="ab-top${plain(i.options[pick]).length > 14 ? " tall" : ""}"><p id="why"><small>Suggested</small>${esc(i.why ?? "")}</p>${button(pick, ' aria-describedby="why"')}</div>`
+    : order.length ? `<div class="ab-two">${order.slice(0, shown).map((n) => button(n)).join("")}</div>` : answerBox(i, note);
+  const later = i.back ? "" : `<div class="later">${times(evening, ' form="later"')}</div>`;
+  const inside = `${rest.map((n) => button(n)).join("")}${order.length ? answerBox(i, note) : ""}${later && order.length ? `<details class="remind"><summary>Remind me later</summary>${later}</details>` : later}`;
+  const name = !order.length ? "Remind me later" : rest.length ? "Other answers" : "Say something else";
+  return `<div class="abar">${answerStart(i, arrived)}${top}${inside ? `<details class="alt"${note && order.length ? " open" : ""}><summary><span>${name}</span>${order.length ? "<em>Your note goes with it</em>" : ""}</summary><div class="inside">${inside}</div></details>` : ""}</form>${later && '<form id="later" method="post"'}${later && ` action="/t/${i.id}/later"></form>`}</div>`;
+}
+
 // Your answer, then how far it has got.
 function answerCard(i) {
   const at = { answered: 0, queued: 1, building: 1, done: 2 }[i.state] ?? 0;
@@ -559,27 +610,24 @@ export function itemPage(i, { arrived = false, evening = true, open = [], all = 
   const lane = [[...yes, ...ask], working.filter((o) => o.id), ...[waiting, done].map((g) => g.flatMap(([, l]) => l))].find((l) => l.some((o) => o.id === i.id)) ?? [];
   const here = lane.findIndex((o) => o.id === i.id);
   const near = [["prev", lane[here - 1]], ["next", lane[here + 1]]].map(([k, o]) => (o && here >= 0 ? ` data-${k}="/t/${o.id}"` : "")).join("");
-  const pick = pickOf(i);
-  const order = i.options.map((_, n) => n).sort((a, b) => (b === pick) - (a === pick)); // the pick goes first
-  const buttons = order.map((n) => `<button class="opt${n === pick ? " pick" : ""}" name="choice" value="${n}">${esc(plain(i.options[n]))}${n === pick ? `<small>${esc(i.why ? `Suggested: ${i.why}` : "Suggested")}</small>` : ""}</button>`).join("");
-  const form = asking ? `<form class="answer${arrived ? " hold" : ""}" method="post" action="/t/${i.id}/answer"><input type="hidden" name="version" value="${i.version}">${buttons}
-${speakBox(`<textarea name="note" rows="1" maxlength="5000" aria-label="Your own answer or a note" placeholder="${i.options.length ? "Say something else" : "Your answer"}">${esc(note)}</textarea>`, ' name="choice" value=""')}</form>` : "";
+  // What waits for a typed yes keeps every answer on the page, with its box above them.
+  const barred = asking && !needsYes(i), pick = pickOf(i);
+  const buttons = i.options.map((_, n) => n).sort((a, b) => (b === pick) - (a === pick)).map((n) => `<button class="opt${n === pick ? " pick" : ""}" name="choice" value="${n}">${esc(plain(i.options[n]))}${n === pick ? `<small>${esc(i.why ? `Suggested: ${i.why}` : "Suggested")}</small>` : ""}</button>`).join("");
+  const form = asking && !barred ? `${answerStart(i, arrived)}${buttons}\n${answerBox(i, note)}</form>` : "";
   const skip = asking && open.length > 1 ? `<a href="/?after=${i.id}">Skip for now, ${open.length - 1} more</a>` : "";
-  const time = (value, name) => `<button class="opt" name="in" value="${value}">${name}</button>`;
-  const later = !asking ? "" : i.back ? `<form class="later" method="post" action="/t/${i.id}/later"><p>This comes back ${esc(i.back)}.</p>${time("now", "Bring it back now")}</form>`
-    : `<details><summary>Remind me later</summary><form class="later" method="post" action="/t/${i.id}/later">${time("1h", "In 1 hour")}${time("8h", "In 8 hours")}${evening ? time("tonight", "Tonight at 20:00") : ""}${time("morning", "Tomorrow at 09:00")}<div><label>Another time<input type="datetime-local" name="at"></label>${time("", "Set")}</div></form></details>`;
+  const later = !asking ? "" : i.back ? `<form class="later" method="post" action="/t/${i.id}/later"><p>This comes back ${esc(i.back)}.</p><button class="opt" name="in" value="now">Bring it back now</button></form>`
+    : barred ? "" : `<details><summary>Remind me later</summary><form class="later" method="post" action="/t/${i.id}/later">${times(evening)}</form></details>`;
   const answered = i.answer ? answerCard(i) : asking ? "" : `<p>${status(i)}</p>`;
   const talk = asking ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
   const next = !asking && open.length ? `<a class="opt nextq" href="/">Next question</a>` : "";
-  const pairs = pairsOf(i);
-  const shots = pairs.length ? `<div class="pair${pairs[0].some((s) => s.wide) ? " wide" : ""}">${pairs[0].map((s) => shot(i, s)).join("")}</div>${pairs.length > 1 ? `<a class="more" href="/t/${i.id}/see/${pairs[1][0].file}">More pictures</a><template id="rest">${pairs.slice(1).flat().map((s) => shot(i, s)).join("")}</template>` : ""}` : i.files.length && asking ? `<div class="shots">${i.files.map((f) => `<a class="view" href="/t/${i.id}/see/${f}">${media(i.id, f, f.replace(/\.\w+$/, "").replaceAll("-", " "))}</a>`).join("")}</div>` : "";
+  const shots = pictures(i, asking);
   const chat = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/.test(i.chat) ? ` <a href="${esc(i.chat)}">Chat with it</a>` : "";
   const fold = (name, body, isOpen) => (body ? `<details${isOpen ? " open" : ""}><summary>${name}</summary><div class="body">${body}</div></details>` : "");
   const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
   return page(i.title || i.id, `${nav(back(asking ? "/all" : "/"), vapid, false, machines)}${toast(sent)}
-<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${deciding ? factsBox(i.facts) : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${talk}${next}${form}
-<div class="folds">${fold(asking ? "Tell me more" : "Details", (deciding ? "" : factsBox(i.facts)) + (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length });
+<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${deciding ? factsLine(i.facts) : ""}${shots}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${talk}${next}${form}
+<div class="folds">${fold(asking ? "Tell me more" : "Details", (deciding ? "" : factsBox(i.facts)) + (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>${barred ? answerBar(i, { arrived, note, evening }) : ""}`, { count: open.length });
 }
 
 export const downPage = (answering, note, at) => page("Board is paused", `<h1>The board is paused until ${at}</h1>

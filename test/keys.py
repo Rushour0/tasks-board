@@ -179,7 +179,7 @@ try:
         press("ArrowRight", wait=500); nxt = here(); press("ArrowRight", wait=300); last = here(); press("ArrowLeft", wait=500)
         check("right and left go through the questions, and stop at the end", (nxt, last, here()) == ("/t/q2", "/t/q2", "/t/q1"), (nxt, last, here()))
         answers("Enter", "4", "6", "7", "0", wait=400); check("Enter and a digit with no answer do nothing", answer("q1") is None and here() == "/t/q1", here())
-        g.focus("textarea[name=note]"); press("1", "2", "h", "ArrowLeft", "Escape", wait=300)
+        g.locator(".alt>summary").click(); g.focus("textarea[name=note]"); press("1", "2", "h", "ArrowLeft", "Escape", wait=300)
         check("in the note box a digit is a digit", answer("q1") is None and g.input_value("textarea[name=note]") == "12h" and here() == "/t/q1", here())
         check("Esc left the box, and did not go back", focus() == "", focus())
         g.fill("textarea[name=note]", ""); g.evaluate("document.activeElement.blur()")
@@ -204,7 +204,7 @@ try:
         for n, want in ((3, "C"), (4, "D"), (5, "E"), (6, "F")):
             question("q1", "BACDEF"); go("/t/q1"); answers(str(n))
             check(f"{n} presses answer {n}", answer("q1") == want, answer("q1"))
-        question("q1"); go("/t/q1"); g.fill("textarea[name=note]", "with care"); g.evaluate("document.activeElement.blur()"); answers("3")
+        question("q1"); go("/t/q1"); g.locator(".alt>summary").click(); g.fill("textarea[name=note]", "with care"); g.evaluate("document.activeElement.blur()"); answers("3")
         check("with a note in the box it goes along, as with a tap", answered("q1") == ["Green", "with care"], answered("q1"))
         g.evaluate("sessionStorage.clear()")
 

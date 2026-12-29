@@ -11,9 +11,10 @@ on your phone, so you can answer with a tap and the work carries on.
 
 - **Stop checking on Claude.** Your phone buzzes when a session needs you, and tapping the popup opens that question.
 - **Not now? Pick a time.** "Remind me later" puts a question away and brings it back with a popup.
-- **Decide in seconds.** One question at a time, with a suggested answer and the reason. The details are there if you want them.
-- **Say yes without opening the code.** A question about a change shows four facts above the answers: tests, size, what could go
-  wrong and how to undo it. Anything the session did not check says "Not checked".
+- **Decide in seconds.** One question at a time. The suggested answer and its reason stay at the bottom of the screen. The other answers,
+  your own words and "Remind me later" unfold under it, and the details are there if you want them.
+- **Say yes without opening the code.** A question about a change shows one line of facts under its summary: tests, size, what could go
+  wrong and how to undo it. Failed tests and any risk that is not low stand out. Anything the session did not check says so.
 - **See everything in one place.** What needs you, what's being worked on, what's next and what's done, for all your projects.
 - **Start work from anywhere.** Type in Chat and Claude on your laptop picks it up. A tapped answer starts the work too, even when
   the session that asked has ended. This is off until you turn it on.
@@ -329,7 +330,8 @@ that nothing big is bright in dark mode, and that every corner is one of four si
 its answer, and `test/lanes.py` that Everything opens on a list with something in it, and
 `test/steady.py` that the assistant never looks closed. `test/checks_page.py` tries the Checks page.
 `test/boxes.py` checks the key boxes and the Waiting list, and `test/take.py` Copy and Save.
-`test/toast.py` checks that nothing on the page moves for the note with Undo, and that it stays away once put away.
+`test/toast.py` checks that nothing on the page moves for the note with Undo, and that it stays away once put away, and
+`test/bar.py` the answer bar at the bottom of a question.
 `test/reads.py` counts the rows each page reads from storage (start its board with `--var COUNT_READS:1`): the free plan stops at 5 million a day.
 `test/budget.py` measures a whole day and fails when it would use a fifth of any free limit. `test/bell.py`, `test/paused.py` and
 `test/move.py` try the bell, a reached limit and a move. `test/server.py` installs the server for real in a Docker container.

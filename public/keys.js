@@ -15,10 +15,12 @@ const shown = (e) => {
 const rows = () => $$($(".machines")?.open ? ".machines>summary, .machines a[href]"
   : ".views a[href], main>.yes>a[href], main>a.yes-more, .lane .card, .lane .yes>a, .lane summary, .machines>summary, .check>summary, .check.bad a[href]").filter(shown);
 // Only the answers of a question: never the box for a typed yes, and never its Send button.
-const answers = () => $$("form.answer button.opt").slice(0, 6);
+const answers = () => $$("form.answer button.opt[name=choice]").slice(0, 6);
 // The box to write in, with its voice and file buttons: a message, or the person's own answer. Nothing here sends it.
 const own = (what) => $("form.talk .own, form.answer .own")?.querySelector(what);
-const voice = () => { const b = own(".mic"); return b?.checkVisibility() ? b : null; };
+// The box can be folded away (the answer bar). A key that needs it unfolds it first.
+const voice = () => { const b = own(".mic"); return b && !b.hidden && getComputedStyle(b).display !== "none" ? b : null; };
+const unfold = (e) => { for (let d = e.closest("details"); d; d = d.parentElement.closest("details")) d.open = true; };
 const upload = () => (own(".clip:not([hidden])") ? own(".pick-file") : null);
 const scrollsSideways = (e) => { for (; e && e !== document.body; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX) && !e.matches(".views, .lanes")) return true; return false; };
 
@@ -78,9 +80,9 @@ function press(e) {
   if (key === "/") {
     const box = own("textarea");
     e.preventDefault();
-    return box ? box.focus() : location.assign("/chat");
+    return box ? (unfold(box), box.focus()) : location.assign("/chat");
   }
-  if (key === "v" || key === "u") { const on = key === "v" ? voice() : upload(); if (on) { e.preventDefault(); on.click(); } return; }
+  if (key === "v" || key === "u") { const on = key === "v" ? voice() : upload(); if (on) { e.preventDefault(); unfold(own("textarea")); on.click(); } return; }
   if (PAGES[key]) { if (location.pathname !== PAGES[key][0]) location.assign(PAGES[key][0]); return; }
   if (/^[1-6]$/.test(key)) {
     const button = answers()[key - 1];

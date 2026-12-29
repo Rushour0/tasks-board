@@ -129,6 +129,8 @@ try:
                 for (const [n, t] of files) dt.items.add(new File([bytes], n, { type: t }));
                 const e = new DragEvent(kind, { bubbles: true, cancelable: true, dataTransfer: dt, relatedTarget: related ? document.body : null });
                 document.querySelector(on).dispatchEvent(e); window.stopped = e.defaultPrevented; }""", [kind, related, list(files), __import__("base64").b64encode(SHOT["buffer"]).decode(), on])
+        def unfold(g):  # on a question the box is folded away under the suggested answer
+            if g.locator(".abar .alt:not([open])").count(): g.locator(".abar .alt>summary").click()
         def paste(g, text=""):
             g.evaluate("""([b64, text]) => { const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'image.png', { type: 'image/png' })); if (text) dt.items.add(text, 'text/plain');
                 const e = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }); document.querySelector('.own textarea').dispatchEvent(e); window.stopped = e.defaultPrevented; }""", [__import__("base64").b64encode(SHOT["buffer"]).decode(), text])
@@ -139,7 +141,7 @@ try:
                 k, g = f"{w} {'dark' if dark else 'light'}", screen(w, h, dark, phone)
                 tag = f"{w}-{'dark' if dark else 'light'}"
                 for path, name in (("/chat", "chat"), ("/t/done-1", "task"), ("/t/build-1", "building"), ("/t/ask-1", "answer"), ("/t/ask-2", "answer-open")):
-                    go(g, path); m = one_line(g)
+                    go(g, path); unfold(g); m = one_line(g)
                     check(f"{k} {name}: one line high, placeholder on one line, a 44px button, nothing sticks out", m["h"] == 52 and m["row"] == 52 and m["fits"] and min(m["clip"]) >= 44 and m["tray"] == 0 and fits(g), m)
                     if name in ("chat", "answer"): shot(g, f"box-{name}-{tag}")
                     attach(g, SHOT, RED, BLUE, PDF, *VIDEOS[:1])

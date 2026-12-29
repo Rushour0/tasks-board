@@ -74,7 +74,7 @@ with sync_playwright() as p:
         answer(g, "a"); swipe(g, -60, ".toast form button"); gone("A swipe up that starts on Undo")
         answer(g, "a"); swipe(g, -10); g.wait_for_timeout(400); check("a small slip does not, and it is back in its place", shown(g) and toast(g).bounding_box()["y"] == 8, toast(g).bounding_box())
         swipe(g, 60); g.wait_for_timeout(400); check("nor does a pull down", shown(g) and toast(g).bounding_box()["y"] == 8)
-        toast(g).get_by_role("button", name="Undo").tap(); g.wait_for_url("**/t/a"); check("after that Undo still works", g.locator("form.answer .opt").count() == 2)
+        toast(g).get_by_role("button", name="Undo").tap(); g.wait_for_url("**/t/a"); check("after that Undo still works", g.locator("form.answer .opt[name=choice]").count() == 2)
         r = page(); ask("next"); answer(r, "a"); box = toast(r).bounding_box()
         check("a tap beside it reaches the page", r.evaluate("([x, y]) => !document.elementFromPoint(x, y).closest('.toast')", [box["x"] - 4, box["y"] + 20]) and r.evaluate("([x, y]) => !document.elementFromPoint(x, y).closest('.toast')", [200, box["y"] + box["height"] + 3])); r.context.close()
 
@@ -82,7 +82,7 @@ with sync_playwright() as p:
         k = page(1280, 800, touch=False); answer(k, "a"); at = k.url
         k.keyboard.press("Escape"); k.wait_for_timeout(500); check("Esc puts it away, and does not go back too", not toast(k).count() and "/?" in k.url and "sent" not in k.url and k.locator("h1").inner_text() == "Which colour for next?", k.url)
         k.keyboard.press("Escape"); k.wait_for_timeout(500); check("the next Esc goes back", "/all" in k.url or k.url == BASE + "/", k.url)
-        answer(k, "a"); k.locator("textarea").first.focus(); k.keyboard.press("Escape"); k.wait_for_timeout(300); check("in a text box Esc only leaves the box", shown(k))
+        answer(k, "a"); k.locator(".alt>summary").click(); k.locator("textarea").first.focus(); k.keyboard.press("Escape"); k.wait_for_timeout(300); check("in a text box Esc only leaves the box", shown(k))
         # Its time stands still
         late = "document.querySelector('.toast').getAnimations().find((a) => a.animationName === 'leave')"
         def stands(how, there): t = k.evaluate(late + ".currentTime"); k.wait_for_timeout(400); u = k.evaluate(late + ".currentTime"); check(how, (u == t) is there, (t, u))

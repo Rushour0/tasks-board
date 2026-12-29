@@ -261,16 +261,17 @@ document.addEventListener("keydown", (e) => {
 
 document.querySelector(".only select")?.addEventListener("change", (e) => e.target.form.submit());
 
-// The sessions row: a tap anywhere else closes it, and does nothing more.
-const sessions = document.querySelector(".machines");
-if (sessions) {
-  document.addEventListener("click", (e) => { if (sessions.open && !sessions.contains(e.target)) { e.preventDefault(); e.stopPropagation(); sessions.open = false; } }, true);
+// What unfolds over the page, the other answers or the sessions: a tap anywhere else closes it and does nothing more, and so does Esc.
+const sheet = document.querySelector(".abar .alt, .machines");
+if (sheet) {
+  const all = sheet.closest(".abar") ?? sheet;
+  document.addEventListener("click", (e) => { if (sheet.open && !all.contains(e.target) && !e.target.closest("dialog, .toast")) { e.preventDefault(); e.stopPropagation(); sheet.open = false; } }, true);
   document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || !sessions.open || document.querySelector("dialog[open]")) return;
+    if (e.key !== "Escape" || e.defaultPrevented || !sheet.open || e.target.matches("textarea, input") || document.querySelector("dialog[open]")) return;
     e.preventDefault(); // used up: it does not also go back
-    const inside = sessions.contains(document.activeElement);
-    sessions.open = false;
-    if (inside) sessions.querySelector("summary").focus();
+    const inside = sheet.contains(document.activeElement);
+    sheet.open = false;
+    if (inside) sheet.querySelector("summary").focus();
   });
 }
 
@@ -361,6 +362,13 @@ if (note) {
   note.form.addEventListener("submit", () => answer || store.removeItem(key)); // an answer stays on this device until the next page says it arrived
 }
 try { const sent = new URLSearchParams(location.search).get("sent"); if (sent) localStorage.removeItem("note:/t/" + sent + "/answer"); } catch {}
+
+// A note that goes with the answer is in view: a draft that came back, files on the box, or a word about sending them.
+const folded = document.querySelector(".abar .alt");
+if (folded && own.elements.note) {
+  const say = own.querySelector(".say"), show = () => { if (own.elements.note.value || own.classList.contains("with") || !say.hidden) folded.open = true; };
+  if (folded.contains(say)) { new MutationObserver(show).observe(own, { subtree: true, attributeFilter: ["class", "hidden"] }); show(); }
+}
 
 // Swipe left for the next task in the same list, right for the one before. It only moves; it never answers.
 const place = document.querySelector(".from");
