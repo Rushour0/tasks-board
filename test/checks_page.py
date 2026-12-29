@@ -69,7 +69,7 @@ try:
         def shot(g, name): OUT and g.screenshot(path=f"{OUT}/{name}.png")
         api("PUT", "items/ship-the-cake", {"project": "Recipe site", "title": "Ship the cake page", "state": "done", "silent": True})
         report(usage=usage)
-        g = phone(); line = g.locator(".checks-line")
+        g = phone(); line = g.locator(".checks-line:visible")
         for where in ("/", "/all"):
             g.goto(BASE + where); check(f"{where}: no checks, no line", not line.count())
         g.goto(BASE + "/checks"); check("and the page says why", "Nothing here yet." in g.locator("main").inner_text() and g.locator("h1").inner_text() == "Checks" and g.title() == "Checks")
@@ -129,11 +129,11 @@ try:
         for w, h, s in ((320, 568, "light"), (320, 568, "dark"), (390, 844, "light"), (390, 844, "dark"), (1280, 800, "dark"), (1280, 800, "light")):
             g = phone(w, h, s); name = f"{w} {s}"
             g.goto(BASE + "/"); g.wait_for_timeout(400)
-            m = g.evaluate("""(() => { const d = document.querySelector('.dots').getBoundingClientRect(), a = [...document.querySelectorAll('.dots a')], l = document.querySelector('.checks-line'), r = l.getBoundingClientRect(), main = document.querySelector('main').getBoundingClientRect();
+            m = g.evaluate("""(() => { const d = document.querySelector('.dots').getBoundingClientRect(), a = [...document.querySelectorAll('.dots a')], l = [...document.querySelectorAll('.checks-line')].find((e) => e.checkVisibility()), r = l.getBoundingClientRect(), main = document.querySelector('main').getBoundingClientRect();
               return { wide: document.documentElement.scrollWidth - innerWidth, tall: document.documentElement.scrollHeight - innerHeight, middle: (a[0].getBoundingClientRect().left + a[2].getBoundingClientRect().right) / 2 - (main.left + main.width / 2), gap: r.left - a[2].getBoundingClientRect().right,
-                right: main.right - 20 - r.right, off: (r.top + r.height / 2) - (d.top + d.height / 2), cut: l.scrollWidth - l.clientWidth, high: r.height,
+                right: main.right - 20 - r.right, off: (r.top + r.height / 2) - ((k) => k.top + k.height / 2)(innerWidth < 700 ? d : document.querySelector('.left-line').getBoundingClientRect()), cut: l.scrollWidth - l.clientWidth, high: r.height,
                 touch: document.elementFromPoint(r.left + r.width / 2, r.top - 5) === l || l.contains(document.elementFromPoint(r.left + r.width / 2, r.top - 5)) }; })()""")
-            check(f"home {name}: fits, dots in the middle, the line at their right", m["wide"] <= 0 and m["tall"] <= 1 and abs(m["middle"]) <= 1 and m["gap"] >= 0 and abs(m["right"]) <= 1 and abs(m["off"]) <= 1.5 and m["cut"] <= 0 and m["high"] >= 32 and not g.errs, (m, g.errs))
+            check(f"home {name}: fits, dots in the middle, the line at the right of {'them' if w < 700 else 'the usage'}", m["wide"] <= 0 and m["tall"] <= 1 and abs(m["middle"]) <= 1 and (w >= 700 or m["gap"] >= 0) and abs(m["right"]) <= 1 and abs(m["off"]) <= 1.5 and m["cut"] <= 0 and m["high"] >= 32 and not g.errs, (m, g.errs))
             check(f"home {name}: a taller touch area", m["touch"], m); shot(g, f"home-{w}-{s}")
             g.locator(".dots a").nth(2).click(); g.wait_for_timeout(700); check(f"home {name}: the dots still work", g.locator(".dots a[aria-current]").get_attribute("aria-label") == "Sessions")
             g.goto(BASE + "/all"); g.wait_for_timeout(300)
@@ -148,12 +148,12 @@ try:
             g.context.close()
         for w in (320, 390):
             report(*CHECKS(), usage=usage); g = phone(w, 568, "dark"); g.goto(BASE + "/"); g.wait_for_timeout(300)
-            m = g.evaluate("(() => { const a = document.querySelectorAll('.dots a'), l = document.querySelector('.checks-line'); return [l.getBoundingClientRect().left - a[2].getBoundingClientRect().right, l.scrollWidth - l.clientWidth]; })()")
+            m = g.evaluate("(() => { const a = document.querySelectorAll('.dots a'), l = [...document.querySelectorAll('.checks-line')].find((e) => e.checkVisibility()); return [l.getBoundingClientRect().left - a[2].getBoundingClientRect().right, l.scrollWidth - l.clientWidth]; })()")
             check(f"home {w}: the on time words fit beside the dots", m[0] >= 0 and m[1] <= 0, m); shot(g, f"home-ok-{w}"); g.context.close()
         report(*CHECKS(), usage=usage); g = phone(320, 568); g.goto(BASE + "/"); g.locator(".note").wait_for()
-        check("on a small screen the short note lies over the line", g.evaluate("(() => { const n = document.querySelector('.note'), l = document.querySelector('.checks-line').getBoundingClientRect(), a = n.getBoundingClientRect(); n.style.pointerEvents = 'auto'; return a.right > l.left && n.contains(document.elementFromPoint((Math.max(a.left, l.left) + Math.min(a.right, l.right)) / 2, (Math.max(a.top, l.top) + Math.min(a.bottom, l.bottom)) / 2)); })()"))
+        check("on a small screen the short note lies over the line", g.evaluate("(() => { const n = document.querySelector('.note'), l = [...document.querySelectorAll('.checks-line')].find((e) => e.checkVisibility()).getBoundingClientRect(), a = n.getBoundingClientRect(); n.style.pointerEvents = 'auto'; return a.right > l.left && n.contains(document.elementFromPoint((Math.max(a.left, l.left) + Math.min(a.right, l.right)) / 2, (Math.max(a.top, l.top) + Math.min(a.bottom, l.bottom)) / 2)); })()"))
         g.locator(".note").wait_for(state="detached"); shot(g, "home-calm-320"); g.context.close()
-        g = phone(390, 844); g.goto(BASE + "/"); g.locator(".note").wait_for(); n, l = g.locator(".note").bounding_box(), g.locator(".checks-line").bounding_box()
+        g = phone(390, 844); g.goto(BASE + "/"); g.locator(".note").wait_for(); n, l = g.locator(".note").bounding_box(), g.locator(".checks-line:visible").bounding_box()
         check("on a tall one it stays clear of the line", n["y"] + n["height"] <= l["y"], (n, l)); shot(g, "home-note-390"); g.context.close()
         g = phone(); g.goto(BASE + "/all"); g.locator(".checks-line").tap(); g.wait_for_url("**/checks"); g.locator("nav .back").tap(); g.wait_for_url("**/all"); check("Back goes to the list it was opened from", True)
         c = b.new_context(); r = c.request.get(BASE + "/checks"); check("signed out: nothing to see", r.status == 401 and "Garden mail" not in r.text())

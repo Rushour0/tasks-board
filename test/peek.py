@@ -94,7 +94,7 @@ with sync_playwright() as p:
         r = page(motion="reduce"); go(r); row(r, "q").tap(); r.locator(".peek").wait_for(); r.wait_for_timeout(100)
         check("reduced motion: nothing slides", r.evaluate("getComputedStyle(document.querySelector('.peek')).transitionDuration") == "0s")
 
-        for w in (1280, 1100):
+        for w in (1280, 1200):
             k = page(w, 800, scheme="light"); go(k); open_(k, "q"); s = k.locator(".peek").bounding_box(); l = k.locator(".calm").bounding_box()
             check(f"{w}: a panel beside the list, both in use", s["x"] >= l["x"] + l["width"] and s["x"] + s["width"] <= w and s["width"] >= 340 and not k.evaluate("document.querySelector('main').inert") and not k.locator(".scrim").is_visible(), (s, l))
             if OUT: k.screenshot(path=f"{OUT}/peek-{w}.png")

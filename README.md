@@ -335,7 +335,7 @@ that nothing big is bright in dark mode, and that every corner is one of four si
 `test/files_whole.py` sends one all the way to a stand-in assistant. `test/repeat.py` checks that a question sent twice over a bad connection keeps
 its answer, and `test/lanes.py` that Tasks opens with something on the screen, and
 `test/steady.py` that the assistant never looks closed. `test/checks_page.py` tries the Checks page.
-`test/list.py` the list of tasks, `test/align.py` that edges, marks and rows line up, `test/tabs.py` the bar with Home, Tasks and Chat, `test/still.py` that it never moves, `test/peek.py` the sheet over the list,
+`test/list.py` the list of tasks, `test/align.py` that edges, marks and rows line up, `test/tabs.py` the bar with Home, Tasks and Chat, `test/still.py` that it never moves, `test/column.py` that every page keeps to one column, `test/peek.py` the sheet over the list,
 `test/pictures.py` the Now and Proposed pictures, `test/boxes.py` that no page shows a key, and the Waiting list, and `test/take.py` Copy and Save.
 `test/toast.py` checks that nothing on the page moves for the note with Undo, and that it stays away once put away, and
 `test/answers.py` that a question shows every answer and the box for own words.

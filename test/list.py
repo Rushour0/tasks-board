@@ -68,7 +68,7 @@ with sync_playwright() as p:
             check(f"a link to {what} lands on it", 0 <= top < 844 - 60, top)
         n = page(js=False); n.goto(BASE + "/all"); n.locator(".lane.next summary").click(); check("no scripts: the folds open and rows lead on", n.locator(".card[href='/t/h1']").is_visible()); n.locator(".card[href='/t/q1']").click(); n.wait_for_url("**/t/q1")
         k = page(1280, 800); go(k)
-        box = k.locator(".calm").bounding_box(); check("laptop: at the left, at most 700 wide", box["width"] <= 700 and box["x"] < 200, box)
+        box = k.locator(".calm").bounding_box(); check("laptop: the one column, in the middle", box["width"] == 640 and abs(box["x"] * 2 + 640 - k.evaluate("document.documentElement.clientWidth")) <= 2, box)
         k.keyboard.press("ArrowDown"); k.keyboard.press("ArrowDown"); check("laptop: the arrows move through the rows", k.evaluate("document.activeElement.matches('.card, .yes a')"), k.evaluate("document.activeElement.outerHTML.slice(0, 90)"))
         e = page(); [api("DELETE", "items/" + i) for i in made]; api("POST", "sessions", {"machine": {"id": "testmachine1", "name": "Laptop"}, "ended": [], "sessions": []}); go(e)
         check("an empty board says so under each heading", all(t in e.locator(".calm").inner_text() for t in ("Nothing needs you.", "Nothing is being worked on.", "Nothing is waiting.", "Nothing is finished yet.")), e.locator(".calm").inner_text())

@@ -3,7 +3,7 @@
 import { wire } from "./box.js";
 
 const list = document.querySelector(".calm"), main = document.querySelector("main");
-const wide = matchMedia("(min-width:1100px)"), still = matchMedia("(prefers-reduced-motion:reduce)");
+const wide = matchMedia("(min-width:1200px)"), still = matchMedia("(prefers-reduced-motion:reduce)");
 const ROW = ".lane a.card[href^='/t/']";
 let sheet = null, scrim = null, off = null, row = null, asked = 0;
 
@@ -58,7 +58,9 @@ async function show(link) {
   const box = sheet.querySelector("form.answer, form.talk");
   if (box) wire(box, { signal: off.signal });
   history[fresh ? "pushState" : "replaceState"]({ peek: href }, "");
+  const at = link.getBoundingClientRect().top;
   modal();
+  scrollBy(0, link.getBoundingClientRect().top - at); // a shorter row may take two lines: the one that was tapped stays under the pointer
   if (!fresh) return;
   sheet.getBoundingClientRect(); // so that it slides in from where it was put
   sheet.classList.add("in");
