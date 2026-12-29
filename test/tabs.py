@@ -71,7 +71,7 @@ with sync_playwright() as p:
         k = page(1280, 800); go(k, "/all")
         r = [t.bounding_box() for t in tabs(k).all()]
         check("laptop: a row at the top, no bottom bar", all(x["y"] < 60 and x["height"] >= 44 for x in r) and not k.locator(".tabbar .i").first.is_visible(), r)
-        check("laptop: each with its key", k.locator(".tabbar .key:visible").all_inner_texts() == ["h", "e", "c"], k.locator(".tabbar .key:visible").all_inner_texts())
+        check("laptop: only their names, the keys are for a screen reader", [t.inner_text().strip() for t in tabs(k).all()] and not k.locator("kbd:visible").count() and [t.get_attribute("aria-keyshortcuts") for t in tabs(k).all()] == ["H", "E", "C"])
         if OUT: k.screenshot(path=f"{OUT}/tabs-laptop.png")
         k.keyboard.press("Escape"); k.wait_for_url(BASE + "/"); check("laptop: Esc on Tasks goes home", True)
         go(k, "/chat"); k.keyboard.press("Escape"); k.wait_for_url(BASE + "/"); check("laptop: and on Chat", True)

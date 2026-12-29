@@ -127,7 +127,7 @@ html:has(.abar){scroll-padding-bottom:150px}main:has(>.abar){padding-bottom:0}.a
 main:has(>.abar) .folds{margin-bottom:16px}.abar form.answer{margin:0;gap:4px}.abar:has(.alt[open]){box-shadow:0 0 0 100vmax rgb(0 0 0/.45)}
 .ab-top{display:flex;align-items:center;justify-content:space-between;gap:16px}.ab-top p{margin:0;min-width:0;font-size:15px;line-height:1.35}.ab-top small{display:block;font-size:13px;color:var(--muted)}
 .ab-top.tall{flex-direction:column;align-items:stretch;gap:10px}.tall .opt.pick{align-self:flex-end}
-.abar .opt.pick{flex:none;width:auto;max-width:100%;min-height:48px;padding:10px 22px;font-size:17px;text-align:center}.abar .opt.pick:has(>.key){padding-right:48px}
+.abar .opt.pick{flex:none;width:auto;max-width:100%;min-height:48px;padding:10px 22px;font-size:17px;text-align:center}
 .ab-two,.alt .inside{display:grid;gap:8px}.abar .opt{min-height:48px;padding:10px 16px}
 .alt{border:0}.alt>summary{justify-content:flex-start;gap:8px;min-height:44px;font-size:15px;font-weight:500}.alt>summary::after,.alt[open]>summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:1.5px 0 0 1.5px;transform:rotate(45deg);margin-top:4px}.alt[open]>summary::after{transform:rotate(225deg);margin-top:-3px}
 .alt .inside{padding-bottom:6px}.alt .say{margin:0}.alt summary em{display:none;font-style:normal;font-weight:600;color:var(--go)}.answer:has(textarea:not(:placeholder-shown)) summary em,.answer.with summary em{display:inline}
@@ -143,7 +143,7 @@ nav.tabbed .checks-line{order:2}@media (min-width:700px){nav .tabbar{flex:1 1 au
 @media (max-width:699px){
 body:has(.tabbar){--tb:calc(53px + env(safe-area-inset-bottom));padding-bottom:var(--tb)}
 .tabbar{position:fixed;z-index:5;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding-bottom:env(safe-area-inset-bottom);border-top:1px solid var(--line);background:var(--bg)}
-nav .tabbar a{position:relative;display:grid;justify-items:center;align-content:center;gap:2px;height:52px;font-size:12px;line-height:1.2}.tabbar .i{display:block}.tabbar b{position:absolute;top:4px;left:calc(50% + 6px)}.tabbar .key{display:none}
+nav .tabbar a{position:relative;display:grid;justify-items:center;align-content:center;gap:2px;height:52px;font-size:12px;line-height:1.2}.tabbar .i{display:block}.tabbar b{position:absolute;top:4px;left:calc(50% + 6px)}
 body:has(.tabbar) main{min-height:calc(100dvh - var(--tb))}body[data-empty] main{height:calc(100dvh - var(--tb,0px));min-height:0}
 body:has(.tabbar) main .talk{bottom:var(--tb);padding-bottom:10px}
 /* While someone writes, the keyboard needs the room and the bar is away. It comes back a moment late, so a tap on Send does not move. */
@@ -245,11 +245,6 @@ form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.wide .talk{max-widt
 .picker [role=option]{display:flex;align-items:center;min-height:44px;padding:6px 12px;border-radius:var(--r-s);font-size:16px;cursor:pointer}.picker [role=option][aria-selected=true]{color:var(--go);font-weight:600}.picker [role=option].at{background:var(--soft)}@media(hover:hover){.picker [role=option]:hover{background:var(--soft)}}
 /* The list of keys (keys.js). */
 .keys dl{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 20px;margin:8px 0 0}.keys dt{display:flex;gap:4px}.keys dd{margin:0}.keys kbd{min-width:28px;text-align:center;font:600 14px/1.6 ui-monospace,Menlo,monospace;background:var(--soft);border-radius:var(--r-xs);padding:1px 7px}
-/* The key boxes keys.js puts on buttons and links, only with a mouse. */
-.key{flex:none;display:inline-block;min-width:20px;padding:0 5px;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:var(--r-xs);font:500 12px/18px ui-monospace,Menlo,monospace;text-align:center;color:var(--muted)}nav .key{margin-left:6px}nav .go .key{margin-left:0}
-.opt:has(>.key){position:relative;padding-right:52px}.opt>.key{position:absolute;right:16px;top:50%;translate:0 -50%;color:inherit}
-.own>.key{box-sizing:border-box;width:22px;margin:0 12px 16px -42px;pointer-events:none}.own>textarea:is(:focus,:not(:placeholder-shown))+.key,.live>.key{display:none}.own button .key{color:inherit}.clip:has(.key){width:auto;gap:6px;padding:0 6px}
-.step,.all-keys{padding:0;border:0;background:none;color:var(--muted);cursor:pointer}.step{min-width:28px;min-height:28px}.all-keys{min-height:44px;font:500 15px/1 inherit}.all-keys .key{margin:0 6px 0 0}.sides{margin-left:auto}.from:has(.sides){display:flex;align-items:center;margin-bottom:-10px}.sides{display:flex;gap:0;margin-right:-4px}.from:has(.sides) .proj{margin:0;padding:0}.dots .step{display:grid;place-items:center}
 /* Focus that stays whole and can be seen: inside where a box cuts its edges, and in a colour that shows on green and black. */
 .card:focus-visible,.machines li>a:focus-visible,.older summary:focus-visible,.shots a:focus-visible,.panel .look:focus-visible,.circles a:focus-visible{outline-offset:-3px}
 /* A focused row is scrolled clear of the heading that sticks to the top and the bar at the bottom. */

@@ -123,35 +123,19 @@ function press(e) {
 }
 addEventListener("keydown", press);
 
-// ---- the keys, in small boxes on what they press ----
-// Only with a mouse: a phone gets none of this, and no room is kept for it. A screen reader hears aria-keyshortcuts instead of the box.
-function boxes() {
-  const box = (k) => { const n = document.createElement("kbd"); n.className = "key"; n.textContent = k; n.setAttribute("aria-hidden", "true"); return n; };
-  const put = (on, key, name = key) => { if (!on) return; on.setAttribute("aria-keyshortcuts", name); on.append(box(key)); };
-  const press = (key, go) => { const b = document.createElement("button"); b.type = "button"; b.className = "step"; b.tabIndex = -1; b.setAttribute("aria-hidden", "true"); b.append(box(key)); b.onclick = go; return b; };
-  answers().forEach((b, n) => put(b, String(n + 1)));
-  put($(".tabbar a[href='/']"), "h", "H");
-  put($("nav a[href='/all']:not(.back)"), "e", "E");
-  put($(".tabbar a[href='/chat']"), "c", "C");
-  put($("nav a.go"), "c", "C");
-  put($("nav a.back"), "Esc", "Escape");
-  const write = own("textarea"), dots = $(".dots"), place = $(".from"), right = $("nav .right");
-  if (write) { write.setAttribute("aria-keyshortcuts", "/"); write.after(box("/")); }
-  put(own(".mic"), "v", "V"); put(own(".clip"), "u", "U");
-  const side = (by) => () => dispatchEvent(new KeyboardEvent("keydown", { key: by, cancelable: true }));
-  if (dots) { dots.prepend(press("←", side("ArrowLeft"))); dots.append(press("→", side("ArrowRight"))); }
-  if (place && (place.dataset.prev || place.dataset.next)) {
-    const both = document.createElement("span"); both.className = "sides";
-    for (const [to, key, by] of [["prev", "←", "ArrowLeft"], ["next", "→", "ArrowRight"]]) if (place.dataset[to]) both.append(press(key, side(by)));
-    place.append(both);
-  }
-  if (right && !$("form[action='/login']")) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "all-keys"; b.setAttribute("aria-keyshortcuts", "?"); b.append(box("?"), "Keys"); b.onclick = openList;
-    right.append(b);
-  }
+// ---- what a screen reader hears ----
+// No page shows a key. ? opens the list, and a button or link says its key to a screen reader. A phone gets none of this.
+function tell() {
+  const on = (e, name) => e?.setAttribute("aria-keyshortcuts", name);
+  answers().forEach((b, n) => on(b, String(n + 1)));
+  on($(".tabbar a[href='/']"), "H");
+  on($("nav a[href='/all']:not(.back)"), "E");
+  on($(".tabbar a[href='/chat']"), "C");
+  on($("nav a.go"), "C");
+  on($("nav a.back"), "Escape");
+  on(own("textarea"), "/"); on(own(".mic"), "V"); on(own(".clip"), "U");
 }
-if (matchMedia("(hover: hover) and (pointer: fine)").matches) boxes();
+if (matchMedia("(hover: hover) and (pointer: fine)").matches) tell();
 
 // ---- focus stays put ----
 // A thing is known by its link, else its id, else its name. Buttons are never given focus: one press could send something.

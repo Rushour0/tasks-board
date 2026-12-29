@@ -1,4 +1,4 @@
-"""The keys stand in small boxes on what they press, only with a mouse, and Waiting counts only what can move. Needs an empty local board.
+"""No page shows a key: they work, a screen reader hears them, and ? opens their list. And Waiting counts only what can move. Needs an empty local board.
 Usage: BASE=http://localhost:8799 uv run --with playwright==1.58.0 python test/boxes.py   (OUT=<folder> keeps pictures)"""
 import glob, hashlib, hmac, json, os, re, subprocess, sys, tempfile, urllib.request
 from pathlib import Path
@@ -31,7 +31,9 @@ with sync_playwright() as p:
     def page(w=1280, h=800, scheme="dark", touch=False):
         c = b.new_context(viewport={"width": w, "height": h}, has_touch=touch, is_mobile=touch, color_scheme=scheme, service_workers="block"); c.add_init_script(VOICE)
         c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); return g
-    keys = lambda g: g.locator(".key").evaluate_all("l => l.filter((k) => k.checkVisibility()).map((k) => k.textContent)")
+    # Anything that looks like a key: its own box, a button or link that is only an arrow, or the word Keys.
+    hints = lambda g: g.evaluate("[...document.querySelectorAll('kbd, button, a, [title]')].filter((e) => e.checkVisibility() && (e.matches('kbd, [title]') || /^([←→↑↓?]|\\W?\\s*Keys|.*\\bEsc)$/.test(e.textContent.trim()))).map((e) => e.outerHTML.slice(0, 80))")
+    heard = lambda g: sorted(g.evaluate("[...document.querySelectorAll('[aria-keyshortcuts]')].map((e) => e.getAttribute('aria-keyshortcuts'))"))
     here = lambda g: g.url.removeprefix(BASE)
     try:
         for i in ("a", "b"): item(i, "review", options=["Red, a longer answer that has to go around its box when the page is narrow", "Blue"], pick=0, why="w")
@@ -39,39 +41,36 @@ with sync_playwright() as p:
         for w, h, scheme in ((1280, 800, "dark"), (1280, 800, "light"), (760, 700, "dark")):
             g = page(w, h, scheme); name = f"{w} {scheme}"
             g.goto(BASE + "/t/a"); g.wait_for_timeout(300); g.locator(".alt>summary").click()
-            check(f"{name}: a question shows its keys", sorted(keys(g)) == sorted(["Esc", "?", "1", "2", "/", "u", "v", "→"]), keys(g))
-            check(f"{name}: no box lies on the words beside it", g.evaluate("""[...document.querySelectorAll('.opt:has(>.key)')].every((o) => { const k = o.querySelector('.key').getBoundingClientRect(), r = document.createRange(); r.setStart(o, 0); r.setEndBefore(o.querySelector('.key'));
-              return [...r.getClientRects()].every((t) => t.right <= k.left || t.bottom <= k.top || t.top >= k.bottom); })"""))
-            check(f"{name}: a screen reader hears the key once, from the button", g.evaluate("[...document.querySelectorAll('.key')].every((k) => k.closest('[aria-hidden=true]')) && document.querySelector('.opt').getAttribute('aria-keyshortcuts') === '1'") and g.get_by_role("button", name="Blue", exact=True).count() == 1)
-            low = g.evaluate("""() => { const lum = (c) => { const [r, g, b] = c.match(/[\\d.]+/g).map((v) => v / 255).map((v) => (v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)); return .2126 * r + .7152 * g + .0722 * b; };
-              return [...document.querySelectorAll('.key')].filter((k) => k.checkVisibility()).map((k) => { let e = k, bg; do { bg = getComputedStyle(e).backgroundColor; e = e.parentElement; } while (bg === 'rgba(0, 0, 0, 0)' && e); const a = lum(getComputedStyle(k).color), c = lum(bg); return [k.textContent, (Math.max(a, c) + .05) / (Math.min(a, c) + .05)]; }).filter(([, n]) => n < 4.5); }""")
-            check(f"{name}: every key can be read", not low, low)
-            for path in ("/", "/t/a", "/t/t1", "/all", "/chat"):
-                g.goto(BASE + path); g.wait_for_timeout(250); check(f"{name}: {path} does not scroll sideways", g.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+            check(f"{name}: a screen reader hears every key of a question", heard(g) == sorted(["Escape", "1", "2", "/", "U", "V"]) and g.get_by_role("button", name="Blue", exact=True).count() == 1, heard(g))
+            o = g.evaluate("[...document.querySelectorAll('.abar .opt')].map((e) => { const s = getComputedStyle(e); return [s.paddingLeft, s.paddingRight]; })"); check(f"{name}: an answer keeps no room for a key", o and all(l == r for l, r in o), o)
+            c, m = g.locator(".own .clip").bounding_box(), g.locator(".own .mic").bounding_box(); check(f"{name}: the file and voice buttons are as wide as on a phone", c["width"] <= 48 and m["width"] <= 54, (c, m))
+            for path in ("/", "/t/a", "/t/t1", "/all", "/chat", "/usage"):
+                g.goto(BASE + path); g.wait_for_timeout(250); check(f"{name}: {path} shows no key", not hints(g), hints(g)); check(f"{name}: {path} does not scroll sideways", g.evaluate("document.documentElement.scrollWidth <= innerWidth"))
                 if OUT: g.screenshot(path=f"{OUT}/boxes-{w}-{scheme}-{path.replace('/', '_')}.png")
+            g.goto(BASE + "/all"); g.wait_for_timeout(300); g.locator("a[href='/t/a']").first.click(); g.locator(".peek.in").wait_for(); g.wait_for_timeout(300); check(f"{name}: the quick look shows no key", not hints(g), hints(g))
             check(f"{name}: no errors", not g.errs, g.errs); g.context.close()
 
         # What they do
         g = page(); g.goto(BASE + "/t/a"); g.wait_for_timeout(300)
-        g.locator(".sides .step").click(); g.wait_for_timeout(500); check("a click on the arrow goes there too", here(g) == "/t/b", here(g))
+        g.keyboard.press("ArrowRight"); g.wait_for_timeout(500); check("the right arrow still goes to the next question", here(g) == "/t/b", here(g))
         g.keyboard.press("/"); check("/ goes into the answer box of a question", g.evaluate("document.activeElement.name") == "note" and here(g) == "/t/b", here(g))
-        check("and its box is gone while writing", "/" not in keys(g), keys(g)); g.keyboard.type("uv1"); check("where u, v and 1 are letters", g.input_value("textarea[name=note]") == "uv1" and here(g) == "/t/b")
+        g.keyboard.type("uv1"); check("where u, v and 1 are letters", g.input_value("textarea[name=note]") == "uv1" and here(g) == "/t/b")
         g.fill("textarea[name=note]", ""); g.keyboard.press("Escape")
         with g.expect_file_chooser(timeout=4000) as f: g.keyboard.press("u")
         check("u picks a file", f.value.is_multiple())
-        g.keyboard.press("v"); g.wait_for_timeout(300); check("v starts to listen", g.locator(".own.live").count() == 1); check("then only its own box is left", "u" not in keys(g) and "/" not in keys(g), keys(g))
+        g.keyboard.press("v"); g.wait_for_timeout(300); check("v starts to listen", g.locator(".own.live").count() == 1)
         g.evaluate("document.activeElement.blur()"); g.keyboard.press("v"); g.wait_for_timeout(400); check("v again stops, and nothing is sent", not g.locator(".own.live").count() and here(g) == "/t/b" and api("GET", "items/b")["state"] == "review", here(g))
-        g.keyboard.press("Escape"); g.locator(".all-keys").click(); text = g.locator(".keys").inner_text(); check("the Keys button opens the list, with the new ones", all(t in text for t in ("Write your own answer", "Speak, and stop", "Add a picture or file")), text); g.keyboard.press("Escape")
+        g.keyboard.press("Escape"); g.keyboard.press("?"); text = g.locator(".keys").inner_text(); check("? still opens the list, with all of them", all(t in text for t in ("Write your own answer", "Speak, and stop", "Add a picture or file")), text); g.keyboard.press("Escape")
         api("DELETE", "items/a"); api("DELETE", "items/b"); item("y", "building", yes="Put the gate live")
-        g.goto(BASE + "/"); g.wait_for_timeout(300); check("a typed yes has no key", not g.locator(".yes .key, .yes [aria-keyshortcuts]").count())
+        g.goto(BASE + "/"); g.wait_for_timeout(300); check("a typed yes has no key", not g.locator(".yes [aria-keyshortcuts]").count())
         for k in ("u", "v", "1"): g.keyboard.press(k) if k != "u" else None
         check("and none sends it", not api("GET", "items/y").get("typed")); api("DELETE", "items/y")
-        g.goto(BASE + "/"); g.wait_for_timeout(300); g.locator(".dots .step").last.click(); g.wait_for_timeout(700); check("the arrows at the dots change the view", g.locator(".dots a").nth(1).get_attribute("aria-current") == "true")
+        g.goto(BASE + "/"); g.wait_for_timeout(300); g.keyboard.press("ArrowRight"); g.wait_for_timeout(700); check("the right arrow still changes the view", g.locator(".dots a").nth(1).get_attribute("aria-current") == "true")
 
         # A phone
         m = page(390, 844, touch=True)
         for path in ("/", "/t/t1", "/all", "/chat"):
-            m.goto(BASE + path); m.wait_for_timeout(300); check(f"a phone has none of it: {path}", not m.locator(".key, .step, .all-keys, [aria-keyshortcuts]").count())
+            m.goto(BASE + path); m.wait_for_timeout(300); check(f"a phone has none of it: {path}", not hints(m) and not m.locator("[aria-keyshortcuts]").count())
 
         # Waiting
         run = lambda *a: subprocess.run([sys.executable, str(Path(__file__).resolve().parent.parent / "bin/review"), "task", *a], capture_output=True, text=True, env={**os.environ, "REVIEW_BOARD_URL": BASE, "REVIEW_SILENT": "1"})
