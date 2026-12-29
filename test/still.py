@@ -58,6 +58,12 @@ with sync_playwright() as p:
                     g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(350); m = look(f"{page}, {n} waiting", n == 1); first = first or m
                     check(f"{name}: {page}, {n} waiting: it is the marked one", g.locator(".tabbar [aria-current=page]").count() == 1 and g.locator(".tabbar [aria-current=page] span").first.inner_text().strip() == page)
             check(f"{name}: in this order, big enough", [t["name"] for t in first] == ["Home", "Tasks", "Chat"] and all(t["box"][3] >= 44 for t in first), first)
+            item("q", "review", options=["Yes", "No"], pick=0, why="w", title="A question", body="long\n\n" * 60)
+            for what, path, mark, backs in (("Home with a question", "/", "Home", 0), ("A question", "/t/q", "Tasks", 1), ("A task", "/t/t", "Tasks", 1), ("Usage", "/usage", None, 1), ("Checks", "/checks", None, 1)):
+                g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(350); look(what, True)
+                marked = g.locator(".tabbar [aria-current] span[data-name]").evaluate_all("(l) => l.map((e) => e.dataset.name)"); check(f"{name}: {what}: marks {mark}, {backs} Back", marked == ([mark] if mark else []) and g.locator("nav .back").count() == backs, marked)
+                if w < 700: g.evaluate("scrollTo(0, document.documentElement.scrollHeight)"); g.wait_for_timeout(100); look(what + ", at its end"); low = g.evaluate("(() => { const bar = document.querySelector('.tabbar').getBoundingClientRect().top; return [...document.querySelectorAll('main a, main button, main summary, main textarea')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().bottom > bar + 1).map((e) => e.outerHTML.slice(0, 90)); })()"); check(f"{name}: {what}: the bar covers nothing at the end", not low, low)
+            api("DELETE", "items/q")
             g.goto(BASE + "/chat"); g.wait_for_timeout(300); waiting(0); g.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); g.wait_for_timeout(1200)
             check(f"{name}: the count in an open Chat is gone", not g.locator("#needs").is_visible()); look("Chat, when the count goes")
             g.locator(".talk textarea").focus(); g.wait_for_timeout(150); m = g.evaluate(PLACE); check(f"{name}: writing in Chat moves no tab", same(first, m), (first, m))
@@ -70,12 +76,12 @@ with sync_playwright() as p:
             check(f"{name}: no errors", not g.errs, g.errs); c.close()
         c = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, service_workers="block"); c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page()
         c.new_cdp_session(g).send("Emulation.setSafeAreaInsetsOverride", {"insets": {"top": 59, "bottom": 34}}); first = None
-        for path in ("/", "/all", "/chat"):
+        for path in ("/", "/all", "/chat", "/t/t", "/usage"):
             g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(350); m = g.evaluate(PLACE); first = first or m
             check(f"installed, {path}: the same place, above the line of the phone", same(first, m) and m[0]["box"][1] + m[0]["box"][3] <= 844 - 34 + .5, m)
         c.close()
     finally:
-        for i in ["t", *[f"y{k}" for k in range(12)], *[f"d{k}" for k in range(40)]]: api("DELETE", "items/" + i)
+        for i in ["t", "q", *[f"y{k}" for k in range(12)], *[f"d{k}" for k in range(40)]]: api("DELETE", "items/" + i)
         b.close()
 print("FAILED" if fails else "ALL PASS", fails)
 raise SystemExit(bool(fails))

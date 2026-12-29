@@ -113,7 +113,7 @@ html:has(.tabbar){scrollbar-gutter:stable}.tabbar{position:fixed;z-index:5;justi
 .tabbar span[data-name]::after{content:attr(data-name)/"";display:block;height:0;overflow:hidden;visibility:hidden;font-weight:600}
 /* The counts sit beside the tabs, or beside the usage on a phone. A check that needs a look comes under them, so it moves nothing. */
 nav.tabbed .checks-line{order:2}@media (min-width:700px){.tabbed .right{order:-2}
-.tabbar{top:max(14px,env(safe-area-inset-top));left:max(20px,calc(50% - 590px))}.wide .tabbar{position:absolute}.tabbar b{position:absolute;left:calc(100% + 6px)}
+.tabbar{top:max(14px,env(safe-area-inset-top));left:max(20px,calc(50% - 590px))}body:not(.chat) .tabbar{position:absolute}main>nav .back{margin-left:max(0px,calc(528px - 50vw))}.tabbar b{position:absolute;left:calc(100% + 6px)}
 nav.tabbed::before{content:"";order:-2;flex:1 0 max(0px,calc(528px - 50vw))}.wide nav.tabbed::before{flex-basis:223px}}
 .tabbar b{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:50%;background:var(--do);color:var(--on-do);font:700 11px/1 system-ui}
 @property --tb{syntax:"<length>";inherits:true;initial-value:0px}
@@ -272,16 +272,15 @@ const filesHtml = (files = [], alone = false) => (files.length ? `<div class="fi
 
 // Every page offers the next setup step (install, then notifications) until it is done. Question pages say why in a line of their own.
 // "machines" adds the line with what is left on the Claude accounts, on every page that does not show it already.
-// "tab" is true on the three places the tabs lead to: they stand for Back, Everything and Chat there. page() draws them, outside of the
-// page itself, so nothing on a page can move them.
-// false is a question or a task: only Back and the counts.
+// The tabs are on all of them. page() draws them, outside of the page itself, so nothing on a page can move them. Home, Tasks and Chat
+// have no "left"; a task, a question from the list and the pages behind the usage and the checks have Back there.
 const TABS = [["home", "/", "Home"], ["list", "/all", "Tasks"], ["chat", "/chat", "Chat"]];
 const needsMark = (n) => `<b id="needs"${n ? "" : " hidden"}>${n}<span class="sr"> need you</span></b>`;
-const tabBar = ({ here, needs }) => `<nav class="tabbar" aria-label="Pages">${TABS.map(([k, href, name]) => `<a href="${href}"${href === here ? ' aria-current="page"' : ""}>${icon(k)}<span data-name="${name}">${name}</span>${k === "list" ? needsMark(needs) : ""}</a>`).join("")}</nav>`;
+const tabBar = ({ here, needs, inside = false }) => `<nav class="tabbar" aria-label="Pages">${TABS.map(([k, href, name]) => `<a href="${href}"${href === here ? ` aria-current="${inside ? "true" : "page"}"` : ""}>${icon(k)}<span data-name="${name}">${name}</span>${k === "list" ? needsMark(needs) : ""}</a>`).join("")}</nav>`;
 const needsCount = (items) => items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length;
-const nav = (left, vapid, setup = false, machines = [], checks = "", tab) => {
+const nav = (left, vapid, setup = false, machines = [], checks = "") => {
   const buttons = `<button id="install" type="button" hidden>Install app</button><button id="bell" type="button" hidden data-key="${esc(vapid)}">${setup ? "Notify me" : "Turn on"}</button>`;
-  return `<nav${tab ? ' class="tabbed"' : ""}>${tab ? "" : left}<span class="right">${setup ? buttons : ""}${tab === undefined ? `<a href="/chat" class="go">${icon("chat")}Chat</a>` : ""}</span>${tab === false ? "" : usageLine(machines, !!tab)}${checks}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
+  return `<nav${left ? "" : ' class="tabbed"'}>${left}<span class="right">${setup ? buttons : ""}</span>${left ? "" : usageLine(machines, true)}${checks}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
 };
 const toast = (i) => (i?.back ? `<div class="toast" role="status"><span>Back ${esc(i.back)}</span><form method="post" action="/t/${i.id}/later"><button name="in" value="now">Undo</button></form></div>` : i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
 const ICONS = {
@@ -434,7 +433,7 @@ export function peekFragment(i, evening = true) {
 export function allPage(items, vapid, only, machines = [], { midnight = 0, sent = null } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
-  return page("Tasks", nav("", vapid, true, machines, checksLine(machines), true) + toast(sent) + `<h1 class="sr">Tasks</h1><div class="calm">${taskList(items, running(items, machines), only, midnight, isOff(machines))}${only ? "" : sessionRows(machines, items)}</div>`, { count: needsCount(items), wide: true, tab: { here: "/all", needs: needsCount(items) } });
+  return page("Tasks", nav("", vapid, true, machines, checksLine(machines)) + toast(sent) + `<h1 class="sr">Tasks</h1><div class="calm">${taskList(items, running(items, machines), only, midnight, isOff(machines))}${only ? "" : sessionRows(machines, items)}</div>`, { count: needsCount(items), wide: true, tab: { here: "/all", needs: needsCount(items) } });
 }
 const isOff = (machines) => machines.length > 0 && !machines.some((m) => m.online);
 // What is running now: the busy sessions, each with its newest task. A task can say Working long after its session stopped, so the
@@ -506,10 +505,10 @@ function clockIn(zone) {
   const time = (at) => `${short(at)} ${f({ timeZoneName: "short" }, zone === "Asia/Kolkata" ? "en-IN" : "en-US").formatToParts(at).find((p) => p.type === "timeZoneName").value}`;
   return { day, short, time, date: (at) => f({ day: "numeric", month: "short" }, "en-GB").format(at) };
 }
-export function usagePage(machines, zone, vapid) {
+export function usagePage(machines, zone, vapid, items = []) {
   const t = clockIn(zone), clock = (at) => `${t.day(at)}, ${t.time(at)}`;
   const list = accounts(machines);
-  return page("Claude usage", `${nav(back("/"), vapid)}<h1>Claude usage left</h1>${list.map((u) => `<section class="tile use"><h2>${esc(u.name)}</h2>${u.limits.map((l) => `<div class="limit"><span class="acc"><span class="one">${limitName(l)}${l.of ? `, ${esc(l.of)} only` : ""}</span>${bar(l.left)}<b${l.left <= 20 ? ' class="low"' : ""}>${l.left}% left</b></span><small>Full again ${clock(l.resets)}</small></div>`).join("") || "<p>Not known yet. The limits were reset since the last look.</p>"}<small>Checked ${ago(u.at)}</small></section>`).join("") || '<p class="sum">Nothing here yet. Your laptop sends this every 2 minutes while the assistant runs.</p>'}`);
+  return page("Claude usage", `${nav(back("/"), vapid)}<h1>Claude usage left</h1>${list.map((u) => `<section class="tile use"><h2>${esc(u.name)}</h2>${u.limits.map((l) => `<div class="limit"><span class="acc"><span class="one">${limitName(l)}${l.of ? `, ${esc(l.of)} only` : ""}</span>${bar(l.left)}<b${l.left <= 20 ? ' class="low"' : ""}>${l.left}% left</b></span><small>Full again ${clock(l.resets)}</small></div>`).join("") || "<p>Not known yet. The limits were reset since the last look.</p>"}<small>Checked ${ago(u.at)}</small></section>`).join("") || '<p class="sum">Nothing here yet. Your laptop sends this every 2 minutes while the assistant runs.</p>'}`, { tab: { needs: needsCount(items) } });
 }
 // Whether a check can be believed. A machine that is off, or has not sent for 15 minutes (an unchanged list comes every 10), knows nothing.
 export function checkState(c, machine, now = Date.now()) {
@@ -529,7 +528,7 @@ export function checksLine(machines) {
 }
 const sentence = (s) => `${esc(String(s).replace(/[.\s]+$/, ""))}.`;
 // "tasks" holds the ids the board really has, so a link never leads nowhere.
-export function checksPage(machines, zone, vapid, tasks) {
+export function checksPage(machines, zone, vapid, tasks, items = []) {
   const now = Date.now(), t = clockIn(zone), all = checksOf(machines, now);
   const when = (at) => { const d = t.day(at); return d === "today" ? t.time(at) : /^(tomorrow|yesterday)$/.test(d) ? `${t.time(at)} ${d}` : `${t.time(at)} on ${d}`; };
   const row = ({ c, state }) => {
@@ -548,7 +547,7 @@ export function checksPage(machines, zone, vapid, tasks) {
     const its = all.filter((x) => x.m === m && x.state === "unknown");
     return its.length ? `<p class="lost">${m.online ? `No news from ${esc(m.name)} since ${when(m.sent)}.` : `${esc(m.name)} is offline, so this is not known. Last heard ${when(m.seen)}.`}</p>${its.map(row).join("")}` : "";
   }).join("");
-  return page("Checks", `${nav(back("/"), vapid)}<h1>Checks</h1>${all.length ? all.filter(stopped).map(block).join("") + all.filter((x) => x.state === "ok").map(row).join("") + lost : '<p class="sum">Nothing here yet.</p>'}`);
+  return page("Checks", `${nav(back("/"), vapid)}<h1>Checks</h1>${all.length ? all.filter(stopped).map(block).join("") + all.filter((x) => x.state === "ok").map(row).join("") + lost : '<p class="sum">Nothing here yet.</p>'}`, { tab: { needs: needsCount(items) } });
 }
 // The three ways to look at it. The tiles come first; the others are a swipe or a dot away.
 function tilesView({ work, title, note, today, later, machines, midnight, all }) {
@@ -578,7 +577,7 @@ export function homePage(items, { sent, vapid, machines = [], midnight = 0, done
   const about = { work, finished, machines, all: [...items.filter((i) => i.state !== "done"), ...done.filter((i) => i.state === "done")], midnight, today: done.filter((i) => i.state === "done" && doneToday(i, midnight)).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
     title: off ? "Laptop offline" : work.length ? `${work.length} ${work.length === 1 ? "session" : "sessions"} working` : "Nothing running", note: off ? `Last seen ${ago(machines[0].seen)}` : "" };
   const views = [["tiles", "Overview", tilesView], ["projects", "Projects", projectsView], ["sessions", "Sessions", sessionsView]];
-  return page("Tasks", `${nav("", vapid, true, machines, "", true)}${toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div>${foot(`<nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>`, checksLine(machines))}${chatBox("Ask for something")}`, { empty: true, count: waits.length, tab: { here: "/", needs: waits.length } });
+  return page("Tasks", `${nav("", vapid, true, machines)}${toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div>${foot(`<nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>`, checksLine(machines))}${chatBox("Ask for something")}`, { empty: true, count: waits.length, tab: { here: "/", needs: waits.length } });
 }
 
 // The start of a message as plain text, for a quote.
@@ -598,7 +597,7 @@ export function chatLog({ list, about, waiting, busy, awake, marks = [] }) {
 // A text box you can also speak into (voice.js).
 const speakBox = (textarea, send = "") => `<input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="tray" hidden></div><template class="file-icon">${icon("file")}</template><div class="own">${textarea}<button class="toss" type="button">Throw away</button><button class="clip" type="button" aria-label="Add a picture or file" hidden>${icon("clip")}</button><input class="pick-file" type="file" multiple accept="image/*,video/*,application/pdf,text/plain,.md,.csv,.log,.json" hidden><button class="mic" type="button" aria-label="Speak" hidden>${icon("mic")}<b></b></button><button class="send"${send}>Send</button></div>`;
 const chatBox = (placeholder, about = "", more = "") => `<form class="talk" method="post" action="/chat">${more}${about ? `<input type="hidden" name="about" value="${about}">` : ""}${speakBox(`<textarea name="text" rows="1" maxlength="10000" required aria-label="${placeholder}" placeholder="${placeholder}"></textarea>`)}</form>`;
-export const chatPage = (chat, vapid) => page("Chat", `${nav("", vapid, false, chat.machines, "", true)}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", yesBar(chat.yes ?? []) + '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}<form id="yes-form" method="post" action="/yes"></form>`, { chat: true, tab: { here: "/chat", needs: needsCount(chat.yes ?? []) } });
+export const chatPage = (chat, vapid) => page("Chat", `${nav("", vapid, false, chat.machines)}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", yesBar(chat.yes ?? []) + '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}<form id="yes-form" method="post" action="/yes"></form>`, { chat: true, tab: { here: "/chat", needs: needsCount(chat.yes ?? []) } });
 
 // The pictures of a task: Now and Proposed in pairs, else what was attached to a question.
 // Now and Proposed side by side. The first pair is on the page, the others are behind "More pictures", so the answers stay near.
@@ -628,7 +627,7 @@ function answerCard(i) {
 <ol class="steps">${steps.map(([name, word], n) => `<li class="${n < at || at === 2 ? "past" : n === at ? "here" : ""}"${n === at ? ' aria-current="step"' : ""}>${icon(n > at ? "todo" : n < at ? "done" : name)}${word}</li>`).join("")}</ol>`;
 }
 
-export function itemPage(i, { arrived = false, evening = true, open = [], all = [], machines = [], midnight = 0, sent = null, vapid = "", error = "", note = "" } = {}) {
+export function itemPage(i, { home = false, arrived = false, evening = true, open = [], all = [], machines = [], midnight = 0, sent = null, vapid = "", error = "", note = "" } = {}) {
   const asking = i.state === "review", deciding = asking || needsYes(i);
   // A swipe moves to the neighbour in the same lane, in the order the lane shows.
   const { yes, ask, working, next: waiting, done } = sort(all, running(all, machines), midnight);
@@ -647,9 +646,9 @@ export function itemPage(i, { arrived = false, evening = true, open = [], all = 
   const fold = (name, body, isOpen) => (body ? `<details${isOpen ? " open" : ""}><summary>${name}</summary><div class="body">${body}</div></details>` : "");
   const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
-  return page(i.title || i.id, `${nav(back(asking ? "/all" : "/"), vapid, false, [], "", false)}${toast(sent)}
+  return page(i.title || i.id, `${home ? nav("", vapid, false, machines) : nav(back(asking ? "/all" : "/"), vapid)}${toast(sent)}
 <div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${deciding ? factsBox(i.facts) : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${talk}${next}${form}
-<div class="folds">${fold(asking ? "Tell me more" : "Details", (deciding ? "" : factsBox(i.facts)) + (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length });
+<div class="folds">${fold(asking ? "Tell me more" : "Details", (deciding ? "" : factsBox(i.facts)) + (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length, tab: { here: home ? "/" : "/all", needs: needsCount(all), inside: !home } });
 }
 
 export const downPage = (answering, note, at) => page("Board is paused", `<h1>The board is paused until ${at}</h1>

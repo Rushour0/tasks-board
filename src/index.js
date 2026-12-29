@@ -928,10 +928,13 @@ async function handle(request, env, ctx) {
       const [open, done, machines, got] = await board.many([["list", 0], ["finished"], ["machines"], ["chat", true]]);
       return html(chatPage({ ...got, yes: open, machines, marks: marks([...open, ...done], machines) }, vapid));
     }
-    if (url.pathname === "/usage") return html(usagePage(await board.machines(), env.TIMEZONE || "UTC", vapid));
+    if (url.pathname === "/usage") {
+      const [machines, all] = await board.many([["machines"], ["list"]]);
+      return html(usagePage(machines, env.TIMEZONE || "UTC", vapid, all));
+    }
     if (url.pathname === "/checks") {
-      const { machines, tasks } = await board.checksData();
-      return html(checksPage(machines, env.TIMEZONE || "UTC", vapid, new Set(tasks)));
+      const [{ machines, tasks }, all] = await board.many([["checksData"], ["list"]]);
+      return html(checksPage(machines, env.TIMEZONE || "UTC", vapid, new Set(tasks), all));
     }
     if (url.pathname === "/marks") {
       const out = await board.marksLook(url.searchParams.get("seen") ?? "");
@@ -950,7 +953,7 @@ async function handle(request, env, ctx) {
       const after = open.findIndex((i) => i.id === url.searchParams.get("after"));
       const at = after < 0 ? Number(url.searchParams.get("at")) || 0 : after + 1; // "at" is where the answered one stood
       const item = open[at % open.length], midnight = dayAt(0, 0, env);
-      return html(item ? itemPage(item, { open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines, midnight, done }).replace('data-empty="1"', `data-empty="1" data-seen="${seen}"`));
+      return html(item ? itemPage(item, { home: true, open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines, midnight, done }).replace('data-empty="1"', `data-empty="1" data-seen="${seen}"`));
     }
     if (parts[0] === "f" && parts.length === 3 && ID.test(parts[1])) {
       return sendFile(request, board, parts[1], parts[2]);

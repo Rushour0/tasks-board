@@ -16,7 +16,8 @@ on your phone, so you can answer with a tap and the work carries on.
 - **Say yes without opening the code.** A question about a change shows a small box of facts above the answers: tests, size, what could go
   wrong and how to undo it. Failed tests and any risk that is not low stand out. Anything the session did not check says so.
 - **See everything in one place.** Tasks is one list: what needs you, what's being worked on, what's waiting, what's done and the open
-  sessions, for all your projects. Home, Tasks and Chat are in a bar at the bottom of a phone.
+  sessions, for all your projects. Home, Tasks and Chat are in a bar at the bottom of a phone, at the
+  same place on every page.
 - **Answer without leaving the list.** A tap on a row opens the task over the list, on a laptop beside it. What waits for a typed yes
   can only be opened from there.
 - **Compare before you choose.** When a question shows how something looks now and how it could look, the two

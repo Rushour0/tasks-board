@@ -76,9 +76,9 @@ with sync_playwright() as p:
     check("the bars there are as long as the numbers", abs(g_[1] / g_[0] - .94) < .02 and abs(g_[3] / g_[2] - .51) < .02, g_)
     api("PUT", "items/q", {"project": "Recipe site", "title": "Which colour?", "state": "review", "options": ["Blue", "Red"], "pick": 0, "why": "w", "silent": True})
     api("PUT", "items/d", {"project": "Recipe site", "title": "Finished thing", "state": "done", "silent": True})
-    for where in ("/", "/t/q", "/t/d"):  # a question (also as the home page) and a task keep only Back and the counts
+    for where in ("/t/q", "/t/d"):  # a question and a task keep only Back and the counts at the top
         g.goto(BASE + where); g.wait_for_timeout(200); check(f"{where}: no usage line on a question or a task", line.count() == 0, line.all_inner_texts())
-    for where in ("/chat", "/all", "/all?project=Recipe%20site"):
+    for where in ("/", "/chat", "/all", "/all?project=Recipe%20site"):
         g.goto(BASE + where); g.wait_for_timeout(200); check(f"{where}: the numbers are at the top, one tap from the details", line.count() == 1 and words() == ALL and line.get_attribute("href") == "/usage" and line.bounding_box()["y"] < 100, line.all_inner_texts()); OUT and g.screenshot(path=f"{OUT}/line{re.sub('[^a-z]+', '-', where)}.png")
     report(); g.goto(BASE + "/chat"); g.wait_for_timeout(300); check("Chat opened before the first reading: no line", not line.count())
     again = lambda: (g.evaluate("document.dispatchEvent(new Event('visibilitychange'))"), g.wait_for_timeout(900))

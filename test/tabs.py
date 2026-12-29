@@ -1,4 +1,4 @@
-"""Home, Tasks and Chat: a bar at the bottom of a phone, a row at the top of a laptop, and none of it on a question. Needs an empty local board.
+"""Home, Tasks and Chat: a bar at the bottom of a phone, a row at the top of a laptop, on a question and a task too. Needs an empty local board.
 Usage: BASE=http://localhost:8799 uv run --with playwright==1.58.0 python test/tabs.py   (OUT=<folder> keeps pictures)"""
 import glob, hashlib, hmac, json, os, time, urllib.request
 from pathlib import Path
@@ -58,7 +58,7 @@ with sync_playwright() as p:
             check(f"{name}: after that it is back, with the box just above it", g.locator(".tabbar").is_visible() and r["y"] + r["height"] <= g.locator(".tabbar").bounding_box()["y"], r)
             for path in ("/t/q", "/t/t"):
                 go(g, path)
-                check(f"{name} {path}: Back and the counts only", not g.locator(".tabbar, nav .go, nav .left-line").count() and g.locator("nav .back").count() == 1)
+                check(f"{name} {path}: Back and the counts at the top, the bar at the bottom with Tasks marked", names(g) == ["Home", "Tasks", "Chat"] and g.locator(".tabbar [aria-current=true] span").first.inner_text() == "Tasks" and not g.locator("nav .go, nav .left-line").count() and g.locator("nav .back").count() == 1)
                 check(f"{name} {path}: the offer of popups keeps its place", g.locator(".offer #bell").count() == 1 and g.locator("#bell-help").count() == 1)
             check(f"{name}: no errors", not g.errs, g.errs); g.context.close()
         api("DELETE", "items/q"); g = page(); go(g, "/")

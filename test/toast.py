@@ -81,7 +81,8 @@ with sync_playwright() as p:
         # Keys, on the laptop
         k = page(1280, 800, touch=False); answer(k, "a"); at = k.url
         k.keyboard.press("Escape"); k.wait_for_timeout(500); check("Esc puts it away, and does not go back too", not toast(k).count() and "/?" in k.url and "sent" not in k.url and k.locator("h1").inner_text() == "Which colour for next?", k.url)
-        k.keyboard.press("Escape"); k.wait_for_timeout(500); check("the next Esc goes back", "/all" in k.url or k.url == BASE + "/", k.url)
+        k.keyboard.press("Escape"); k.wait_for_timeout(500); check("the next Esc stays, home is the top", "Which colour for next?" == k.locator("h1").inner_text(), k.url)
+        k.goto(BASE + "/t/next"); k.keyboard.press("Escape"); k.wait_for_url(lambda u: "/t/" not in u); check("on a question from the list Esc goes back", True)
         answer(k, "a"); k.locator("textarea").first.focus(); k.keyboard.press("Escape"); k.wait_for_timeout(300); check("in a text box Esc only leaves the box", shown(k))
         # Its time stands still
         late = "document.querySelector('.toast').getAnimations().find((a) => a.animationName === 'leave')"
