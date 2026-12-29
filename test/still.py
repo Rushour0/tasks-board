@@ -68,6 +68,12 @@ with sync_playwright() as p:
             if w < 700: g.evaluate("scrollTo(0, 400)"); g.wait_for_timeout(100); look("Tasks, further down"); g.evaluate("scrollTo(0, 0)")
             g.locator(".lane .card[href='/t/t']").first.click(); g.locator(".peek.in").wait_for(); g.wait_for_timeout(300); m = g.evaluate(PLACE); check(f"{name}: the quick look moves no tab", same(first, m), (first, m))
             check(f"{name}: no errors", not g.errs, g.errs); c.close()
+        c = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, service_workers="block"); c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page()
+        c.new_cdp_session(g).send("Emulation.setSafeAreaInsetsOverride", {"insets": {"top": 59, "bottom": 34}}); first = None
+        for path in ("/", "/all", "/chat"):
+            g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(350); m = g.evaluate(PLACE); first = first or m
+            check(f"installed, {path}: the same place, above the line of the phone", same(first, m) and m[0]["box"][1] + m[0]["box"][3] <= 844 - 34 + .5, m)
+        c.close()
     finally:
         for i in ["t", *[f"y{k}" for k in range(12)], *[f"d{k}" for k in range(40)]]: api("DELETE", "items/" + i)
         b.close()

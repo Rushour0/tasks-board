@@ -51,7 +51,7 @@ with sync_playwright() as p:
             # The smallest phone has no room for Notify me beside two accounts: until it is on, the counts take their own row there.
             if w == 320: g.evaluate("document.querySelector('#bell').hidden = true")
             left, right, use, warn = (box(g, s)[0] for s in ("main>nav", "nav .count", "nav .left-line", "nav .checks-line")); L, R = left["x"], left["r"]
-            tabs = box(g, "nav .tabbar")[0]
+            tabs = box(g, ".tabbar")[0]
             check(f"{name}: the counts are in line with the {'usage' if w < 700 else 'tabs'}", abs(right["m"] - (use if w < 700 else tabs)["m"]) <= 1, (right, use, tabs))
             check(f"{name}: a check that needs a look is {'under' if w < 700 else 'beside'} the usage", warn["y"] >= use["b"] - 1 if w < 700 else abs(warn["m"] - use["m"]) <= 1, (use, warn))
             check(f"{name}: the top is two rows", left["b"] - left["y"] <= 90, left)

@@ -140,7 +140,7 @@ try:
             u, l = g.locator(".left-line").bounding_box(), g.locator(".checks-line").bounding_box()
             placed = abs((u["y"] + u["height"] / 2) - (l["y"] + l["height"] / 2)) <= 2 and l["x"] > u["x"] + u["width"] - 1 if w >= 1000 else l["y"] >= u["y"] + u["height"] - 1
             check(f"Everything {name}: {'beside' if w >= 1000 else 'under'} the usage line", placed and l["x"] + l["width"] <= w and g.evaluate("document.documentElement.scrollWidth <= innerWidth"), (u, l)); shot(g, f"all-{w}-{s}")
-            check(f"Everything {name}: the buttons at the top keep their place", abs(g.evaluate("document.querySelector('nav').getBoundingClientRect().right - document.querySelector('nav .right').getBoundingClientRect().right")) <= 1)
+            check(f"Everything {name}: the buttons at the top keep their place", abs(g.evaluate("document.querySelector('main>nav').getBoundingClientRect().right - document.querySelector('main>nav .right').getBoundingClientRect().right")) <= 1)
             g.goto(BASE + "/checks"); g.wait_for_timeout(300)
             over = g.evaluate("[...document.querySelectorAll('main, main .check, main .check summary, main .check strong')].filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth).map(e => e.tagName + ' ' + e.textContent.slice(0, 30))")
             check(f"checks {name}: nothing runs over or is cut", not over and g.evaluate("document.documentElement.scrollWidth <= innerWidth") and not g.errs, (over, g.errs)); shot(g, f"checks-{w}-{s}")
