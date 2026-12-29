@@ -19,8 +19,8 @@ on your phone, so you can answer with a tap and the work carries on.
   sessions, for all your projects. Home, Tasks and Chat are in a bar at the bottom of a phone.
 - **Answer without leaving the list.** A tap on a row opens the task over the list, on a laptop beside it. What waits for a typed yes
   can only be opened from there.
-- **Compare before you choose.** When a question shows how something looks now and how it could look, the proposed picture is big and
-  today's is small in its corner. Tap the small one to swap them.
+- **Compare before you choose.** When a question shows how something looks now and how it could look, the two
+  pictures stand side by side. Tap one to see it full screen.
 - **Start work from anywhere.** Type in Chat and Claude on your laptop picks it up. A tapped answer starts the work too, even when
   the session that asked has ended. This is off until you turn it on.
 - **Say it.** Tap the mic on the empty home page, in Chat or under a question and talk, also about several things at once. You see the words, can change

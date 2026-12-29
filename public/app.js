@@ -3,7 +3,6 @@ import { replies } from "./reply.js";
 import * as files from "./files.js";
 import { wire } from "./box.js";
 import "./peek.js";
-import "./pair.js";
 import "./marks.js";
 import { watch } from "./bell.js";
 import "./pick.js";

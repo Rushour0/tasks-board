@@ -1,7 +1,6 @@
 // A tap on a row in Tasks opens the task in a sheet over the list, on a wide screen in a panel beside it. The row stays a link:
 // without this file, with a long press or with cmd or ctrl held it opens the page.
 import { wire } from "./box.js";
-import { settle } from "./pair.js";
 
 const list = document.querySelector(".calm"), main = document.querySelector("main");
 const wide = matchMedia("(min-width:1100px)"), still = matchMedia("(prefers-reduced-motion:reduce)");
@@ -56,7 +55,6 @@ async function show(link) {
     for (const [name, value] of [["from", "all"], ["project", project]]) if (value) form.append(Object.assign(document.createElement("input"), { type: "hidden", name, value }));
     form.addEventListener("submit", () => sessionStorage.setItem("peeked", scrollY), { signal: off.signal }); // the list comes back where it was
   }
-  settle(sheet);
   const box = sheet.querySelector("form.answer, form.talk");
   if (box) wire(box, { signal: off.signal });
   history[fresh ? "pushState" : "replaceState"]({ peek: href }, "");
