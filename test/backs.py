@@ -33,13 +33,13 @@ NOW = int(time.time() * 1000); report([{"account": "personal", "at": NOW, "limit
 PAGES = {"question": ("/t/" + ids[0], "/all"), "task": ("/t/" + ids[2], "/"), "everything": ("/all", "/"), "chat": ("/chat", "/"), "usage": ("/usage", "/")}
 LOOK = """() => { const l = document.querySelectorAll('nav .back'), a = l[0]; if (l.length !== 1) return { n: l.length };
   const r = a.getBoundingClientRect(), s = getComputedStyle(a), i = a.querySelector('svg').getBoundingClientRect();
-  return { text: a.innerText.trim(), href: a.getAttribute('href'), x: Math.round(r.left), h: Math.round(r.height), mid: Math.round(r.top + r.height / 2 + scrollY),
+  return { text: a.innerText.replace(/\s*Esc$/, '').trim(), href: a.getAttribute('href'), x: Math.round(r.left), h: Math.round(r.height), mid: Math.round(r.top + r.height / 2 + scrollY),
     look: [getComputedStyle(a, '::before').backgroundColor, s.color, s.fontSize, s.fontWeight, Math.round(i.width)].join(' '), wide: document.documentElement.scrollWidth - innerWidth }; }"""
 try:
     with sync_playwright() as p:
         b = p.chromium.launch()
         for name, (w, h), scheme in (("phone", (390, 844), "dark"), ("small phone", (320, 568), "light"), ("laptop", (1280, 800), "light")):
-            c = b.new_context(viewport={"width": w, "height": h}, color_scheme=scheme, device_scale_factor=2, service_workers="block")
+            c = b.new_context(viewport={"width": w, "height": h}, color_scheme=scheme, device_scale_factor=2, has_touch=w < 700, is_mobile=w < 700, service_workers="block")
             c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}])
             g, seen = c.new_page(), {}
             for k, (path, to) in PAGES.items():
