@@ -867,7 +867,7 @@ async function handle(request, env, ctx) {
         start_url: iphone ? `/start/${await board.ticket()}` : "/",
         description: "Questions from your Claude sessions, and a chat to start new work.",
         icons: ["any", "maskable"].flatMap((purpose) => [192, 512].map((n) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose }))),
-        shortcuts: [{ name: "Chat", url: "/chat" }, { name: "Everything", url: "/all" }].map((s) => ({ ...s, icons: [{ src: "/icon-192.png", sizes: "192x192" }] })),
+        shortcuts: [{ name: "Chat", url: "/chat" }, { name: "Tasks", url: "/all" }].map((s) => ({ ...s, icons: [{ src: "/icon-192.png", sizes: "192x192" }] })),
       }, { headers: { ...SECURE, "content-type": "application/manifest+json" } });
     }
     if (parts[0] === "push") {

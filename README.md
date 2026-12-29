@@ -15,7 +15,12 @@ on your phone, so you can answer with a tap and the work carries on.
   your own words and "Remind me later" unfold under it, and the details are there if you want them.
 - **Say yes without opening the code.** A question about a change shows one line of facts under its summary: tests, size, what could go
   wrong and how to undo it. Failed tests and any risk that is not low stand out. Anything the session did not check says so.
-- **See everything in one place.** What needs you, what's being worked on, what's next and what's done, for all your projects.
+- **See everything in one place.** Tasks is one list: what needs you, what's being worked on, what's waiting, what's done and the open
+  sessions, for all your projects. Home, Tasks and Chat are in a bar at the bottom of a phone.
+- **Answer without leaving the list.** A tap on a row opens the task over the list, on a laptop beside it. What waits for a typed yes
+  can only be opened from there.
+- **Compare before you choose.** When a question shows how something looks now and how it could look, the proposed picture is big and
+  today's is small in its corner. Tap the small one to swap them.
 - **Start work from anywhere.** Type in Chat and Claude on your laptop picks it up. A tapped answer starts the work too, even when
   the session that asked has ended. This is off until you turn it on.
 - **Say it.** Tap the mic on the empty home page, in Chat or under a question and talk, also about several things at once. You see the words, can change
@@ -23,14 +28,14 @@ on your phone, so you can answer with a tap and the work carries on.
 - **Show it.** Send pictures, videos, PDFs and text files in Chat or with an answer, 25 MB each at most. Claude on your laptop gets them.
 - **Send and carry on.** Your message shows the moment you send it. If the connection drops, it stays there with one tap to try again.
 - **Reply to one message.** Swipe a message in Chat to the right. On a computer, double-click it or press the up arrow in the empty box.
-- **Use the keyboard.** 1 to 6 answer a question, the arrows move, / goes to the text box, v starts and stops the voice, u adds a file, h, e and c open home,
-  Everything and Chat. With a mouse each key stands in a small box on what it presses, and ? lists them all.
+- **Use the keyboard.** 1 to 6 answer a question, the arrows move, / goes to the text box, v starts and stops the voice, u adds a file, h, e and c open Home,
+  Tasks and Chat. With a mouse each key stands in a small box on what it presses, and ? lists them all.
 - **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
-  project at a time, or for every session with its latest note. At the bottom of Everything is a list of the open Claude sessions on your laptop (with Chat on).
+  project at a time, or for every session with its latest note. At the end of Tasks is a list of the open Claude sessions on your laptop (with Chat on).
 - **Know that your loops still run.** One line says your checks are on time, or how many need a look (with Chat on).
-- **See how much Claude usage is left.** The home page and the top of every other page show it for each account. Tap it for every limit and when it is full again (with Chat on).
+- **See how much Claude usage is left.** Home, Tasks and Chat show it at the top for each account. Tap it for every limit and when it is full again (with Chat on).
 
-| One question | Everything | Chat |
+| One question | Tasks | Chat |
 |---|---|---|
 | <img src="docs/question.png" width="240" alt="A question with a suggested answer"> | <img src="docs/board.png" width="240" alt="Lists of what needs you, what is being worked on, what waits and what is done"> | <img src="docs/chat.png" width="240" alt="A chat message that started new work"> |
 
@@ -327,9 +332,10 @@ port. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says 
 that nothing big is bright in dark mode, and that every corner is one of four sizes. `test/top.py` checks that the three views start at the same line, and
 `test/numbers.py` that every number is what its list holds. `test/files_api.py` checks what files the board takes and gives back, `test/files.py` tries them in a browser, and
 `test/files_whole.py` sends one all the way to a stand-in assistant. `test/repeat.py` checks that a question sent twice over a bad connection keeps
-its answer, and `test/lanes.py` that Everything opens on a list with something in it, and
+its answer, and `test/lanes.py` that Tasks opens with something on the screen, and
 `test/steady.py` that the assistant never looks closed. `test/checks_page.py` tries the Checks page.
-`test/boxes.py` checks the key boxes and the Waiting list, and `test/take.py` Copy and Save.
+`test/list.py` the list of tasks, `test/tabs.py` the bar with Home, Tasks and Chat, `test/peek.py` the sheet over the list,
+`test/pictures.py` the Now and Proposed pictures, `test/boxes.py` the key boxes and the Waiting list, and `test/take.py` Copy and Save.
 `test/toast.py` checks that nothing on the page moves for the note with Undo, and that it stays away once put away, and
 `test/bar.py` the answer bar at the bottom of a question.
 `test/reads.py` counts the rows each page reads from storage (start its board with `--var COUNT_READS:1`): the free plan stops at 5 million a day.

@@ -469,7 +469,7 @@ export function peekFragment(i, evening = true) {
 export function allPage(items, vapid, only, machines = [], { midnight = 0, sent = null } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
-  return page("Everything", nav("", vapid, true, machines, checksLine(machines), { here: "/all", needs: needsCount(items) }) + toast(sent) + `<h1 class="sr">Tasks</h1><div class="calm">${taskList(items, running(items, machines), only, midnight, isOff(machines))}${only ? "" : sessionRows(machines, items)}</div>`, { count: needsCount(items), wide: true });
+  return page("Tasks", nav("", vapid, true, machines, checksLine(machines), { here: "/all", needs: needsCount(items) }) + toast(sent) + `<h1 class="sr">Tasks</h1><div class="calm">${taskList(items, running(items, machines), only, midnight, isOff(machines))}${only ? "" : sessionRows(machines, items)}</div>`, { count: needsCount(items), wide: true });
 }
 const isOff = (machines) => machines.length > 0 && !machines.some((m) => m.online);
 // What is running now: the busy sessions, each with its newest task. A task can say Working long after its session stopped, so the
