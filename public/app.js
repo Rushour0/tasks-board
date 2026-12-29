@@ -160,7 +160,11 @@ if (talk && !chatting) talk.addEventListener("submit", async (e) => {
   location.assign("/chat");
 });
 // A message that did not get through is not forgotten on the other pages.
-if (!chatting && outbox.stale()) { const link = document.querySelector("nav .go"); if (link) { link.lastChild.textContent = "Not sent"; link.classList.add("off"); } }
+if (!chatting && outbox.stale()) {
+  const link = document.querySelector("nav .go, .tabbar a[href='/chat']");
+  if (link) { (link.querySelector("span") ?? link.childNodes[1]).textContent = "Not sent"; link.classList.add("off"); }
+  else { say("A message was not sent. "); const a = Object.assign(document.createElement("a"), { href: "/chat", textContent: "Open Chat" }); help.append(a); }
+}
 
 // Chat: what the board knows, then what is still on its way. New messages are fetched while someone is looking.
 if (chatting) {
@@ -222,6 +226,8 @@ if (chatting) {
     if (yes && now && !yes.isEqualNode(now)) keep(() => yes.replaceWith(now));
     const left = document.querySelector(".left-line"), read = doc.querySelector(".left-line"); // the numbers at the top
     if (!read) left?.remove(); else if (!left) document.querySelector("main>nav").append(read); else if (!left.isEqualNode(read)) keep(() => left.replaceWith(read));
+    const needs = doc.querySelector("#needs"); // the count on Tasks
+    if (needs) document.querySelector("#needs")?.replaceWith(needs);
     known = [...fresh.children]; waiting = fresh.dataset.waiting;
     arrivedAll((m) => done.has(m.cid));
     draw();

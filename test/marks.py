@@ -91,7 +91,7 @@ try:
                 check(f"{w}, {path}: no note over a question", path != "/" or not f.locator(".note").count())
                 f.context.close()
         api("DELETE", "items/q"); made.remove("q"); f = phone(320, 568); f.goto(BASE + "/"); f.wait_for_timeout(500)
-        r = f.evaluate("(() => { const n = document.querySelector('main>nav'), l = n.querySelector('a').getBoundingClientRect(), k = n.querySelector('.right').getBoundingClientRect(); return [n.getBoundingClientRect().height, l.right, k.left, k.right, l.height] })()")
+        r = f.evaluate("(() => { const n = document.querySelector('main>nav'), l = n.querySelector('.left-line, .back')?.getBoundingClientRect() ?? { right: 0, height: 0 }, k = n.querySelector('.right').getBoundingClientRect(); return [n.getBoundingClientRect().height, l.right, k.left, k.right, l.height] })()")
         check("320, home with Notify me: one line, nothing touches", r[0] <= 56 and r[4] <= 46 and r[1] <= r[2] and r[3] <= 320, r); shot(f, "home-320"); f.context.close()
         check("the list is only for the signed-in", urllib.request.build_opener(type("N", (urllib.request.HTTPErrorProcessor,), {"http_response": lambda s, q, r: r})).open(BASE + "/marks").status == 401)
         check("no script errors", not g.errs, g.errs)

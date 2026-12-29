@@ -67,7 +67,7 @@ with sync_playwright() as p:
     touch("touchStart", W - 60, y)
     for n in range(1, 16): touch("touchMove", W - 60 - 17 * n, y); g.wait_for_timeout(22)
     touch("touchEnd"); hold(2.2)
-    tap("nav .go"); hold(1.2)
+    tap(".tabbar a[href='/chat']"); hold(1.2)
     g.locator(".talk textarea").press_sequentially("Add dark mode to the recipe site", delay=45); hold(.4)
     tap(".talk .send"); hold(.8)
     api("GET", "messages?after=0"); api("POST", "agent", {"busy": "Starting a session"}); hold(3.6)

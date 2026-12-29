@@ -81,7 +81,7 @@ try:
         check("home: nothing has focus after it loads", focus() == "", focus())
         press("?")
         keys = listed()
-        check("home: the list names the keys of this page only", keys == ["← →: Change view", "↑ ↓ k j: Move", "Enter: Open", "/: Write a message", "v: Speak, and stop", "u: Add a picture or file", "e: Everything", "c: Chat", "?: This list"], keys)
+        check("home: the list names the keys of this page only", keys == ["← →: Change view", "↑ ↓ k j: Move", "Enter: Open", "/: Write a message", "v: Speak, and stop", "u: Add a picture or file", "e: Tasks", "c: Chat", "?: This list"], keys)
         press("h", "e", "c")
         check("home: with the list open the other keys wait", here() == "/" and g.locator(".keys[open]").count() == 1, here())
         press("?"); check("? closes the list", not g.locator(".keys").count())
@@ -141,7 +141,7 @@ try:
         # ---- Chat ----
         go("/chat")
         check("chat: nothing has focus after it loads", focus() == "", focus())
-        press("?"); keys = listed(); check("chat: its keys", keys == ["/: Write a message", "v: Speak, and stop", "u: Add a picture or file", "h: Home", "e: Everything", "Esc: Close, or go back", "?: This list"], keys); press("Escape")
+        press("?"); keys = listed(); check("chat: its keys", keys == ["/: Write a message", "v: Speak, and stop", "u: Add a picture or file", "h: Home", "e: Tasks", "Esc: Close, or go back", "?: This list"], keys); press("Escape")
         press("/"); check("chat: / goes to the box", focus().startswith("TEXTAREA"), focus()); g.evaluate("document.activeElement.blur()")
         g.focus(".left-line"); report(usage(40), ["S1", "S2"]); g.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); until("document.querySelector('.left-line').textContent.includes('40%')")
         check("chat: the numbers are redrawn and keep focus", focus() == "/usage", focus())
@@ -174,7 +174,7 @@ try:
         go("/t/q1")
         check("question: nothing has focus, so Enter sends nothing", focus() == "", focus())
         press("?"); keys = listed()
-        check("question: its keys", keys == ["1 to 3: Answer", "← →: Previous or next question", "/: Write your own answer", "v: Speak, and stop", "u: Add a picture or file", "h: Home", "e: Everything", "c: Chat", "Esc: Close, or go back", "?: This list"], keys); press("Escape")
+        check("question: its keys", keys == ["1 to 3: Answer", "← →: Previous or next question", "/: Write your own answer", "v: Speak, and stop", "u: Add a picture or file", "h: Home", "e: Tasks", "c: Chat", "Esc: Close, or go back", "?: This list"], keys); press("Escape")
         check("Esc with the list open only closed the list", here() == "/t/q1", here())
         press("ArrowRight", wait=500); nxt = here(); press("ArrowRight", wait=300); last = here(); press("ArrowLeft", wait=500)
         check("right and left go through the questions, and stop at the end", (nxt, last, here()) == ("/t/q2", "/t/q2", "/t/q1"), (nxt, last, here()))
@@ -235,9 +235,9 @@ try:
         gone("qy"); g.evaluate("sessionStorage.clear()")
 
         # ---- a finished task and the usage page ----
-        go("/t/d1"); press("?"); keys = listed(); check("a task: its keys", keys == ["/: Write a message", "v: Speak, and stop", "u: Add a picture or file", "h: Home", "e: Everything", "c: Chat", "Esc: Close, or go back", "?: This list"], keys); press("Escape")
+        go("/t/d1"); press("?"); keys = listed(); check("a task: its keys", keys == ["/: Write a message", "v: Speak, and stop", "u: Add a picture or file", "h: Home", "e: Tasks", "c: Chat", "Esc: Close, or go back", "?: This list"], keys); press("Escape")
         press("/"); check("a task: / goes to its box", focus().startswith("TEXTAREA"), focus())
-        go("/"); go("/usage"); press("?"); keys = listed(); check("usage: its keys", keys == ["/: Go to Chat", "h: Home", "e: Everything", "c: Chat", "Esc: Close, or go back", "?: This list"], keys); press("Escape")
+        go("/"); go("/usage"); press("?"); keys = listed(); check("usage: its keys", keys == ["/: Go to Chat", "h: Home", "e: Tasks", "c: Chat", "Esc: Close, or go back", "?: This list"], keys); press("Escape")
         for key, path in (("/", "/chat"), ("h", "/"), ("e", "/all"), ("c", "/chat"), ("Escape", "/")):
             go("/"); go("/usage"); press(key, wait=500); check(f"usage: {key}", here() == path, here())
 

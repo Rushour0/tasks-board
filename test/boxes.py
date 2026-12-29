@@ -39,7 +39,7 @@ with sync_playwright() as p:
         for w, h, scheme in ((1280, 800, "dark"), (1280, 800, "light"), (760, 700, "dark")):
             g = page(w, h, scheme); name = f"{w} {scheme}"
             g.goto(BASE + "/t/a"); g.wait_for_timeout(300); g.locator(".alt>summary").click()
-            check(f"{name}: a question shows its keys", sorted(keys(g)) == sorted(["Esc", "c", "?", "1", "2", "/", "u", "v", "→"]), keys(g))
+            check(f"{name}: a question shows its keys", sorted(keys(g)) == sorted(["Esc", "?", "1", "2", "/", "u", "v", "→"]), keys(g))
             check(f"{name}: no box lies on the words beside it", g.evaluate("""[...document.querySelectorAll('.opt:has(>.key)')].every((o) => { const k = o.querySelector('.key').getBoundingClientRect(), r = document.createRange(); r.setStart(o, 0); r.setEndBefore(o.querySelector('.key'));
               return [...r.getClientRects()].every((t) => t.right <= k.left || t.bottom <= k.top || t.top >= k.bottom); })"""))
             check(f"{name}: a screen reader hears the key once, from the button", g.evaluate("[...document.querySelectorAll('.key')].every((k) => k.closest('[aria-hidden=true]')) && document.querySelector('.opt').getAttribute('aria-keyshortcuts') === '1'") and g.get_by_role("button", name="Blue", exact=True).count() == 1)

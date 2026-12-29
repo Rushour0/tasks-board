@@ -1,4 +1,4 @@
-"""The way back stays on the screen in a long chat, and it leads home. Use a local board only: it writes messages.
+"""The way home stays on the screen in a long chat, and it leads home. Use a local board only: it writes messages.
 Usage: BASE=http://localhost:8799 python3.14 test/chatbar.py [screenshot folder]"""
 import hashlib, hmac, os, sys, urllib.parse
 from pathlib import Path
@@ -30,15 +30,16 @@ with sync_playwright() as p:
         for where, y in [("newest message", "document.body.scrollHeight"), ("middle", "document.body.scrollHeight / 2"), ("start", "0")]:
             g.evaluate(f"scrollTo(0, {y})")
             g.wait_for_timeout(150)
-            r = g.evaluate("""() => { const a = document.querySelector('nav .back'), r = a.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-              return { top: r.top, bottom: r.bottom, h: r.height, hit: a.contains(hit), y: scrollY, wide: document.documentElement.scrollWidth - innerWidth }; }""")
-            check(f"{name}, {where}: Back is on the screen and can be tapped", 0 <= r["top"] and r["bottom"] < 80 and r["h"] >= 44 and r["hit"] and r["wide"] <= 0 and (y == "0" or r["y"] > 100), r)
+            r = g.evaluate("""() => { const a = document.querySelector('.tabbar a[href="/"]'), r = a.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+              return { tall: innerHeight, top: r.top, bottom: r.bottom, h: r.height, hit: a.contains(hit), y: scrollY, wide: document.documentElement.scrollWidth - innerWidth }; }""")
+            low = size[0] < 700
+            check(f"{name}, {where}: Home is on the screen and can be tapped", 0 <= r["top"] and (r["tall"] - 2 <= r["bottom"] <= r["tall"] + 1 if low else r["bottom"] < 80) and r["h"] >= 44 and r["hit"] and r["wide"] <= 0 and (y == "0" or r["y"] > 100), r)
             if len(sys.argv) > 1 and where != "start":
                 g.screenshot(path=f"{sys.argv[1]}/chat-{name.replace(' ', '-')}-{where.split()[0]}.png")
         g.evaluate("scrollTo(0, document.body.scrollHeight)")
-        g.click("nav .back")
+        g.click(".tabbar a[href='/']")
         g.wait_for_url(BASE + "/")
-        check(f"{name}: Back opens the home page", urllib.parse.urlparse(g.url).path == "/")
+        check(f"{name}: Home in the bar opens the home page", urllib.parse.urlparse(g.url).path == "/")
         c.close()
     b.close()
 sys.exit(1 if fails else 0)

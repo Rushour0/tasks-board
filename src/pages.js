@@ -117,8 +117,23 @@ main:has(>.abar) .folds{margin-bottom:16px}.abar form.answer{margin:0;gap:4px}.a
 .alt .inside{padding-bottom:6px}.alt .say{margin:0}.alt summary em{display:none;font-style:normal;font-weight:600;color:var(--go)}.answer:has(textarea:not(:placeholder-shown)) summary em,.answer.with summary em{display:inline}
 .remind summary{min-height:44px;font-size:15px}.remind .later{padding-bottom:0}
 @media (min-width:700px){.abar{margin-inline:0;padding-inline:0}}
+/* Home, Tasks and Chat: at the bottom of a phone, a slim row at the top of anything wider. --tb is the room the bar takes. */
+nav.tabbed{flex-wrap:wrap;row-gap:0}.tabbed .right{order:1;margin-left:auto}nav.tabbed .left-line{order:-1;flex:0 1 auto;min-height:44px;align-content:center}.left-line i{font-style:normal}.left-line i+i::before{content:"· "}
+.tabbar{display:flex;flex:0 0 100%;order:-2;gap:28px}nav .tabbar a{gap:7px}nav .tabbar a[aria-current]{color:var(--go);font-weight:600}.tabbar .i{display:none}
+.tabbar b{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:50%;background:var(--do);color:var(--on-do);font:700 11px/1 system-ui}
+@property --tb{syntax:"<length>";inherits:true;initial-value:0px}
+@media (max-width:699px){
+body:has(.tabbar){--tb:calc(53px + env(safe-area-inset-bottom));padding-bottom:var(--tb)}
+.tabbar{position:fixed;z-index:5;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding-bottom:env(safe-area-inset-bottom);border-top:1px solid var(--line);background:var(--bg)}
+nav .tabbar a{position:relative;display:grid;justify-items:center;align-content:center;gap:2px;height:52px;font-size:12px;line-height:1.2}.tabbar .i{display:block}.tabbar b{position:absolute;top:4px;left:calc(50% + 6px)}.tabbar .key{display:none}
+body:has(.tabbar) main{min-height:calc(100dvh - var(--tb))}body[data-empty] main{height:calc(100dvh - var(--tb,0px));min-height:0}
+body:has(.tabbar) main .talk{bottom:var(--tb);padding-bottom:10px}
+/* While someone writes, the keyboard needs the room and the bar is away. It comes back a moment late, so a tap on Send does not move. */
+.tabbar{transition:visibility 0s .25s}body:has(.tabbar){transition:--tb .01s .25s}
+body:has(textarea:focus,.word:focus){--tb:0px;transition:none}body:has(textarea:focus,.word:focus) .tabbar{visibility:hidden;transition:none}
+}
 /* Always in view at the bottom of the screen. It keeps its own room on the page, so it covers nothing, and opens upwards. */
-main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:0;z-index:3;margin:18px -20px 0;padding:0 20px env(safe-area-inset-bottom);background:var(--bg)}
+main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:var(--tb,0px);z-index:3;margin:18px -20px 0;padding:0 20px env(safe-area-inset-bottom);background:var(--bg)}
 .machines .list{max-height:60dvh;overflow-y:auto;overscroll-behavior:contain;margin:0 -20px;padding:0 20px 14px}.machines[open]{box-shadow:0 -6px 24px rgb(0 0 0/.14)}main:has(textarea:focus) .machines{position:static}
 .machines .n{margin-left:auto;margin-right:10px;font-size:15px}.machines h2{display:grid;margin:14px 0 6px}.machines small,.machines li span:not(.proj){color:var(--muted);font-size:14px;font-weight:400}.machines h3{font-size:15px;color:var(--muted);margin:14px 0 4px}
 .machines ul{list-style:none;margin:0;padding:0}.machines li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid var(--line)}.machines li div{display:grid;justify-items:start;gap:2px;min-width:0}.machines li strong{font-weight:600}.machines li a{flex:none;text-decoration:none;display:flex;align-items:center;min-height:44px;color:var(--go);font-weight:600;font-size:15px}:where(.asleep li){opacity:.6}
@@ -160,6 +175,9 @@ ${Array.from({ length: 8 }, (_, n) => `.projects:has(#p${n}:checked) #panel${n}{
 @media (prefers-color-scheme:dark){.offer{border-color:var(--line)}.panel{background:var(--soft)}.panel .now~.fact{border-color:var(--line)}}
 .hero{display:block;margin:10px 0 6px;border-radius:var(--r-l);overflow:hidden;background:var(--soft)}.hero img{display:block;width:100%;height:clamp(110px,28cqh,190px);object-fit:cover;object-position:top}.hero .fact{padding:4px 14px;font-weight:600}.sessions>.fact{padding:0 14px}.alt{color:var(--go);font-weight:600}
 @container (max-height:480px){.tile{min-height:78px}.tile:not(.pic){padding:11px 14px}.tile b{font-size:26px;margin-bottom:3px}.tile b.long{font-size:18px}.tile small.two,.pic .two,.row .two,.now p.two{-webkit-line-clamp:1}.work h2{font-size:21px}.work .head{margin-bottom:5px}.sessions .head h2{font-size:24px}.sessions .head{margin-bottom:4px}.panel{--y:12px;--x:16px}.now h2{font-size:21px;-webkit-line-clamp:2}.panel .now+.now{margin-top:8px}.panel .now+.fact{margin-top:8px}}
+/* The bar at the bottom took height from the smallest phones: the tiles close up, and the day's line goes before anything is cut. */
+@container (max-height:420px){.tile:not(.pic){min-height:0;padding:8px 14px}.grid{gap:8px}.day{margin-top:8px}.day small{margin-top:8px}.hero img{height:64px}.row{padding:5px 0}}
+@container (max-height:360px){.day{display:none}}
 @container (max-height:300px){.circles span{display:none}.circles :is(label,a){width:44px}.circles i{width:40px;height:40px;font-size:15px}.circles .dot{top:20px;height:20px;font-size:12px}.circles .dot .i{width:16px;height:16px}.now h2{-webkit-line-clamp:1}}
 .dots{display:flex;justify-content:center;min-height:0}.dots a{display:grid;place-items:center;width:34px;min-height:36px}.dots a::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.4}.dots a[aria-current]::before{background:var(--go);opacity:1}
 /* The checks: one line that is a link, and its page. The line is 32px high and takes a tap on 44. */
@@ -182,7 +200,7 @@ nav .checks-line{flex:0 0 100%}@media (min-width:700px){nav:has(.checks-line) .l
 form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.wide .talk{max-width:600px;margin-bottom:14px}.rest .talk{margin-top:28px;text-align:left}
 :is(.chat,[data-empty]) main{padding-bottom:0}[data-empty] main{height:100dvh}html:has([data-empty]){overscroll-behavior:none}#log{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px 0}
 /* Chat opens at the newest message, so its bar stays on the screen: the way back is always there. */
-.chat main{padding-top:0}.chat main>nav{position:sticky;top:0;z-index:2;background:var(--bg);margin-inline:-20px;padding:max(14px,env(safe-area-inset-top)) 20px 0}.chat nav [href="/chat"]{display:none}.chat .msg{scroll-margin-top:calc(68px + env(safe-area-inset-top))}
+.chat main{padding-top:0}.chat main>nav{position:sticky;top:0;z-index:2;background:var(--bg);margin-inline:-20px;padding:max(14px,env(safe-area-inset-top)) 20px 0}.chat .msg{scroll-margin-top:calc(68px + env(safe-area-inset-top))}@media (min-width:700px){.chat .msg{scroll-margin-top:112px}}
 .msg{max-width:88%;border-radius:var(--r-l);padding:11px 16px;overflow-wrap:anywhere}.msg.you{align-self:flex-end;background:var(--do);color:var(--on-do)}.msg.agent{align-self:flex-start;background:var(--soft)}.msg.agent a{color:var(--go)}.msg>:last-child{margin-bottom:0}.msg ul,.msg ol{padding-left:20px;margin:0 0 12px}
 /* A reply: the quote above the box and above the sent message. A pulled message shows an arrow on its left. */
 .quote{display:flex;align-items:center;gap:8px;margin:0 0 8px;border-left:4px solid var(--go);border-radius:var(--r-xs);padding-left:12px;font-size:15px;line-height:1.35}.quote p{flex:1;min-width:0;margin:0}.quote b,.q b{display:block;color:var(--go)}.quote span,.q span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.quote span{color:var(--muted)}.quote button{flex:none;width:44px;height:44px;margin-right:4px;border:0;background:none;color:var(--muted);font:300 26px/1 system-ui;cursor:pointer}
@@ -208,7 +226,7 @@ form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.wide .talk{max-widt
 .card:focus-visible,.older summary:focus-visible,.shots a:focus-visible,.panel .look:focus-visible,.circles a:focus-visible{outline-offset:-3px}.card.review:focus-visible{outline-offset:-7px}
 .sheet button:focus-visible{border-radius:var(--r-s)}.work a:focus-visible{outline-color:var(--on-live)}.msg.you a:focus-visible{outline-color:var(--on-do)}dialog:not(.sheet) :focus-visible{outline-color:#fff;outline-offset:-3px}
 /* A focused card is scrolled clear of the tabs that stick to the top and the sessions that stick to the bottom. */
-html:has(.lanes){scroll-padding:84px 0 90px}
+html:has(.lanes){scroll-padding:84px 0 90px}@media (max-width:699px){html:has(.lanes){scroll-padding-bottom:143px}}
 /* A small phone: the words in the empty box stay on one line beside the buttons. */
 @media (max-width:374px){.own{gap:4px}.own textarea{padding-left:10px;padding-right:10px}.own:not(.live) .mic{min-width:44px;padding:0 10px}.own .send{padding:0 10px}.own .clip{margin:0 -6px}.with .own textarea{padding-left:8px;padding-right:6px}.with .own .send{padding:0 8px}}
 /* Pictures and files (files.js): the button, the row above the box, and how a message shows them. */
@@ -254,14 +272,22 @@ const filesHtml = (files = [], alone = false) => (files.length ? `<div class="fi
 
 // Every page offers the next setup step (install, then notifications) until it is done. Question pages say why in a line of their own.
 // "machines" adds the line with what is left on the Claude accounts, on every page that does not show it already.
-const nav = (left, vapid, setup = false, machines = [], checks = "") => {
+// "tab" is {here, needs} on the three places the bar at the bottom leads to: the bar stands for Back, Everything and Chat there.
+// false is a question or a task: only Back and the counts.
+const TABS = [["home", "/", "Home"], ["list", "/all", "Tasks"], ["chat", "/chat", "Chat"]];
+const needsMark = (n) => `<b id="needs"${n ? "" : " hidden"}>${n}<span class="sr"> need you</span></b>`;
+const tabBar = ({ here, needs }) => `<span class="tabbar">${TABS.map(([k, href, name]) => `<a href="${href}"${href === here ? ' aria-current="page"' : ""}>${icon(k)}<span>${name}</span>${k === "list" ? needsMark(needs) : ""}</a>`).join("")}</span>`;
+const needsCount = (items) => items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length;
+const nav = (left, vapid, setup = false, machines = [], checks = "", tab) => {
   const buttons = `<button id="install" type="button" hidden>Install app</button><button id="bell" type="button" hidden data-key="${esc(vapid)}">${setup ? "Notify me" : "Turn on"}</button>`;
-  return `<nav>${left}<span class="right">${setup ? buttons : ""}<a href="/chat" class="go">${icon("chat")}Chat</a></span>${usageLine(machines)}${checks}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
+  return `<nav${tab ? ' class="tabbed"' : ""}>${tab ? tabBar(tab) : left}<span class="right">${setup ? buttons : ""}${tab === undefined ? `<a href="/chat" class="go">${icon("chat")}Chat</a>` : ""}</span>${tab === false ? "" : usageLine(machines, !!tab)}${checks}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
 };
 const toast = (i) => (i?.back ? `<div class="toast" role="status"><span>Back ${esc(i.back)}</span><form method="post" action="/t/${i.id}/later"><button name="in" value="now">Undo</button></form></div>` : i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
 const ICONS = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
+  home: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.1M4 12h.1M4 18h.1"/>',
   run: '<circle cx="12" cy="12" r="9"/><path d="M10.2 8.6v6.8l5.4-3.4z" fill="currentColor"/>',
   chat: '<path d="M4 5h16v11H10l-4.5 4V16H4z"/>',
   ask: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.4c-.8.3-1.1.8-1.1 1.6"/><path d="M12 16.6v.1"/>',
@@ -403,7 +429,7 @@ ${m.assistant ? `<ul><li><div><strong>${ASSISTANT}</strong><span>${m.assistant}<
 export function allPage(items, vapid, only, machines = [], { midnight = 0 } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
-  return page("Everything", nav(back("/"), vapid, true, machines, checksLine(machines)) + lanes(items, running(items, machines), only, midnight, isOff(machines)) + (only ? "" : machinesFold(machines, items)), { count: items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length, wide: true });
+  return page("Everything", nav("", vapid, true, machines, checksLine(machines), { here: "/all", needs: needsCount(items) }) + lanes(items, running(items, machines), only, midnight, isOff(machines)) + (only ? "" : machinesFold(machines, items)), { count: needsCount(items), wide: true });
 }
 const isOff = (machines) => machines.length > 0 && !machines.some((m) => m.online);
 // What is running now: the busy sessions, each with its newest task. A task can say Working long after its session stopped, so the
@@ -461,11 +487,11 @@ const accounts = (machines) => {
 const bar = (left) => `<span class="gauge${left <= 20 ? " low" : ""}" aria-hidden="true"><i style="width:${left}%"></i></span>`;
 const limitName = (l) => (l.kind === "session" ? "5 hours" : "Week");
 // One line at the top of every page, with the same limits Claude itself shows. Limits for a single model are on the usage page.
-export function usageLine(machines) {
+export function usageLine(machines, short = false) {
   const list = accounts(machines).map((u) => ({ ...u, limits: u.limits.filter((l) => !l.of).sort((a, b) => a.kind.localeCompare(b.kind)) })).filter((u) => u.limits.length).slice(0, 3);
   if (!list.length) return "";
   const at = Math.min(...list.map((u) => u.at));
-  return `<a class="left-line" href="/usage"><span class="sr">Claude usage left</span>${list.map((u) => `<span>${esc(u.name)} ${u.limits.map((l) => `${l.kind === "session" ? "5h" : "wk"} <b${l.left <= 20 ? ' class="low"' : ""}>${l.left}%</b>`).join(" ")}</span>`).join("")}${Date.now() - at > 3600_000 ? `<span>${ago(at)}</span>` : ""}</a>`;
+  return `<a class="left-line" href="/usage"><span class="sr">Claude usage left</span>${list.map((u) => `<span>${short && list.length < 2 ? "" : `${esc(u.name)} `}${u.limits.map((l) => `<i>${l.kind === "session" ? "5h" : "wk"} <b${l.left <= 20 ? ' class="low"' : ""}>${l.left}%</b></i>`).join(" ")}</span>`).join("")}${Date.now() - at > 3600_000 ? `<span>${ago(at)}</span>` : ""}</a>`;
 }
 // A time in words on the person's own clock: the day, the time, and the time with its zone's name.
 function clockIn(zone) {
@@ -547,12 +573,13 @@ export function homePage(items, { sent, vapid, machines = [], midnight = 0, done
   const about = { work, finished, machines, all: [...items.filter((i) => i.state !== "done"), ...done.filter((i) => i.state === "done")], midnight, today: done.filter((i) => i.state === "done" && doneToday(i, midnight)).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
     title: off ? "Laptop offline" : work.length ? `${work.length} ${work.length === 1 ? "session" : "sessions"} working` : "Nothing running", note: off ? `Last seen ${ago(machines[0].seen)}` : "" };
   const views = [["tiles", "Overview", tilesView], ["projects", "Projects", projectsView], ["sessions", "Sessions", sessionsView]];
-  return page("Tasks", `${nav('<a href="/all">Everything</a>', vapid, true, machines)}${toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div>${foot(`<nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>`, checksLine(machines))}${chatBox("Ask for something")}`, { empty: true, count: waits.length });
+  return page("Tasks", `${nav("", vapid, true, machines, "", { here: "/", needs: waits.length })}${toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div>${foot(`<nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>`, checksLine(machines))}${chatBox("Ask for something")}`, { empty: true, count: waits.length });
 }
 
 // The start of a message as plain text, for a quote.
 const snippet = (text) => text.replace(/\]\([^)]*\)|^\s*[-#>]+ |[*_`#[]/gm, "").replace(/\s+/g, " ").trim().slice(0, 160);
 // The marks between two messages, on one line: what it was, or how many.
+export const needsBadge = (items) => needsMark(needsCount(items));
 const between = (list) => {
   if (list.length < 2) return list.map(markLine).join("");
   const n = (kind, word) => { const c = list.filter((m) => m.kind === kind).length; return c ? `<span>${icon(kind === "end" ? "done" : "run")}${c} ${word}</span>` : ""; };
@@ -566,7 +593,7 @@ export function chatLog({ list, about, waiting, busy, awake, marks = [] }) {
 // A text box you can also speak into (voice.js).
 const speakBox = (textarea, send = "") => `<input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="tray" hidden></div><template class="file-icon">${icon("file")}</template><div class="own">${textarea}<button class="toss" type="button">Throw away</button><button class="clip" type="button" aria-label="Add a picture or file" hidden>${icon("clip")}</button><input class="pick-file" type="file" multiple accept="image/*,video/*,application/pdf,text/plain,.md,.csv,.log,.json" hidden><button class="mic" type="button" aria-label="Speak" hidden>${icon("mic")}<b></b></button><button class="send"${send}>Send</button></div>`;
 const chatBox = (placeholder, about = "", more = "") => `<form class="talk" method="post" action="/chat">${more}${about ? `<input type="hidden" name="about" value="${about}">` : ""}${speakBox(`<textarea name="text" rows="1" maxlength="10000" required aria-label="${placeholder}" placeholder="${placeholder}"></textarea>`)}</form>`;
-export const chatPage = (chat, vapid) => page("Chat", `${nav(back("/"), vapid, false, chat.machines)}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", yesBar(chat.yes ?? []) + '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}<form id="yes-form" method="post" action="/yes"></form>`, { chat: true });
+export const chatPage = (chat, vapid) => page("Chat", `${nav("", vapid, false, chat.machines, "", { here: "/chat", needs: needsCount(chat.yes ?? []) })}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", yesBar(chat.yes ?? []) + '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}<form id="yes-form" method="post" action="/yes"></form>`, { chat: true });
 
 // The pictures of a task: Now and Proposed in pairs, else what was attached to a question.
 function pictures(i, asking) {
@@ -625,7 +652,7 @@ export function itemPage(i, { arrived = false, evening = true, open = [], all = 
   const fold = (name, body, isOpen) => (body ? `<details${isOpen ? " open" : ""}><summary>${name}</summary><div class="body">${body}</div></details>` : "");
   const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
-  return page(i.title || i.id, `${nav(back(asking ? "/all" : "/"), vapid, false, machines)}${toast(sent)}
+  return page(i.title || i.id, `${nav(back(asking ? "/all" : "/"), vapid, false, [], "", false)}${toast(sent)}
 <div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${deciding ? factsLine(i.facts) : ""}${shots}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${talk}${next}${form}
 <div class="folds">${fold(asking ? "Tell me more" : "Details", (deciding ? "" : factsBox(i.facts)) + (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>${barred ? answerBar(i, { arrived, note, evening }) : ""}`, { count: open.length });
 }

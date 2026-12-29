@@ -103,7 +103,7 @@ try:
         check("closed while sending: it goes out when the page is back", texts()[n:] == ["Survives closing"] and mine(g).count("Survives closing") == 1, texts()[n:])
         g.mode[0] = "fail"; write(g, "Yes, deploy it"); until(g, lambda: "Not sent" in line(g)); n = len(inbox())
         g.evaluate("localStorage.outbox = JSON.stringify(JSON.parse(localStorage.outbox).map(m => ({...m, at: m.at - 3600000})))"); g.mode[0] = "pass"
-        g.goto(BASE + "/all"); check("other pages say that one is waiting", "Not sent" in g.inner_text("nav .go"), g.inner_text("nav .go"))
+        g.goto(BASE + "/all"); check("other pages say that one is waiting", "Not sent" in g.inner_text(".tabbar a[href='/chat']"), g.inner_text(".tabbar"))
         g.goto(BASE + "/chat"); g.wait_for_timeout(700)
         check("an hour later it waits for my tap instead of going out by itself", "Not sent" in line(g) and mine(g)[-1] == "Yes, deploy it" and len(inbox()) == n)
         g.tap("text=Try again"); until(g, lambda: "Got it" in line(g)); check("one tap sends it", texts()[n:] == ["Yes, deploy it"])

@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge } from "./pages.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 
 const device = (agent) => (/iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer");
@@ -923,7 +923,7 @@ async function handle(request, env, ctx) {
         const out = await board.chatLook(url.searchParams.get("seen") ?? "");
         if (out.same) return new Response(null, { status: 204, headers: { ...SECURE, "x-seen": out.seen } });
         const chat = { ...out.chat, yes: out.open, machines: out.machines, marks: marks([...out.open, ...out.done], out.machines) };
-        return html(chatLog(chat) + yesBar(out.open) + usageLine(out.machines), 200, { "x-seen": out.seen });
+        return html(chatLog(chat) + yesBar(out.open) + usageLine(out.machines, true) + needsBadge(out.open), 200, { "x-seen": out.seen });
       }
       const [open, done, machines, got] = await board.many([["list", 0], ["finished"], ["machines"], ["chat", true]]);
       return html(chatPage({ ...got, yes: open, machines, marks: marks([...open, ...done], machines) }, vapid));

@@ -39,12 +39,14 @@ function point(pick, n) {
   const all = options(pick), item = all[Math.max(0, Math.min(all.length - 1, n))];
   all.forEach((o) => o.classList.toggle("at", o === item));
   buttonOf(pick).setAttribute("aria-activedescendant", item.id);
-  item.scrollIntoView({ block: "nearest" });
+  const list = item.parentElement; // only the list scrolls, never the page under it
+  list.scrollTop = Math.min(item.offsetTop, Math.max(list.scrollTop, item.offsetTop + item.offsetHeight - list.clientHeight));
 }
 // Under the button, or over it where there is more room, and never past an edge of the screen.
 function place(pick) {
   const list = listOf(pick), r = buttonOf(pick).getBoundingClientRect();
-  const height = window.visualViewport?.height ?? innerHeight, width = document.documentElement.clientWidth;
+  const bar = document.querySelector(".tabbar"), covered = bar && getComputedStyle(bar).position === "fixed" ? bar.offsetHeight : 0; // the bar at the bottom of a phone
+  const height = (window.visualViewport?.height ?? innerHeight) - covered, width = document.documentElement.clientWidth;
   list.style.maxHeight = list.style.left = "";
   const below = height - r.bottom - 12, above = r.top - 12, up = list.scrollHeight > below && above > below;
   list.classList.toggle("up", up);

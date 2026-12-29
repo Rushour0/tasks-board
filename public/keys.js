@@ -1,7 +1,7 @@
 // The keyboard: single keys for what a tap does, and focus that stays on its row when the board redraws. Pages work without this file.
 // It listens on the window, so every other key handler on the page has had its turn: one that used a key says so (defaultPrevented).
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
-const PAGES = { h: ["/", "Home"], e: ["/all", "Everything"], c: ["/chat", "Chat"] };
+const PAGES = { h: ["/", "Home"], e: ["/all", "Tasks"], c: ["/chat", "Chat"] };
 const MOVES = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }, SIDES = { ArrowRight: 1, ArrowLeft: -1 };
 
 const CHOICE = "input[type=radio], input[type=checkbox]"; // takes arrows, never letters
@@ -24,6 +24,9 @@ const unfold = (e) => { for (let d = e.closest("details"); d; d = d.parentElemen
 const upload = () => (own(".clip:not([hidden])") ? own(".pick-file") : null);
 const scrollsSideways = (e) => { for (; e && e !== document.body; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX) && !e.matches(".views, .lanes")) return true; return false; };
 
+// Tasks and Chat have no Back: there Esc goes home.
+const up = () => location.pathname !== "/" && !!$(".tabbar");
+
 // ---- the list of keys ----
 let sheet;
 function keyList() {
@@ -37,7 +40,7 @@ function keyList() {
   if (voice()) add(["v"], "Speak, and stop");
   if (upload()) add(["u"], "Add a picture or file");
   for (const [key, [path, name]] of Object.entries(PAGES)) if (here !== path) add([key], name);
-  if ($("nav a.back")) add(["Esc"], "Close, or go back"); else if ($(".machines, .toast")) add(["Esc"], "Close");
+  if ($("nav a.back") || up()) add(["Esc"], "Close, or go back"); else if ($(".machines, .toast")) add(["Esc"], "Close");
   add(["?"], "This list");
   return out;
 }
@@ -76,7 +79,7 @@ function press(e) {
   if ($("dialog[open], [role=combobox][aria-expanded=true]")) return;
 
   if (key === "?") { e.preventDefault(); return openList(); }
-  if (key === "Escape") { const back = $("nav a.back"); if (back) { e.preventDefault(); back.click(); } return; }
+  if (key === "Escape") { const back = $("nav a.back"); if (back) { e.preventDefault(); back.click(); } else if (up()) location.assign("/"); return; }
   if (key === "/") {
     const box = own("textarea");
     e.preventDefault();
@@ -125,7 +128,9 @@ function boxes() {
   const put = (on, key, name = key) => { if (!on) return; on.setAttribute("aria-keyshortcuts", name); on.append(box(key)); };
   const press = (key, go) => { const b = document.createElement("button"); b.type = "button"; b.className = "step"; b.tabIndex = -1; b.setAttribute("aria-hidden", "true"); b.append(box(key)); b.onclick = go; return b; };
   answers().forEach((b, n) => put(b, String(n + 1)));
+  put($(".tabbar a[href='/']"), "h", "H");
   put($("nav a[href='/all']:not(.back)"), "e", "E");
+  put($(".tabbar a[href='/chat']"), "c", "C");
   put($("nav a.go"), "c", "C");
   put($("nav a.back"), "Esc", "Escape");
   const write = own("textarea"), dots = $(".dots"), place = $(".from"), right = $("nav .right");
