@@ -66,6 +66,7 @@ with sync_playwright() as p:
     personal, work = account("personal", ("session", "", 94, 4), ("week", "", 51, 27)), account("work", ("week", "", 12, 160), ("week", "Fable", 3, 160))
     line = g.locator(".left-line"); words = lambda: " ".join(line.inner_text().split()).removeprefix("Claude usage left "); ALL = "Personal 5h 94% wk 51% Work wk 12%"
     report(personal, work, sessions=busy[:2]); g.goto(BASE + "/"); check("the home page shows both limits of both accounts, as Claude counts them", words() == ALL, words())
+    check("two accounts and the counters share one row", (lambda l, r: l["height"] <= 46 and r["y"] < l["y"] + l["height"])(line.bounding_box(), g.locator("nav .right").bounding_box()), (line.bounding_box(), g.locator("nav .right").bounding_box()))
     check("little left is marked, the rest is not", g.locator(".left-line b.low").all_inner_texts() == ["12%"])
     for n in range(3):
         g.locator(".dots a").nth(n).tap(); g.wait_for_timeout(700); box = line.bounding_box(); check(f"home view {n + 1}: the line stays at the top", box["x"] >= 0 and box["y"] < 100 and box["height"] >= 32, box); OUT and g.screenshot(path=f"{OUT}/view-{n + 1}.png")

@@ -57,6 +57,10 @@ with sync_playwright() as p:
         g = page(); go(g)
         g.locator(".lane.next summary").tap(); check("on hold and waiting for someone unfold, each row says why", "On hold" in g.locator(".card[href='/t/h1']").inner_text() and "Waits for Sam" in g.locator(".card[href='/t/s2']").inner_text() and g.locator(".card[href='/t/s2']").is_visible())
         g.locator(".lane.done summary", has_text="more").tap(); check("the rest of today unfolds", g.locator(".lane.done .card:visible").count() == 300)
+        for k in range(12): item(f"more{k}", "queued")
+        go(g); check("a long Waiting list shows eight rows and counts all", heads(g)[2] == ["Waiting", "14"] and g.locator(".lane.next .card:visible").count() == 8, (heads(g), g.locator(".lane.next .card:visible").count()))
+        g.locator(".lane.next summary", has_text="6 more").tap(); check("one tap shows the rest", g.locator(".lane.next .card:visible").count() == 14)
+        for k in range(12): api("DELETE", f"items/more{k}")
         m = page(); go(m, "/all?project=Garden")
         check("one project: its numbers, and no sessions", heads(m) == [["Needs you", "2"], ["Working", "0"], ["Waiting", "2"], ["Done today", "150"]], heads(m))
         for n, what in ((1, "Working"), (2, "Waiting"), (3, "Done")):

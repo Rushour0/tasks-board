@@ -91,7 +91,11 @@ with sync_playwright() as p:
         with k.expect_file_chooser(timeout=4000): k.keyboard.press("u")
         check("u opens the sheet and picks a file", opened(k))
         ask("a"); go(k); k.wait_for_timeout(750); k.keyboard.press("4"); k.wait_for_timeout(400); check("a digit past the last answer presses nothing, not Remind me later", api("GET", "items/a")["state"] == "review" and not api("GET", "items/a")["back"] and k.url == BASE + "/t/a", k.url)
-        k.keyboard.press("3"); check("3 answers the third", "Ask again</strong>" in answered(k, "a"))
+        k.keyboard.press("3"); k.wait_for_timeout(100); check("3 opens the answers first", opened(k) and api("GET", "items/a")["state"] == "review"); k.keyboard.press("3"); check("3 again answers the third", "Ask again</strong>" in answered(k, "a"))
+
+        for risk, words, calm in (("None", "No risk", True), ("None of it was tested", "Risk: None of it was tested", False), ("Medium", "Medium risk", False), ("Low, looks only", "Low, looks only", True)):
+            api("PUT", "items/a", {"state": "review", "title": "a", "facts": {"risk": risk}, "silent": True}); go(k); d = k.locator(".facts dd").nth(2)
+            check(f"risk {risk}: {'calm' if calm else 'stands out'}", d.inner_text().rstrip(" ·") == words and ("risk" not in (d.get_attribute("class") or "")) == calm, (d.inner_text(), d.get_attribute("class")))
 
         # a typed yes keeps today's page
         ask("a", ("Not now",), yes="Send the mail"); go(g)

@@ -90,7 +90,9 @@ function press(e) {
     const button = answers()[key - 1];
     // A question that opened by itself holds its answers for a moment (see .hold in pages.js). A key waits like a finger.
     if (performance.now() - opened < 700) return; // a digit pressed twice may not answer the next question, which nobody has read yet
-    if (button && getComputedStyle(button).pointerEvents !== "none") { e.preventDefault(); button.click(); }
+    if (!button || getComputedStyle(button).pointerEvents === "none") return;
+    e.preventDefault();
+    if (button.checkVisibility()) button.click(); else unfold(button); // never an answer that is not on show: the first press only opens them
     return;
   }
   if (key in SIDES) {

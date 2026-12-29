@@ -199,12 +199,13 @@ try:
         check("then Esc is Back", here() == "/all", here())
 
         # digits
-        go("/t/q1"); answers("2")
+        go("/t/q1"); answers("2"); check("a digit for an answer that is folded away only opens the answers", answer("q1") is None and g.locator(".alt[open]").count() == 1 and here() == "/t/q1", (answer("q1"), here()))
+        press("2", wait=600)
         check("2 presses the second answer as it is drawn, the pick being first", answer("q1") == "Blue" and "sent=q1" in here(), (answer("q1"), here()))
         check("with the same Undo as a tap", g.locator(".toast form button").inner_text() == "Undo")
         question("q1"); go("/t/q1"); answers("1"); check("1 is the suggested one", answer("q1") == "Red", answer("q1"))
         for n, want in ((3, "C"), (4, "D"), (5, "E"), (6, "F")):
-            question("q1", "BACDEF"); go("/t/q1"); answers(str(n))
+            question("q1", "BACDEF"); go("/t/q1"); answers(str(n), str(n))
             check(f"{n} presses answer {n}", answer("q1") == want, answer("q1"))
         question("q1"); go("/t/q1"); g.locator(".alt>summary").click(); g.fill("textarea[name=note]", "with care"); g.evaluate("document.activeElement.blur()"); answers("3")
         check("with a note in the box it goes along, as with a tap", answered("q1") == ["Green", "with care"], answered("q1"))

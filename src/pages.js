@@ -132,7 +132,7 @@ main:has(>.abar) .folds{margin-bottom:16px}.abar form.answer{margin:0;gap:4px}.a
 .remind summary{min-height:44px;font-size:15px}.remind .later{padding-bottom:0}
 @media (min-width:700px){.abar{margin-inline:0;padding-inline:0}}
 /* Home, Tasks and Chat: at the bottom of a phone, a slim row at the top of anything wider. --tb is the room the bar takes. */
-nav.tabbed{flex-wrap:wrap;row-gap:0}.tabbed .right{order:1;margin-left:auto}nav.tabbed .left-line{order:-1;flex:0 1 auto;min-height:44px;align-content:center}.left-line i{font-style:normal}.left-line i+i::before{content:"· "}
+nav.tabbed{flex-wrap:wrap;row-gap:0}.tabbed .right{order:1;margin-left:auto}nav.tabbed .left-line{order:-1;flex:0 1 auto;min-height:44px;align-content:center}@media (max-width:699px){nav.tabbed .left-line{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:center;gap:0;line-height:1.45}}.left-line i{font-style:normal}.left-line i+i::before{content:"· "}
 .tabbar{display:flex;flex:0 0 100%;order:-2;gap:28px}nav .tabbar a{gap:7px}nav .tabbar a[aria-current]{color:var(--go);font-weight:600}.tabbar .i{display:none}
 .tabbar b{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:50%;background:var(--do);color:var(--on-do);font:700 11px/1 system-ui}
 @property --tb{syntax:"<length>";inherits:true;initial-value:0px}
@@ -153,7 +153,7 @@ html.peeking{overflow:hidden}.scrim{position:fixed;inset:0;z-index:10;background
 .pk-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 20px;touch-action:none}.pk-head .proj{margin:0;padding:0}.pk-head a{display:flex;align-items:center;justify-content:flex-end;min-width:44px;min-height:44px;color:var(--go);font-weight:600;text-decoration:none}
 .pk-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 20px 8px}.pk-body .pair{--h:38dvh}.pk-body h2{margin:4px 0 8px;font:650 23px/1.25 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;text-wrap:balance}
 .pk-foot{flex:none;max-height:70dvh;overflow-y:auto;overscroll-behavior:contain;padding:0 20px}.pk-foot>.abar{position:static;margin:0 -20px;padding-inline:20px;box-shadow:none}.pk-foot form.talk{margin:0;padding:8px 0 max(14px,env(safe-area-inset-bottom))}.pk-foot>.words{font-weight:600}.pk-foot>a.opt{display:block;margin-bottom:max(14px,env(safe-area-inset-bottom));text-align:center;text-decoration:none}
-@media (min-width:1100px){.scrim{display:none}html.peeking{overflow:auto}.peek{left:auto;top:16px;right:max(20px,calc(50vw - 610px));bottom:16px;width:min(520px,calc(100vw - 750px));max-height:none;margin:0;border:1px solid var(--line);border-radius:var(--r-l);box-shadow:none;translate:24px 0;opacity:0;transition:translate .22s ease-out,opacity .22s ease-out}.peek.in{translate:0 0;opacity:1}.pk-grab{display:none}.pk-head{padding-top:8px}.card.peeked{background:var(--soft)}}
+@media (min-width:1100px){.scrim{display:none}html.peeking{overflow:auto}.peek{left:auto;top:16px;right:max(20px,calc(50vw - 610px));bottom:16px;width:min(520px,calc(100vw - 750px));max-height:none;margin:0;border:1px solid var(--line);border-radius:var(--r-l);box-shadow:none;overflow:hidden;translate:24px 0;opacity:0;transition:translate .22s ease-out,opacity .22s ease-out}.peek.in{translate:0 0;opacity:1}.pk-grab{display:none}.pk-body .pair{--h:56dvh}.pk-head{padding-top:8px}.card.peeked{background:var(--soft)}}
 @media (prefers-reduced-motion:reduce){.peek,.scrim{transition:none}}
 /* Always in view at the bottom of the screen. It keeps its own room on the page, so it covers nothing, and opens upwards. */
 .right{display:flex;gap:18px;white-space:nowrap}nav .go{gap:6px;color:var(--go);font-weight:600}.nextq{margin-top:12px;min-height:50px;text-align:center;text-decoration:none}
@@ -339,15 +339,15 @@ function factsBox(facts = {}) {
   return `<dl class="facts">${row("Tests", facts.tests, tests)}${row("Size", facts.size, "")}${row("Risk", facts.risk, /^(nothing|none)\b/i.test(facts.risk) ? "" : "risk")}${row("Undo", facts.undo, "")}</dl>`;
 }
 
-// The same facts as one line, where someone is about to decide. Risk is always said, and it is calm only when it starts with "Low".
+// The same facts as one line, where someone is about to decide. Risk is always said, and it is calm only when it starts with "Low" or is "None".
 function factsLine(facts = {}) {
   if (!Object.keys(facts).length) return "";
-  const [, passed, all] = /^(\d+) of (\d+) pass$/.exec(facts.tests ?? "") ?? [], low = /^low\b/i.test(facts.risk ?? "");
+  const [, passed, all] = /^(\d+) of (\d+) pass$/.exec(facts.tests ?? "") ?? [], low = /^(low\b|none(,|$))/i.test(facts.risk ?? "");
   const row = (name, text, look = "") => `<dt>${name}</dt><dd${look && ` class="${look}"`}>${esc(text)}</dd>`;
   return `<dl class="facts line">${
     all ? (passed === all ? row("Tests", `${passed} of ${all} tests`, "good") : row("Tests", `${all - passed} of ${all} tests failed`, "risk")) : row("Tests", facts.tests || "Tests not checked", facts.tests ? "" : "none")}${
     row("Size", facts.size || "Size not checked", facts.size ? "" : "none")}${
-    row("Risk", !facts.risk ? "Risk not checked" : /^(low|medium|high)$/i.test(facts.risk) ? `${facts.risk} risk` : low ? facts.risk : `Risk: ${facts.risk}`, low ? "" : "risk")}${
+    row("Risk", !facts.risk ? "Risk not checked" : /^none$/i.test(facts.risk) ? "No risk" : /^(low|medium|high)$/i.test(facts.risk) ? `${facts.risk} risk` : low ? facts.risk : `Risk: ${facts.risk}`, low ? "" : "risk")}${
     row("Undo", facts.undo || "Undo not checked", facts.undo ? "" : "none")}</dl>`;
 }
 
@@ -390,7 +390,7 @@ export function yesBar(items) {
   return `<div id="yes">${i ? `<div class="yes"><p class="words"><a href="/t/${i.id}">${esc(i.yes)}</a></p>${yesBox(i, ' form="yes-form"')}</div>` : ""}${list.length > 1 ? `<a class="yes-more" href="/all">${list.length - 1} more waiting for a typed yes</a>` : ""}</div>`;
 }
 const LISTED = 1000; // rows in one group
-const SHOWN_DONE = 4; // finished today, before the fold
+const SHOWN_DONE = 4, SHOWN_WAITING = 8; // rows before the fold
 // When a task was finished. One from before the board kept that time (finished) counts as today's only if it was also made today: its last
 // change may be a later edit, and then nobody knows the day. "finishedBy" is its last change before such an edit.
 const doneAt = (i) => i.finished ?? i.finishedBy ?? i.updated;
@@ -435,7 +435,7 @@ function taskList(all, work, only, midnight, off) {
   const parts = [
     ["ask", "Needs you", l.yes.length + l.ask.length, l.yes.map((i) => yesCard(i)).join("") + rows(l.ask) || none("Nothing needs you."), filter],
     ["working", "Working", l.working.length, rows(l.working, () => ({ word: "Working" })) || none(off ? "Laptop offline." : "Nothing is being worked on.")],
-    ["next", "Waiting", waiting.length, rows(waiting) + (parked.length ? fold(`${parked.length} on hold${parked.some((i) => i.back) ? ", for later" : ""} or waiting for someone`, rows(parked, (i) => ({ why: why(i) }))) : "") || none("Nothing is waiting.")],
+    ["next", "Waiting", waiting.length, rows(waiting.slice(0, SHOWN_WAITING)) + (waiting.length > SHOWN_WAITING ? fold(`${waiting.length - SHOWN_WAITING} more`, rows(waiting.slice(SHOWN_WAITING))) : "") + (parked.length ? fold(`${parked.length} on hold${parked.some((i) => i.back) ? ", for later" : ""} or waiting for someone`, rows(parked, (i) => ({ why: why(i) }))) : "") || none("Nothing is waiting.")],
     ["done", today.length ? "Done today" : "Done", today.length, rows(today.slice(0, SHOWN_DONE)) + (today.length > SHOWN_DONE ? fold(`${today.length - SHOWN_DONE} more`, rows(today.slice(SHOWN_DONE))) : "") + (earlier.length ? fold(`Earlier<b>${earlier.length}</b>`, rows(earlier)) : "") || none("Nothing is finished yet.")],
   ];
   return parts.map(([k, name, n, body, extra], at) => `<section id="lane${at}" class="lane ${k}">${heading(name, n, extra)}${body}</section>`).join("");
