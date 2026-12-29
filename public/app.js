@@ -3,6 +3,7 @@ import { replies } from "./reply.js";
 import * as files from "./files.js";
 import { wire } from "./box.js";
 import "./peek.js";
+import "./pair.js";
 import "./marks.js";
 import { watch } from "./bell.js";
 import "./pick.js";
@@ -263,7 +264,7 @@ if (place) {
     if (from) return settle(); // a second finger
     const t = e.touches[0];
     // The screen edges belong to the phone's own Back swipe.
-    if (e.touches.length > 1 || t.clientX < 24 || t.clientX > innerWidth - 24 || visualViewport.scale > 1.01 || !getSelection().isCollapsed || e.target.closest(".own, .tray, select, video") || scrollsSideways(e.target)) return;
+    if (e.touches.length > 1 || t.clientX < 24 || t.clientX > innerWidth - 24 || visualViewport.scale > 1.01 || !getSelection().isCollapsed || e.target.closest(".own, .tray, select, video[controls]") || scrollsSideways(e.target)) return;
     from = { x: t.clientX, y: t.clientY, at: e.timeStamp, side: false };
   }, { passive: true });
   main.addEventListener("touchmove", (e) => {
@@ -295,7 +296,7 @@ if (place) {
 
 // Pictures and videos open over the page: swipe or use the arrow keys to move, tap a picture to zoom.
 // Gathered at each opening: Chat gets new pictures while it is open.
-const gather = () => [...document.querySelectorAll("a.view"), ...(document.querySelector("#rest")?.content.querySelectorAll("a.view") ?? [])]
+const gather = () => [...document.querySelectorAll("a.view")]
   .sort((a, b) => !!b.dataset.kind - !!a.dataset.kind) // labelled ones first, so their copies under Details are the ones dropped
   .filter((a, n, all) => all.findIndex((b) => b.getAttribute("href") === a.getAttribute("href")) === n);
 let links = [], opened = 0;
@@ -354,7 +355,7 @@ function build() {
   document.body.append(viewer);
 }
 document.addEventListener("click", (e) => {
-  const a = e.target.closest("a.view, a.more");
+  const a = e.target.closest("a.view");
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
   links = gather();
   const n = links.findIndex((l) => l.getAttribute("href") === a.getAttribute("href"));

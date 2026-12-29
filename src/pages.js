@@ -44,15 +44,29 @@ h1{font:650 29px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;letter-spa
 .sum{color:var(--muted);font-size:18px;margin-bottom:20px}
 .shots{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -20px 20px;padding:0 20px}
 .shots a{flex:none;scroll-snap-align:center}.shots :is(img,video){display:block;height:min(300px,38dvh);width:auto;max-width:calc(100vw - 60px);object-fit:contain;object-position:top;border:1px solid var(--line);border-radius:var(--r-s);background:var(--soft)}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 20px}.pair.wide{grid-template-columns:1fr}
 .shot{display:block;margin:0;border:3px solid var(--now);border-radius:var(--r-m);overflow:hidden;text-decoration:none;background:var(--soft)}
 .shot b{display:block;padding:7px 12px;font-size:17px;font-weight:700;background:var(--now);color:var(--on-now)}
 .shot.proposed{border-color:var(--do)}.shot.proposed b{background:var(--do);color:var(--on-do)}
-.shot img,.shot video{display:block;width:100%;height:auto}.pair:not(.wide) .shot :is(img,video){max-height:46dvh;object-fit:cover;object-position:top}
+.shot img,.shot video{display:block;width:100%;height:auto}
+/* A pair on a question or a task. --h is the height of the big picture; pair.js lowers it where the answer bar would cover it. */
+.pair{--h:47dvh;position:relative;flex:none;width:100%;margin:0 0 20px}.pair .shot{position:relative;border:0;border-radius:var(--r-l);box-shadow:0 0 0 1px var(--line)}.pair .shot+.shot{margin-top:12px}
+.pair .shot :is(img,video){max-height:var(--h);object-fit:cover;object-position:top}
+.pair .shot b{position:absolute;z-index:1;left:12px;bottom:12px;padding:5px 11px;border-radius:var(--r-l);font:600 13px/1.3 system-ui,sans-serif;white-space:nowrap;background:var(--bg);color:var(--ink);box-shadow:0 1px 6px rgb(0 0 0/.3)}.pair .shot.proposed b{background:var(--do);color:var(--on-do)}
+.swap{display:none}
+@media (min-width:700px){.pair{--h:64vh}.pair:not(.wide){max-width:420px;margin-inline:auto}}
+@media (scripting:enabled){
+.pair .shot :is(img,video){height:var(--h)}.pair.wide .shot :is(img,video){height:auto;object-fit:contain}
+.two .shot+.shot{margin-top:0}
+.two:not(.flip) .shot.now,.two.flip .shot.proposed,.swap{position:absolute;right:12px;bottom:12px;width:min(104px,30%);height:min(150px,56%);border-radius:var(--r-m)}
+.two:not(.flip) .shot.now,.two.flip .shot.proposed{z-index:1;border:3px solid var(--bg);box-shadow:0 4px 18px rgb(0 0 0/.4)}
+.two:not(.flip) .shot.now :is(img,video),.two.flip .shot.proposed :is(img,video){height:100%;object-fit:cover}
+.two:not(.flip) .shot.now b,.two.flip .shot.proposed b{left:50%;translate:-50% 0;bottom:5px;padding:2px 9px;font-size:12px}
+.wide.two:not(.flip) .shot.now,.wide.two.flip .shot.proposed,.wide .swap{width:33%;height:auto;aspect-ratio:16/10}
+.swap{display:block;z-index:2;padding:0;border:0;background:none;cursor:pointer}
+}
 .see{margin-top:14px}.see :is(img,video){max-height:none!important}
 .view{position:relative}.view:has(video)::after{content:"";position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:rgb(0 0 0/.65)}
 .view:has(video)::before{content:"";position:absolute;z-index:1;left:50%;top:50%;margin:-11px 0 0 -7px;border:solid transparent;border-width:11px 0 11px 19px;border-left-color:#fff}
-.more{display:inline-flex;align-items:center;min-height:44px;margin:-14px 0 10px;color:var(--go);font-weight:600;text-decoration:none}
 dialog{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#0b0f0d;color:#fff;overflow:hidden}dialog[open]{display:flex;flex-direction:column}
 .bar{display:flex;align-items:center;gap:12px;padding:max(8px,env(safe-area-inset-top)) 8px 8px 16px;min-height:60px;background:#29312d}
 .bar.proposed{background:#1c7350}.bar b{font-size:19px;flex:1}.bar span{font-size:15px}
@@ -137,7 +151,7 @@ html.peeking{overflow:hidden}.scrim{position:fixed;inset:0;z-index:10;background
 .peek{position:fixed;z-index:11;left:0;right:0;bottom:0;display:flex;flex-direction:column;max-width:600px;max-height:92dvh;margin-inline:auto;border-radius:var(--r-l) var(--r-l) 0 0;background:var(--bg);box-shadow:0 -6px 30px rgb(0 0 0/.3);translate:0 100%;transition:translate .22s ease-out}.peek.in{translate:0 0}.peek:focus{outline:0}
 .pk-grab{flex:none;height:20px;touch-action:none}.pk-grab::before{content:"";display:block;width:36px;height:5px;margin:8px auto 0;border-radius:var(--r-xs);background:var(--line)}
 .pk-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 20px;touch-action:none}.pk-head .proj{margin:0;padding:0}.pk-head a{display:flex;align-items:center;justify-content:flex-end;min-width:44px;min-height:44px;color:var(--go);font-weight:600;text-decoration:none}
-.pk-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 20px 8px}.pk-body h2{margin:4px 0 8px;font:650 23px/1.25 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;text-wrap:balance}
+.pk-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 20px 8px}.pk-body .pair{--h:38dvh}.pk-body h2{margin:4px 0 8px;font:650 23px/1.25 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;text-wrap:balance}
 .pk-foot{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 20px}.pk-foot>.abar{position:static;margin:0 -20px;padding-inline:20px;box-shadow:none}.pk-foot form.talk{margin:0;padding:8px 0 max(14px,env(safe-area-inset-bottom))}.pk-foot>.words{font-weight:600}.pk-foot>a.opt{display:block;margin-bottom:max(14px,env(safe-area-inset-bottom));text-align:center;text-decoration:none}
 @media (min-width:1100px){.scrim{display:none}html.peeking{overflow:auto}.peek{left:auto;top:16px;right:max(20px,calc(50vw - 610px));bottom:16px;width:min(520px,calc(100vw - 750px));max-height:none;margin:0;border:1px solid var(--line);border-radius:var(--r-l);box-shadow:none;translate:24px 0;opacity:0;transition:translate .22s ease-out,opacity .22s ease-out}.peek.in{translate:0 0;opacity:1}.pk-grab{display:none}.pk-head{padding-top:8px}.card.peeked{background:var(--soft)}}
 @media (prefers-reduced-motion:reduce){.peek,.scrim{transition:none}}
@@ -622,9 +636,12 @@ const chatBox = (placeholder, about = "", more = "") => `<form class="talk" meth
 export const chatPage = (chat, vapid) => page("Chat", `${nav("", vapid, false, chat.machines, "", { here: "/chat", needs: needsCount(chat.yes ?? []) })}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", yesBar(chat.yes ?? []) + '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}<form id="yes-form" method="post" action="/yes"></form>`, { chat: true });
 
 // The pictures of a task: Now and Proposed in pairs, else what was attached to a question.
+// One block for each pair: without scripts Now above Proposed. With them the Proposed one is big and Now sits small in its corner, under
+// a button that swaps the two (pair.js).
 function pictures(i, asking) {
   const pairs = pairsOf(i);
-  return pairs.length ? `<div class="pair${pairs[0].some((s) => s.wide) ? " wide" : ""}">${pairs[0].map((s) => shot(i, s)).join("")}</div>${pairs.length > 1 ? `<a class="more" href="/t/${i.id}/see/${pairs[1][0].file}">More pictures</a><template id="rest">${pairs.slice(1).flat().map((s) => shot(i, s)).join("")}</template>` : ""}` : i.files.length && asking ? `<div class="shots">${i.files.map((f) => `<a class="view" href="/t/${i.id}/see/${f}">${media(i.id, f, f.replace(/\.\w+$/, "").replaceAll("-", " "))}</a>`).join("")}</div>` : "";
+  const block = (pair) => `<div class="pair${pair.some((s) => s.wide) ? " wide" : ""}${pair.length > 1 ? " two" : ""}">${pair.map((s) => shot(i, s)).join("")}${pair.length > 1 ? `<button type="button" class="swap" aria-label="Show Now big"></button><span class="sr" aria-live="polite"></span>` : ""}</div>`;
+  return pairs.length ? pairs.map(block).join("") : i.files.length && asking ? `<div class="shots">${i.files.map((f) => `<a class="view" href="/t/${i.id}/see/${f}">${media(i.id, f, f.replace(/\.\w+$/, "").replaceAll("-", " "))}</a>`).join("")}</div>` : "";
 }
 // The ways to put a question off. With "form" the buttons belong to a form elsewhere: one form cannot hold another.
 const times = (evening, form = "") => {
