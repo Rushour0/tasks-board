@@ -22,7 +22,8 @@ on your phone, so you can answer with a tap and the work carries on.
 - **Show it.** Send pictures, videos, PDFs and text files in Chat or with an answer, 25 MB each at most. Claude on your laptop gets them.
 - **Send and carry on.** Your message shows the moment you send it. If the connection drops, it stays there with one tap to try again.
 - **Reply to one message.** Swipe a message in Chat to the right. On a computer, double-click it or press the up arrow in the empty box.
-- **Use the keyboard.** 1 to 6 answer a question, the arrows move, h, e and c open home, Everything and Chat, and ? lists the keys of the page you are on.
+- **Use the keyboard.** 1 to 6 answer a question, the arrows move, / goes to the text box, v starts and stops the voice, u adds a file, h, e and c open home,
+  Everything and Chat. With a mouse each key stands in a small box on what it presses, and ? lists them all.
 - **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
   project at a time, or for every session with its latest note. At the bottom of Everything is a list of the open Claude sessions on your laptop (with Chat on).
 - **Know that your loops still run.** One line says your checks are on time, or how many need a look (with Chat on).
@@ -327,6 +328,7 @@ that nothing big is bright in dark mode, and that every corner is one of four si
 `test/files_whole.py` sends one all the way to a stand-in assistant. `test/repeat.py` checks that a question sent twice over a bad connection keeps
 its answer, and `test/lanes.py` that Everything opens on a list with something in it, and
 `test/steady.py` that the assistant never looks closed. `test/checks_page.py` tries the Checks page.
+`test/boxes.py` checks the key boxes and the Waiting list, and `test/take.py` Copy and Save.
 `test/toast.py` checks that nothing on the page moves for the note with Undo, and that it stays away once put away.
 `test/reads.py` counts the rows each page reads from storage (start its board with `--var COUNT_READS:1`): the free plan stops at 5 million a day.
 `test/budget.py` measures a whole day and fails when it would use a fifth of any free limit. `test/bell.py`, `test/paused.py` and

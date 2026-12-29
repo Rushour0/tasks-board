@@ -67,18 +67,18 @@ items = [item("on-it", "building", session="A"), item("same-session-older", "bui
 home, everything = render(items, laptop("A", "C", idle=("B",)), MIDNIGHT); tabs, lanes, ids, today = read(everything)
 check("two busy sessions are two on both pages", (sessions(home), tabs[1]) == (2, ("Working", 2)), (sessions(home), tabs))
 check("the list has the task of the one and the chat of the other", ids[1] == ["on-it", "https://claude.ai/code/session_01A"], ids[1])
-check("open but nobody on it is under Waiting", tabs[2] == ("Waiting", 7) and set(ids[2]) == {"same-session-older", "session-idle", "standing", "not-picked-up", "queued-1", "queued-2", "put-off"}, (tabs, ids[2]))
-check("split into what it waits for, and the parts add up", groups(lanes[2]) == [("Back later", "1"), ("Started", "4"), ("Not started", "2")], groups(lanes[2]))
+check("open but nobody on it is under Waiting", tabs[2] == ("Waiting", 6) and set(ids[2]) == {"same-session-older", "session-idle", "standing", "not-picked-up", "queued-1", "queued-2", "put-off"}, (tabs, ids[2]))
+check("split into what it waits for, and the parts add up", groups(lanes[2]) == [("Started", "4"), ("Next", "2")] and "Back later<b>1</b>" in lanes[2], groups(lanes[2]))
 check("no task is in two places or in none", sorted(i for l in ids for i in l if "claude.ai" not in i) == sorted(i["id"] for i in items), ids)
 home, everything = render(items, laptop("A", "C", online=False), MIDNIGHT); tabs, lanes, ids, today = read(everything)
 check("with the laptop off nobody works, on both pages", sessions(home) == 0 and "Laptop offline" in home and tabs[1][1] == 0 and "Laptop offline" in lanes[1], (sessions(home), tabs))
-check("and its tasks wait", "on-it" in ids[2] and tabs[2][1] == 8, tabs)
+check("and its tasks wait", "on-it" in ids[2] and tabs[2][1] == 7, tabs)
 
 # The filter changes the numbers and the lists together.
 for only in ("Budget app", "Recipe site"):
     home, everything = render(items, laptop("A", "C"), MIDNIGHT, only); tabs, lanes, ids, today = read(everything); mine = {i["id"] for i in items if i["project"] == only}
     check(f"filter {only}: only its tasks", {i for l in ids for i in l} == mine, ids)
-    check(f"filter {only}: each number is its list", [n for _, n in tabs] == [len(l) for l in ids] and [n for _, n in tabs] == ([0, 0, 2, 1] if only == "Budget app" else [1, 1, 5, 2]), (tabs, ids))
+    check(f"filter {only}: each number is its list", [n for _, n in tabs] == [len([i for i in l if i != "put-off"]) for l in ids] and [n for _, n in tabs] == ([0, 0, 1, 1] if only == "Budget app" else [1, 1, 5, 2]), (tabs, ids))
     check(f"filter {only}: no unfiltered number stays", 'class="machines"' not in everything)
 home, _ = render([item("a", "done", finished=at(20, 9, 0)), item("b", "done", finished=at(12, 9, 0)), item("c", "done", finished=at(12, 8, 0))], laptop(), MIDNIGHT)
 check("the home page's rest of today is not made of older ones", finished(home) == 1 and "more finished today" not in home)

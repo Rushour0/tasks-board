@@ -6,6 +6,7 @@ import "./marks.js";
 import { watch } from "./bell.js";
 import "./pick.js";
 import "./toast.js";
+import { save } from "./copy.js";
 import { keep, leave, restore } from "./keys.js";
 
 // Answering works without this file. It adds notifications, the app badge and a refresh when the list is empty.
@@ -412,7 +413,7 @@ let viewer;
 function build() {
   viewer = document.createElement("dialog");
   viewer.setAttribute("aria-label", "Pictures");
-  viewer.innerHTML = '<div class="bar"><b></b><span></span><button type="button" autofocus>Close</button></div><div class="track"></div>';
+  viewer.innerHTML = '<div class="bar"><b></b><span></span><button type="button" class="save">Save</button><button type="button" autofocus>Close</button></div><div class="track"></div>';
   const [bar, track] = viewer.children;
   let drawn = "";
   const fill = () => {
@@ -433,6 +434,7 @@ function build() {
   const label = () => {
     const n = at(), a = links[n];
     bar.className = "bar " + (a.dataset.kind ?? "");
+    if (!keepIt.disabled) keepIt.textContent = "Save";
     bar.children[0].textContent = a.dataset.label ?? "";
     bar.children[1].textContent = links.length > 1 ? `${n + 1} of ${links.length}` : "";
     [...track.children].forEach((s, k) => k !== n && s.querySelector("video")?.pause());
@@ -452,6 +454,8 @@ function build() {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (step && e.target.tagName !== "VIDEO") { e.preventDefault(); to(Math.min(links.length - 1, Math.max(0, at() + step)), true); }
   });
+  const keepIt = bar.querySelector(".save");
+  keepIt.onclick = () => { const url = links[at()].querySelector("img,video").getAttribute("src").split("#")[0]; save(keepIt, url, links[at()].querySelector("img,video").getAttribute("alt")?.match(/^[\w. -]+\.\w{2,5}$/)?.[0] ?? decodeURIComponent(url.split("/").pop())); };
   bar.lastElementChild.onclick = () => history.back();
   viewer.addEventListener("cancel", (e) => { e.preventDefault(); history.back(); });
   addEventListener("popstate", () => { if (viewer.open) { viewer.close(); viewer.querySelectorAll("video").forEach((v) => v.pause()); } });

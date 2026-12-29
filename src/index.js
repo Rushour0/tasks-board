@@ -458,6 +458,8 @@ export class Board extends DurableObject {
     const facts = input.facts ?? old?.facts ?? {};
     data.facts = Object.fromEntries(["tests", "size", "risk", "undo"].filter((k) => facts[k]).map((k) => [k, String(facts[k]).slice(0, 80)]));
     const state = input.state ?? old?.state ?? "review";
+    // Not started, and not next either: "hold" when the person put it off, or the name of whoever it waits for. A new state ends it.
+    if (state === "queued") data.wait = String(input.wait ?? (old?.state === "queued" ? old.wait ?? "" : "")).trim().slice(0, 40);
     // The moment it was finished stays through later edits. Opened again, it gets a new one. A task finished before the board kept this
     // has none: then "finishedBy" is its last change before the first edit.
     if (state === "done") {

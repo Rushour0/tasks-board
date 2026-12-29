@@ -87,6 +87,7 @@ summary::after{content:"+";font-size:22px;font-weight:300}details[open]>summary:
 .body .view{display:block}.body :is(img,video){max-width:100%;height:auto;border:1px solid var(--line);border-radius:var(--r-s)}.body ul,.body ol{padding-left:22px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;margin:0 0 12px}th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:break-word}
 code{font:14px ui-monospace,Menlo,monospace;background:var(--soft);padding:1px 5px;border-radius:var(--r-xs)}pre{background:var(--soft);padding:12px;border-radius:var(--r-s);overflow-x:auto;white-space:pre-wrap}pre code{padding:0}
+.copy{margin:12px 0;border-radius:var(--r-m);background:var(--soft)}.copy pre{margin:0;padding:0 14px 14px}.copy-top{position:sticky;top:env(safe-area-inset-top);display:flex;justify-content:flex-end;border-radius:var(--r-m);background:var(--soft)}.copy button{min-height:44px;padding:0 14px;border:0;background:none;color:var(--go);font:600 15px/1 system-ui;cursor:pointer}
 /* It floats, so nothing on the page moves for it. A mouse, a finger or the keyboard on it stops its time; once it leaves (.away) nothing does. */
 .toast{position:fixed;z-index:6;top:max(8px,env(safe-area-inset-top));left:50%;translate:-50%;display:flex;align-items:center;width:max-content;max-width:min(520px,calc(100vw - 24px));padding:0 4px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--bg);box-shadow:0 4px 18px rgb(0 0 0/.25);font-size:15px;touch-action:none;user-select:none;-webkit-user-select:none;animation:drop .25s ease-out,leave .2s 9s ease-in forwards}
 .toast:is(:focus-within,.held){animation-play-state:running,paused}@media(hover:hover){.toast:hover{animation-play-state:running,paused}}.toast.away{animation:leave .2s ease-in forwards;pointer-events:none}
@@ -115,7 +116,7 @@ main:has(.machines){padding-bottom:0}.machines{position:sticky;bottom:0;z-index:
 .tabs a.on{background:var(--soft);color:var(--go);font-weight:600}
 .lanes{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -20px;padding:0 20px 20px;scroll-padding:20px;scrollbar-width:none;align-items:flex-start;flex:1}
 .only{margin:4px 0 8px}.only label{display:flex;align-items:center;gap:10px}.only select{flex:1;max-width:280px;min-height:46px;font:600 16px system-ui;color:inherit;background:var(--soft);border:0;border-radius:var(--r-m);padding:0 12px}
-.older{border:0}.older[open]{display:grid;gap:10px}.older summary{justify-content:center;gap:8px}
+.parked{border-top:1px solid var(--line)}.parked[open]{display:grid;gap:10px}.parked summary{font-size:15px;font-weight:600;color:var(--ink)}.parked b{margin-left:8px;color:var(--muted);font-weight:400}.older{border:0}.older[open]{display:grid;gap:10px}.older summary{justify-content:center;gap:8px}
 .views{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior:none;scrollbar-width:none;margin:0 -20px}
 /* A view never scrolls up and down: app.js leaves out what does not fit, and then marks it. Without room for even that, it scrolls. */
 .views>section{position:relative;container-type:size;flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden auto;padding:10px 20px 12px}.views>.fits{overflow:hidden}.head{display:flex;align-items:center;justify-content:space-between;gap:10px}.more-of{flex:none;display:flex;align-items:center;min-height:44px;margin:-8px 0;font-size:15px;font-weight:600}.views a{text-decoration:none}.views h2{margin:0}
@@ -161,7 +162,7 @@ nav .checks-line{flex:0 0 100%}@media (min-width:700px){nav:has(.checks-line) .l
 .check.bad{border-left:2px solid var(--warn);padding:2px 0 0 12px;margin:0 0 14px}.check.bad p{margin:0;font-size:15px}.check.bad a{display:inline-flex;align-items:center;min-height:44px;color:var(--go);font-weight:600;font-size:15px;text-decoration:none}
 .check.unknown{opacity:.65}.lost{margin:16px 0 8px;color:var(--muted);font-size:15px}
 .sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
-.lane{flex:0 0 100%;scroll-snap-align:start;display:grid;gap:10px}.lane h2{display:none;align-items:center;gap:8px;margin:8px 0 2px}.lane.ask h2,.lane.working h2{color:var(--go)}.lane h3{display:flex;gap:8px;margin:10px 0 0;font-size:15px;font-weight:600}.lane h3:first-of-type{margin-top:0}.lane h3 span{color:var(--muted);font-weight:400}
+.lane{flex:0 0 100%;scroll-snap-align:start;display:grid;align-content:start;gap:10px}.parked+.parked{margin-top:-10px}.lane h2{display:none;align-items:center;gap:8px;margin:8px 0 2px}.lane.ask h2,.lane.working h2{color:var(--go)}.lane h3{display:flex;gap:8px;margin:10px 0 0;font-size:15px;font-weight:600}.lane h3:first-of-type{margin-top:0}.lane h3 span{color:var(--muted);font-weight:400}
 .card{display:grid;gap:8px;padding:14px 16px;border-radius:var(--r-m);background:var(--soft);text-decoration:none;font-size:16px}.card strong{font-weight:600;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .card.review{background:none;border:2px solid var(--go)}.card .ans{font-weight:500}.card .ans>span{-webkit-line-clamp:1}
 @media (min-width:1000px){.lane{flex:1 1 0}.lane h2{display:flex}.tabs{display:none}}
@@ -185,6 +186,11 @@ form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.wide .talk{max-widt
 .picker [role=option]{display:flex;align-items:center;min-height:44px;padding:6px 12px;border-radius:var(--r-s);font-size:16px;cursor:pointer}.picker [role=option][aria-selected=true]{color:var(--go);font-weight:600}.picker [role=option].at{background:var(--soft)}@media(hover:hover){.picker [role=option]:hover{background:var(--soft)}}
 /* The list of keys (keys.js). */
 .keys dl{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 20px;margin:8px 0 0}.keys dt{display:flex;gap:4px}.keys dd{margin:0}.keys kbd{min-width:28px;text-align:center;font:600 14px/1.6 ui-monospace,Menlo,monospace;background:var(--soft);border-radius:var(--r-xs);padding:1px 7px}
+/* The key boxes keys.js puts on buttons and links, only with a mouse. */
+.key{flex:none;display:inline-block;min-width:20px;padding:0 5px;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:var(--r-xs);font:500 12px/18px ui-monospace,Menlo,monospace;text-align:center;color:var(--muted)}nav .key{margin-left:6px}nav .go .key{margin-left:0}
+.opt:has(>.key){position:relative;padding-right:52px}.opt>.key{position:absolute;right:16px;top:50%;translate:0 -50%;color:inherit}
+.own>.key{box-sizing:border-box;width:22px;margin:0 12px 16px -42px;pointer-events:none}.own>textarea:is(:focus,:not(:placeholder-shown))+.key,.live>.key{display:none}.own button .key{color:inherit}.clip:has(.key){width:auto;gap:6px;padding:0 6px}
+.step,.all-keys{padding:0;border:0;background:none;color:var(--muted);cursor:pointer}.step{min-width:28px;min-height:28px}.all-keys{min-height:44px;font:500 15px/1 inherit}.all-keys .key{margin:0 6px 0 0}.sides{margin-left:auto}.from:has(.sides){display:flex;align-items:center;margin-bottom:-10px}.sides{display:flex;gap:0;margin-right:-4px}.from:has(.sides) .proj{margin:0;padding:0}.dots .step{display:grid;place-items:center}
 /* Focus that stays whole and can be seen: inside where a box cuts its edges, and in a colour that shows on green and black. */
 .card:focus-visible,.older summary:focus-visible,.shots a:focus-visible,.panel .look:focus-visible,.circles a:focus-visible{outline-offset:-3px}.card.review:focus-visible{outline-offset:-7px}
 .sheet button:focus-visible{border-radius:var(--r-s)}.work a:focus-visible{outline-color:var(--on-live)}.msg.you a:focus-visible{outline-color:var(--on-do)}dialog:not(.sheet) :focus-visible{outline-color:#fff;outline-offset:-3px}
@@ -207,7 +213,7 @@ html:has(.lanes){scroll-padding:84px 0 90px}
 @media (min-width:700px){form.answer{margin-top:8px}.from{margin-top:7dvh}}
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}.opt:active{transform:none}.live .mic::before,.att.wait{animation:none}.toast{animation:leave 0s 9s forwards}.toast.away{animation:leave 0s forwards}}
 `;
-const page = (title, body, { count = 0, empty = false, wide = false, chat = false } = {}) => `<!doctype html><html lang="en" data-look="20"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#fbfcfb" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#131514" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Tasks"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-192.png">${chat || empty ? '<link rel="modulepreload" href="/voice.js"><link rel="modulepreload" href="/outbox.js"><link rel="modulepreload" href="/reply.js"><link rel="modulepreload" href="/files.js"><link rel="modulepreload" href="/keys.js"><link rel="modulepreload" href="/pick.js"><link rel="modulepreload" href="/bell.js"><link rel="modulepreload" href="/toast.js"><script src="/app.js" type="module" blocking="render"></script>' : ""}<title>${esc(title)}</title><style>${CSS}</style></head><body${chat ? "" : ` data-count="${count}"`}${wide ? ' class="wide"' : chat ? ' class="chat"' : ""}${empty ? ' data-empty="1"' : ""}><main>${body}</main>${chat || empty ? "" : '<script src="/app.js" type="module"></script>'}</body></html>`;
+const page = (title, body, { count = 0, empty = false, wide = false, chat = false } = {}) => `<!doctype html><html lang="en" data-look="20"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#fbfcfb" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#131514" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Tasks"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-192.png">${chat || empty ? '<link rel="modulepreload" href="/voice.js"><link rel="modulepreload" href="/outbox.js"><link rel="modulepreload" href="/reply.js"><link rel="modulepreload" href="/files.js"><link rel="modulepreload" href="/keys.js"><link rel="modulepreload" href="/pick.js"><link rel="modulepreload" href="/bell.js"><link rel="modulepreload" href="/toast.js"><link rel="modulepreload" href="/copy.js"><script src="/app.js" type="module" blocking="render"></script>' : ""}<title>${esc(title)}</title><style>${CSS}</style></head><body${chat ? "" : ` data-count="${count}"`}${wide ? ' class="wide"' : chat ? ' class="chat"' : ""}${empty ? ' data-empty="1"' : ""}><main>${body}</main>${chat || empty ? "" : '<script src="/app.js" type="module"></script>'}</body></html>`;
 
 function ago(ms) {
   const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
@@ -261,7 +267,7 @@ const back = (href) => `<a href="${href}" class="back">${icon("back")}Back</a>`;
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 // Where an item stands, as an icon and one word.
 const STATUS = { review: ["ask", "Needs you"], answered: ["sent", "Sent"], building: ["working", "Working"], queued: ["next", "Up next"], done: ["done", "Done"] };
-const status = (i) => `<span class="status ${i.state}">${icon(STATUS[i.state][0])}${STATUS[i.state][1]}</span>`;
+const status = (i) => `<span class="status ${i.state}">${icon(STATUS[i.state][0])}${i.state === "queued" && i.wait ? (i.wait === "hold" ? "On hold" : `Waits for ${esc(i.wait)}`) : STATUS[i.state][1]}</span>`;
 
 // Tests, size, risk and undo, for a change to code or a live page. A plain question has none of them and no box.
 function factsBox(facts = {}) {
@@ -284,10 +290,10 @@ function pairsOf(i) {
 export function picturePage(i, file) {
   const pair = pairsOf(i).find((p) => p.some((s) => s.file === file)) ?? [];
   const me = pair.find((s) => s.file === file), other = pair.find((s) => s.file !== file);
-  if (VIDEO.test(file)) return page(i.title || i.id, `<nav><a href="/t/${i.id}">Back to the question</a></nav><div class="shot see ${me?.kind ?? ""}">${me ? `<b>${KIND[me.kind]}</b>` : ""}<video src="/f/${i.id}/${file}" controls playsinline></video></div>`);
+  if (VIDEO.test(file)) return page(i.title || i.id, `<nav><a href="/t/${i.id}">Back to the question</a><a href="/f/${i.id}/${file}" download>Save</a></nav><div class="shot see ${me?.kind ?? ""}">${me ? `<b>${KIND[me.kind]}</b>` : ""}<video src="/f/${i.id}/${file}" controls playsinline></video></div>`);
   const img = media(i.id, file, me ? KIND[me.kind] : "");
   const flip = other ? `<a href="/t/${i.id}/see/${other.file}">Show ${KIND[other.kind].toLowerCase()}</a>` : "";
-  return page(i.title || i.id, `<nav><a href="/t/${i.id}">Back to the question</a>${flip}</nav><a class="shot see ${me?.kind ?? ""}" href="${other ? `/t/${i.id}/see/${other.file}` : `/t/${i.id}`}">${me ? `<b>${KIND[me.kind]}</b>` : ""}${img}</a>`);
+  return page(i.title || i.id, `<nav><a href="/t/${i.id}">Back to the question</a>${flip}<a href="/f/${i.id}/${file}" download>Save</a></nav><a class="shot see ${me?.kind ?? ""}" href="${other ? `/t/${i.id}/see/${other.file}` : `/t/${i.id}`}">${me ? `<b>${KIND[me.kind]}</b>` : ""}${img}</a>`);
 }
 
 export const loginPage = (next, bad) => page("Sign in", `<h1>Sign in to Tasks</h1><p class="sum">Open your sign-in link on this device once, or paste the key.</p>${bad ? '<p class="error">That key is wrong.</p>' : ""}
@@ -328,7 +334,9 @@ function sort(items, work, midnight) {
     yes: oldest(items),
     ask: open.filter((i) => i.state === "review" && !i.back).sort((a, b) => a.created - b.created),
     working: work.map((w) => w.task ?? { id: "", href: w.href, state: "building", project: w.project, title: w.title }),
-    next: [["Back later", open.filter((i) => i.state === "review" && i.back)], ["Started", open.filter(at(["answered", "building"]))], ["Not started", open.filter(at(["queued"]))]],
+    // The third entry folds a group and leaves it out of the count: nothing in it moves until someone else does, or the person says so.
+    next: [["Started", open.filter(at(["answered", "building"]))], ["Next", open.filter((i) => i.state === "queued" && !i.wait)], ["Waits for someone", open.filter((i) => i.state === "queued" && i.wait && i.wait !== "hold"), true],
+      ["On hold", open.filter((i) => i.state === "queued" && i.wait === "hold"), true], ["Back later", open.filter((i) => i.state === "review" && i.back), true]],
     done: [["Today", done.filter((i) => doneToday(i, midnight))], ["Earlier", done.filter((i) => !doneToday(i, midnight))]],
   };
 }
@@ -341,7 +349,7 @@ function lanes(all, work, only, midnight, off) {
   const l = sort(mine(all), mine(work), midnight);
   const none = (text) => `<p class="muted">${text}</p>`;
   const cards = (list) => list.slice(0, SHOWN).map(card).join("") + (list.length > SHOWN ? `<details class="older"><summary>${list.length - SHOWN} more</summary>${list.slice(SHOWN, LISTED).map(card).join("")}${list.length > LISTED ? none(`Only the last ${LISTED} are listed.`) : ""}</details>` : "");
-  const groups = (all, empty) => { const some = all.filter(([, list]) => list.length); return [some.reduce((n, [, list]) => n + list.length, 0), some.map(([name, list]) => `<h3>${name}<span>${list.length}</span></h3>${cards(list)}`).join("") || none(empty)]; };
+  const groups = (all, empty) => { const some = all.filter(([, list]) => list.length); return [some.reduce((n, [, list, folded]) => n + (folded ? 0 : list.length), 0), some.map(([name, list, folded]) => (folded ? `<details class="parked"><summary><span>${name}<b>${list.length}</b></span></summary>${cards(list)}</details>` : `<h3>${name}<span>${list.length}</span></h3>${cards(list)}`)).join("") || none(empty)]; };
   const show = {
     ask: [l.yes.length + l.ask.length, l.yes.map((i) => yesCard(i)).join("") + cards(l.ask) || none("Nothing needs you.")],
     working: [l.working.length, cards(l.working) || none(off ? "Laptop offline." : "Nothing is being worked on.")],

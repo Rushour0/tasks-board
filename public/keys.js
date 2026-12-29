@@ -16,6 +16,10 @@ const rows = () => $$($(".machines")?.open ? ".machines>summary, .machines a[hre
   : ".views a[href], main>.yes>a[href], main>a.yes-more, .lane .card, .lane .yes>a, .lane summary, .machines>summary, .check>summary, .check.bad a[href]").filter(shown);
 // Only the answers of a question: never the box for a typed yes, and never its Send button.
 const answers = () => $$("form.answer button.opt").slice(0, 6);
+// The box to write in, with its voice and file buttons: a message, or the person's own answer. Nothing here sends it.
+const own = (what) => $("form.talk .own, form.answer .own")?.querySelector(what);
+const voice = () => { const b = own(".mic"); return b?.checkVisibility() ? b : null; };
+const upload = () => (own(".clip:not([hidden])") ? own(".pick-file") : null);
 const scrollsSideways = (e) => { for (; e && e !== document.body; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX) && !e.matches(".views, .lanes")) return true; return false; };
 
 // ---- the list of keys ----
@@ -27,7 +31,9 @@ function keyList() {
   if (place && (place.dataset.prev || place.dataset.next)) add(["←", "→"], `Previous or next ${$("form.answer") ? "question" : "task"}`);
   if ($(".views")) add(["←", "→"], "Change view");
   if (rows().length) { add(["↑", "↓", "k", "j"], "Move"); add(["Enter"], "Open"); }
-  add(["/"], $("form.talk textarea") ? "Write a message" : "Go to Chat");
+  add(["/"], $("form.talk textarea") ? "Write a message" : own("textarea") ? "Write your own answer" : "Go to Chat");
+  if (voice()) add(["v"], "Speak, and stop");
+  if (upload()) add(["u"], "Add a picture or file");
   for (const [key, [path, name]] of Object.entries(PAGES)) if (here !== path) add([key], name);
   if ($("nav a.back")) add(["Esc"], "Close, or go back"); else if ($(".machines, .toast")) add(["Esc"], "Close");
   add(["?"], "This list");
@@ -70,10 +76,11 @@ function press(e) {
   if (key === "?") { e.preventDefault(); return openList(); }
   if (key === "Escape") { const back = $("nav a.back"); if (back) { e.preventDefault(); back.click(); } return; }
   if (key === "/") {
-    const box = $("form.talk textarea");
+    const box = own("textarea");
     e.preventDefault();
     return box ? box.focus() : location.assign("/chat");
   }
+  if (key === "v" || key === "u") { const on = key === "v" ? voice() : upload(); if (on) { e.preventDefault(); on.click(); } return; }
   if (PAGES[key]) { if (location.pathname !== PAGES[key][0]) location.assign(PAGES[key][0]); return; }
   if (/^[1-6]$/.test(key)) {
     const button = answers()[key - 1];
@@ -108,6 +115,34 @@ function press(e) {
   }
 }
 addEventListener("keydown", press);
+
+// ---- the keys, in small boxes on what they press ----
+// Only with a mouse: a phone gets none of this, and no room is kept for it. A screen reader hears aria-keyshortcuts instead of the box.
+function boxes() {
+  const box = (k) => { const n = document.createElement("kbd"); n.className = "key"; n.textContent = k; n.setAttribute("aria-hidden", "true"); return n; };
+  const put = (on, key, name = key) => { if (!on) return; on.setAttribute("aria-keyshortcuts", name); on.append(box(key)); };
+  const press = (key, go) => { const b = document.createElement("button"); b.type = "button"; b.className = "step"; b.tabIndex = -1; b.setAttribute("aria-hidden", "true"); b.append(box(key)); b.onclick = go; return b; };
+  answers().forEach((b, n) => put(b, String(n + 1)));
+  put($("nav a[href='/all']:not(.back)"), "e", "E");
+  put($("nav a.go"), "c", "C");
+  put($("nav a.back"), "Esc", "Escape");
+  const write = own("textarea"), dots = $(".dots"), place = $(".from"), right = $("nav .right");
+  if (write) { write.setAttribute("aria-keyshortcuts", "/"); write.after(box("/")); }
+  put(own(".mic"), "v", "V"); put(own(".clip"), "u", "U");
+  const side = (by) => () => dispatchEvent(new KeyboardEvent("keydown", { key: by, cancelable: true }));
+  if (dots) { dots.prepend(press("←", side("ArrowLeft"))); dots.append(press("→", side("ArrowRight"))); }
+  if (place && (place.dataset.prev || place.dataset.next)) {
+    const both = document.createElement("span"); both.className = "sides";
+    for (const [to, key, by] of [["prev", "←", "ArrowLeft"], ["next", "→", "ArrowRight"]]) if (place.dataset[to]) both.append(press(key, side(by)));
+    place.append(both);
+  }
+  if (right && !$("form[action='/login']")) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "all-keys"; b.setAttribute("aria-keyshortcuts", "?"); b.append(box("?"), "Keys"); b.onclick = openList;
+    right.append(b);
+  }
+}
+if (matchMedia("(hover: hover) and (pointer: fine)").matches) boxes();
 
 // ---- focus stays put ----
 // A thing is known by its link, else its id, else its name. Buttons are never given focus: one press could send something.

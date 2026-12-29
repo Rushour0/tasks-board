@@ -169,6 +169,10 @@ def publish(a, state):
         if not data["facts"] and CHANGE.search(" ".join([a.title, *a.option])):
             print("review: sent, but this looks like a change to code or a live page. Ask again with --tests --size --risk --undo, "
                   f"so {OWNER} can say yes without opening the code.", file=sys.stderr)
+    if getattr(a, "wait", None) is not None:
+        if state != "queued":
+            sys.exit("review: not sent. --hold and --for go with --state queued")
+        data["wait"] = a.wait
     if a.yes is not None:
         if len(a.yes) > 80 or (a.yes and len(a.yes.split()) < 2):
             sys.exit("review: not sent. --yes is the exact words to type in Chat, 2 words or more, 80 characters at most, and names the thing: \"Put the back button live\"")
@@ -269,6 +273,9 @@ def main():
             for k in FACTS: c.add_argument("--" + k)
         else:
             c.add_argument("--state", required=True, choices=["building", "queued", "done"])
+            w = c.add_mutually_exclusive_group()
+            w.add_argument("--hold", dest="wait", action="store_const", const="hold", help=f"with --state queued: {OWNER} put it off. It is folded away and not counted as waiting")
+            w.add_argument("--for", dest="wait", metavar="NAME", help="with --state queued: it waits for this person. Folded away too. --for \"\" ends either")
     c = s.add_parser("wait"); c.add_argument("id", nargs="+"); c.add_argument("--timeout", type=float, default=43200); c.add_argument("--every", type=float, default=float(SET.get("look", 5)))
     for name in ("done", "rm"):
         s.add_parser(name).add_argument("id")
