@@ -82,7 +82,7 @@ with sync_playwright() as p:
         k = page(1280, 800, touch=False); answer(k, "a"); at = k.url
         k.keyboard.press("Escape"); k.wait_for_timeout(500); check("Esc puts it away, and does not go back too", not toast(k).count() and "/?" in k.url and "sent" not in k.url and k.locator("h1").inner_text() == "Which colour for next?", k.url)
         k.keyboard.press("Escape"); k.wait_for_timeout(500); check("the next Esc goes back", "/all" in k.url or k.url == BASE + "/", k.url)
-        answer(k, "a"); k.locator(".alt>summary").click(); k.locator("textarea").first.focus(); k.keyboard.press("Escape"); k.wait_for_timeout(300); check("in a text box Esc only leaves the box", shown(k))
+        answer(k, "a"); k.locator("textarea").first.focus(); k.keyboard.press("Escape"); k.wait_for_timeout(300); check("in a text box Esc only leaves the box", shown(k))
         # Its time stands still
         late = "document.querySelector('.toast').getAnimations().find((a) => a.animationName === 'leave')"
         def stands(how, there): t = k.evaluate(late + ".currentTime"); k.wait_for_timeout(400); u = k.evaluate(late + ".currentTime"); check(how, (u == t) is there, (t, u))

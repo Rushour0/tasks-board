@@ -51,11 +51,12 @@ h1{font:650 29px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;letter-spa
 .shot.proposed{border-color:var(--do)}.shot.proposed b{background:var(--do);color:var(--on-do)}
 .shot img,.shot video{display:block;width:100%;height:auto}
 /* A pair on a question or a task. --h is the height of the big picture; pair.js lowers it where the answer bar would cover it. */
-.pair{--h:47dvh;position:relative;flex:none;width:100%;margin:0 0 20px}.pair .shot{position:relative;border:0;border-radius:var(--r-l);box-shadow:0 0 0 1px var(--line)}.pair .shot+.shot{margin-top:12px}
+.pair{--h:39dvh;position:relative;flex:none;width:100%;margin:0 0 20px}.pair .shot{position:relative;border:0;border-radius:var(--r-l);box-shadow:0 0 0 1px var(--line)}.pair .shot+.shot{margin-top:12px}
 .pair .shot :is(img,video){max-height:var(--h);object-fit:cover;object-position:top}
 .pair .shot b{position:absolute;z-index:1;left:12px;bottom:12px;padding:5px 11px;border-radius:var(--r-l);font:600 13px/1.3 system-ui,sans-serif;white-space:nowrap;background:var(--bg);color:var(--ink);box-shadow:0 1px 6px rgb(0 0 0/.3)}.pair .shot.proposed b{background:var(--do);color:var(--on-do)}
 .swap{display:none}
-@media (min-width:700px){.pair{--h:64vh}.pair:not(.wide){max-width:420px;margin-inline:auto}}
+.more{display:inline-flex;align-items:center;min-height:44px;margin:-14px 0 10px;color:var(--go);font-weight:600;text-decoration:none}
+@media (min-width:700px){.pair{--h:46vh}.pair:not(.wide){max-width:420px;margin-inline:auto}}
 @media (scripting:enabled){
 .pair .shot :is(img,video){height:var(--h)}.pair.wide .shot :is(img,video){height:auto;object-fit:contain}
 .two .shot+.shot{margin-top:0}
@@ -80,8 +81,6 @@ dialog{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding
 .hold{animation:hold .7s}@keyframes hold{0%,99%{pointer-events:none}}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:-4px 0 16px;padding:9px 14px;border:1px solid var(--line);border-radius:var(--r-m);font-size:15px;line-height:1.35}.facts dt{color:var(--muted)}.facts dd{margin:0;min-width:0;font-weight:600}
 .facts .good{color:var(--go)}.facts .risk{color:var(--warn)}.facts .none{color:var(--muted);font-weight:400}
-/* On a page that asks, the same facts are one quiet line. Their names are only read out. Only what should worry has a colour. */
-.facts.line{display:flex;flex-wrap:wrap;column-gap:0;row-gap:0;margin:-8px 0 16px -14px;padding:0;clip-path:inset(0 0 0 14px);border:0;font-size:14px;line-height:1.5;color:var(--muted)}.facts.line dt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.facts.line dd{position:relative;margin:0;padding-left:14px;font-weight:400;color:var(--muted)}/* The dot is in the room before a fact. At the start of a line that room is cut off, so no line starts or ends with a dot. */.facts.line dd::before{content:"·";position:absolute;left:5px}.facts.line .risk{color:var(--warn)}
 form.answer{margin-top:auto;display:grid;gap:10px}
 .opt{width:100%;min-height:56px;text-align:left;font-family:inherit;font-weight:600;font-size:17px;line-height:1.35;color:inherit;background:transparent;border:1.5px solid var(--line);border-radius:var(--r-m);padding:14px 18px;cursor:pointer}
 .opt.pick{background:var(--do);border-color:var(--do);color:var(--on-do);font-size:20px;padding:18px}
@@ -122,17 +121,6 @@ main:has(.from){touch-action:pan-y pinch-zoom}
 .from{margin:22px 0 -18px}.from .proj{font-size:17px}.from .proj i{min-width:30px;height:30px;font-size:14px;border-radius:var(--r-s)}
 @media (prefers-color-scheme:dark){.proj{color:hsl(var(--h) 24% 76%)}.asleep li{opacity:.8}}
 .later{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:2px 0 16px}.later p{grid-column:1/-1;margin:14px 0 0}.later .opt{margin:0;min-height:52px;text-align:center;font-size:16px;padding:8px}.later label{display:grid;gap:4px;font-size:15px;color:var(--muted);min-width:0}.later input{min-height:48px;min-width:0;width:100%;font:16px system-ui;color:inherit;background:var(--soft);border:0;border-radius:var(--r-m);padding:0 10px}.later div{grid-column:1/-1;display:flex;align-items:end;gap:10px}.later div label{flex:1}.later div .opt{width:88px;min-height:48px}
-/* The answer bar: the suggested answer stays in view, the rest unfolds under it. It keeps its own room on the page, so it covers nothing. */
-html:has(.abar){scroll-padding-bottom:150px}main:has(>.abar){padding-bottom:0}.abar{position:sticky;bottom:0;z-index:3;margin:auto -20px 0;padding:12px 20px max(6px,env(safe-area-inset-bottom));max-height:85dvh;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border-top:1px solid var(--line)}
-main:has(>.abar) .folds{margin-bottom:16px}.abar form.answer{margin:0;gap:4px}.abar:has(.alt[open]){box-shadow:0 0 0 100vmax rgb(0 0 0/.45)}
-.ab-top{display:flex;align-items:center;justify-content:space-between;gap:16px}.ab-top p{margin:0;min-width:0;font-size:15px;line-height:1.35}.ab-top small{display:block;font-size:13px;color:var(--muted)}
-.ab-top.tall{flex-direction:column;align-items:stretch;gap:10px}.tall .opt.pick{align-self:flex-end}
-.abar .opt.pick{flex:none;width:auto;max-width:100%;min-height:48px;padding:10px 22px;font-size:17px;text-align:center}
-.ab-two,.alt .inside{display:grid;gap:8px}.abar .opt{min-height:48px;padding:10px 16px}
-.alt{border:0}.alt>summary{justify-content:flex-start;gap:8px;min-height:44px;font-size:15px;font-weight:500}.alt>summary::after,.alt[open]>summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:1.5px 0 0 1.5px;transform:rotate(45deg);margin-top:4px}.alt[open]>summary::after{transform:rotate(225deg);margin-top:-3px}
-.alt .inside{padding-bottom:6px}.alt .say{margin:0}.alt summary em{display:none;font-style:normal;font-weight:600;color:var(--go)}.answer:has(textarea:not(:placeholder-shown)) summary em,.answer.with summary em{display:inline}
-.remind summary{min-height:44px;font-size:15px}.remind .later{padding-bottom:0}
-@media (min-width:700px){.abar{margin-inline:0;padding-inline:0}}
 /* Home, Tasks and Chat: at the bottom of a phone, a slim row at the top of anything wider. --tb is the room the bar takes. */
 nav.tabbed{flex-wrap:wrap;row-gap:0}.tabbed .right{order:1;margin-left:auto}nav.tabbed .left-line{order:-1;flex:0 1 auto;min-height:44px;align-content:center}@media (max-width:699px){nav.tabbed .left-line{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:center;gap:0;line-height:1.45}}.left-line i{font-style:normal}.left-line i+i::before{content:"· "}
 .tabbar{display:flex;flex:0 0 100%;order:-2;gap:28px}nav .tabbar a{gap:7px}nav .tabbar a[aria-current]{color:var(--go);font-weight:600}.tabbar .i{display:none}
@@ -155,9 +143,9 @@ html.peeking{overflow:hidden}.scrim{position:fixed;inset:0;z-index:10;background
 .peek{position:fixed;z-index:11;left:0;right:0;bottom:0;display:flex;flex-direction:column;max-width:600px;max-height:92dvh;margin-inline:auto;border-radius:var(--r-l) var(--r-l) 0 0;background:var(--bg);box-shadow:0 -6px 30px rgb(0 0 0/.3);translate:0 100%;transition:translate .22s ease-out}.peek.in{translate:0 0}.peek:focus{outline:0}
 .pk-grab{flex:none;height:20px;touch-action:none}.pk-grab::before{content:"";display:block;width:36px;height:5px;margin:8px auto 0;border-radius:var(--r-xs);background:var(--line)}
 .pk-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 20px;touch-action:none}.pk-head .proj{margin:0;padding:0}.pk-head a{display:flex;align-items:center;justify-content:flex-end;min-width:44px;min-height:44px;color:var(--go);font-weight:600;text-decoration:none}
-.pk-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 20px 8px}.pk-body .pair{--h:38dvh}.pk-body h2{margin:4px 0 8px;font:650 23px/1.25 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;text-wrap:balance}
-.pk-foot{flex:none;max-height:70dvh;overflow-y:auto;overscroll-behavior:contain;padding:0 20px}.pk-foot>.abar{position:static;margin:0 -20px;padding-inline:20px;box-shadow:none}.pk-foot form.talk{margin:0;padding:8px 0 max(14px,env(safe-area-inset-bottom))}.pk-foot>.words{font-weight:600}.pk-foot>a.opt{display:block;margin-bottom:max(14px,env(safe-area-inset-bottom));text-align:center;text-decoration:none}
-@media (min-width:1100px){.scrim{display:none}html.peeking{overflow:auto}.peek{left:auto;top:16px;right:max(20px,calc(50vw - 610px));bottom:16px;width:min(520px,calc(100vw - 750px));max-height:none;margin:0;border:1px solid var(--line);border-radius:var(--r-l);box-shadow:none;overflow:hidden;translate:24px 0;opacity:0;transition:translate .22s ease-out,opacity .22s ease-out}.peek.in{translate:0 0;opacity:1}.pk-grab{display:none}.pk-body .pair{--h:56dvh}.pk-head{padding-top:8px}.card.peeked{background:var(--soft)}}
+.pk-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 20px 8px}.pk-body:last-child{padding-bottom:max(14px,env(safe-area-inset-bottom))}.pk-body form.answer{margin:0 0 14px}.pk-body .pair{--h:38dvh}.pk-body h2{margin:4px 0 8px;font:650 23px/1.25 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;text-wrap:balance}
+.pk-foot{flex:none;max-height:70dvh;overflow-y:auto;overscroll-behavior:contain;padding:0 20px}.pk-foot form.talk{margin:0;padding:8px 0 max(14px,env(safe-area-inset-bottom))}.pk-foot>.words{font-weight:600}.pk-foot>a.opt{display:block;margin-bottom:max(14px,env(safe-area-inset-bottom));text-align:center;text-decoration:none}
+@media (min-width:1100px){.scrim{display:none}html.peeking{overflow:auto}.peek{left:auto;top:16px;right:max(20px,calc(50vw - 610px));bottom:16px;width:min(520px,calc(100vw - 750px));max-height:none;margin:0;border:1px solid var(--line);border-radius:var(--r-l);box-shadow:none;overflow:hidden;translate:24px 0;opacity:0;transition:translate .22s ease-out,opacity .22s ease-out}.peek.in{translate:0 0;opacity:1}.pk-grab{display:none}.pk-body .pair{--h:42dvh}.pk-head{padding-top:8px}.card.peeked{background:var(--soft)}}
 @media (prefers-reduced-motion:reduce){.peek,.scrim{transition:none}}
 /* Always in view at the bottom of the screen. It keeps its own room on the page, so it covers nothing, and opens upwards. */
 .right{display:flex;gap:18px;white-space:nowrap}nav .go{gap:6px;color:var(--go);font-weight:600}.nextq{margin-top:12px;min-height:50px;text-align:center;text-decoration:none}
@@ -205,7 +193,7 @@ ${Array.from({ length: 8 }, (_, n) => `.projects:has(#p${n}:checked) #panel${n}{
 /* Every view starts at the same line: words start at the top of their letters. */
 .sessions .head h2,.projects>.muted{text-box:trim-start cap alphabetic}@supports not (text-box:trim-start cap alphabetic){.sessions .head h2,.projects>.muted{margin-top:-.23em}}.row{display:grid;grid-template-columns:34px 1fr;gap:12px;padding:9px 0}.row>i{display:grid;place-items:center;height:34px;margin-top:2px;border-radius:var(--r-s);font:700 14px/1 system-ui;color:var(--pt);background:hsl(var(--h) var(--ps) var(--pl))}.row>div{min-width:0}.row strong{font-weight:600;line-height:1.35}.row p{display:flex;justify-content:space-between;gap:12px;margin:1px 0 0;font-size:15px;line-height:1.4;color:var(--muted)}
 @media (prefers-color-scheme:dark){.offer{border-color:var(--line)}.panel{background:var(--soft)}.panel .now~.fact{border-color:var(--line)}}
-.hero{display:block;margin:10px 0 6px;border-radius:var(--r-l);overflow:hidden;background:var(--soft)}.hero img{display:block;width:100%;height:clamp(110px,28cqh,190px);object-fit:cover;object-position:top}.hero .fact{padding:4px 14px;font-weight:600}.sessions>.fact{padding-left:46px}.sessions>.fact>.i:first-child{margin:0 8px 0 -40px}.alt{color:var(--go);font-weight:600}
+.hero{display:block;margin:10px 0 6px;border-radius:var(--r-l);overflow:hidden;background:var(--soft)}.hero img{display:block;width:100%;height:clamp(110px,28cqh,190px);object-fit:cover;object-position:top}.hero .fact{padding:4px 14px;font-weight:600}.sessions>.fact{padding-left:46px}.sessions>.fact>.i:first-child{margin:0 8px 0 -40px}.others{color:var(--go);font-weight:600}
 @container (max-height:480px){.tile{min-height:78px}.tile:not(.pic){padding:11px 14px}.tile b{font-size:26px;margin-bottom:3px}.tile b.long{font-size:18px}.tile small.two,.pic .two,.row .two,.now p.two{-webkit-line-clamp:1}.work h2{font-size:21px}.work .head{margin-bottom:5px}.sessions .head h2{font-size:24px}.sessions .head{margin-bottom:4px}.panel{--y:12px;--x:16px}.now h2{font-size:21px;-webkit-line-clamp:2}.panel .now+.now{margin-top:8px}.panel .now+.fact{margin-top:8px}}
 /* The bar at the bottom took height from the smallest phones: the tiles close up, and the day's line goes before anything is cut. */
 @container (max-height:420px){.tile:not(.pic){min-height:0;padding:8px 14px}.grid{gap:8px}.day{margin-top:8px}.day small{margin-top:8px}.hero img{height:64px}.row{padding:5px 0}}
@@ -337,19 +325,7 @@ function factsBox(facts = {}) {
   const [, passed, all] = /^(\d+) of (\d+) pass$/.exec(facts.tests ?? "") ?? [];
   const tests = !all ? "" : passed === all ? "good" : "risk";
   const row = (name, text, look) => `<dt>${name}</dt><dd${text ? look && ` class="${look}"` : ' class="none"'}>${esc(text || "Not checked")}</dd>`;
-  return `<dl class="facts">${row("Tests", facts.tests, tests)}${row("Size", facts.size, "")}${row("Risk", facts.risk, /^(nothing|none)\b/i.test(facts.risk) ? "" : "risk")}${row("Undo", facts.undo, "")}</dl>`;
-}
-
-// The same facts as one line, where someone is about to decide. Risk is always said, and it is calm only when it starts with "Low" or is "None".
-function factsLine(facts = {}) {
-  if (!Object.keys(facts).length) return "";
-  const [, passed, all] = /^(\d+) of (\d+) pass$/.exec(facts.tests ?? "") ?? [], low = /^(low\b|none(,|$))/i.test(facts.risk ?? "");
-  const row = (name, text, look = "") => `<dt>${name}</dt><dd${look && ` class="${look}"`}>${esc(text)}</dd>`;
-  return `<dl class="facts line">${
-    all ? (passed === all ? row("Tests", `${passed} of ${all} tests`, "good") : row("Tests", `${all - passed} of ${all} tests failed`, "risk")) : row("Tests", facts.tests || "Tests not checked", facts.tests ? "" : "none")}${
-    row("Size", facts.size || "Size not checked", facts.size ? "" : "none")}${
-    row("Risk", !facts.risk ? "Risk not checked" : /^none$/i.test(facts.risk) ? "No risk" : /^(low|medium|high)$/i.test(facts.risk) ? `${facts.risk} risk` : low ? facts.risk : `Risk: ${facts.risk}`, low ? "" : "risk")}${
-    row("Undo", facts.undo || "Undo not checked", facts.undo ? "" : "none")}</dl>`;
+  return `<dl class="facts">${row("Tests", facts.tests, tests)}${row("Size", facts.size, "")}${row("Risk", facts.risk, /^(nothing|none|low)\b/i.test(facts.risk) ? "" : "risk")}${row("Undo", facts.undo, "")}</dl>`;
 }
 
 const KIND = { now: "Now", proposed: "Proposed" };
@@ -461,11 +437,9 @@ function sessionRows(machines, items) {
 // The task in the sheet over the list: what the page shows first, and the same forms. What waits for a typed yes has no button here.
 export function peekFragment(i, evening = true) {
   const asking = i.state === "review", deciding = asking || needsYes(i);
-  const foot = needsYes(i) ? `<p class="words">${esc(i.yes)}</p><a class="opt" href="/t/${i.id}">Open</a>` : asking && !i.back ? answerBar(i, { arrived: true, evening })
-    : asking ? `<p class="muted">This comes back ${esc(i.back)}.</p>` : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
+  const foot = needsYes(i) ? `<p class="words">${esc(i.yes)}</p><a class="opt" href="/t/${i.id}">Open</a>` : asking ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
   return `<div class="pk-head">${project(i.project, asking ? " asks" : "") || "<span></span>"}<a href="/t/${i.id}">Open</a></div>
-<div class="pk-body"><h2 id="pk-title">${esc(i.title || i.id)}</h2>${i.answer ? answerCard(i) : asking ? "" : `<p>${status(i)}</p>`}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${deciding ? factsLine(i.facts) : ""}${pictures(i, asking)}</div>
-<div class="pk-foot">${foot}</div>`;
+<div class="pk-body"><h2 id="pk-title">${esc(i.title || i.id)}</h2>${i.answer ? answerCard(i) : asking ? "" : `<p>${status(i)}</p>`}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${pictures(i, asking)}${deciding ? factsBox(i.facts) : ""}${needsYes(i) || !asking ? "" : i.back ? `<p class="muted">This comes back ${esc(i.back)}.</p>` : answerForm(i, { arrived: true }) + laterFold(i, evening)}</div>${foot && `\n<div class="pk-foot">${foot}</div>`}`;
 }
 export function allPage(items, vapid, only, machines = [], { midnight = 0, sent = null } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
@@ -637,32 +611,24 @@ const chatBox = (placeholder, about = "", more = "") => `<form class="talk" meth
 export const chatPage = (chat, vapid) => page("Chat", `${nav("", vapid, false, chat.machines, "", { here: "/chat", needs: needsCount(chat.yes ?? []) })}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", yesBar(chat.yes ?? []) + '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>')}<form id="yes-form" method="post" action="/yes"></form>`, { chat: true });
 
 // The pictures of a task: Now and Proposed in pairs, else what was attached to a question.
-// One block for each pair: without scripts Now above Proposed. With them the Proposed one is big and Now sits small in its corner, under
+// The first pair is on the page, the others are behind "More pictures", so the answers stay near. Without scripts Now above Proposed. With them the Proposed one is big and Now sits small in its corner, under
 // a button that swaps the two (pair.js).
 function pictures(i, asking) {
   const pairs = pairsOf(i);
   const block = (pair) => `<div class="pair${pair.some((s) => s.wide) ? " wide" : ""}${pair.length > 1 ? " two" : ""}">${pair.map((s) => shot(i, s)).join("")}${pair.length > 1 ? `<button type="button" class="swap" aria-label="Show Now big"></button><span class="sr" aria-live="polite"></span>` : ""}</div>`;
-  return pairs.length ? pairs.map(block).join("") : i.files.length && asking ? `<div class="shots">${i.files.map((f) => `<a class="view" href="/t/${i.id}/see/${f}">${media(i.id, f, f.replace(/\.\w+$/, "").replaceAll("-", " "))}</a>`).join("")}</div>` : "";
+  return pairs.length ? `${block(pairs[0])}${pairs.length > 1 ? `<a class="more" href="/t/${i.id}/see/${pairs[1][0].file}">More pictures</a><template id="rest">${pairs.slice(1).flat().map((s) => shot(i, s)).join("")}</template>` : ""}` : i.files.length && asking ? `<div class="shots">${i.files.map((f) => `<a class="view" href="/t/${i.id}/see/${f}">${media(i.id, f, f.replace(/\.\w+$/, "").replaceAll("-", " "))}</a>`).join("")}</div>` : "";
 }
-// The ways to put a question off. With "form" the buttons belong to a form elsewhere: one form cannot hold another.
-const times = (evening, form = "") => {
-  const b = (value, name) => `<button class="opt" name="in" value="${value}"${form}>${name}</button>`;
-  return `${b("1h", "In 1 hour")}${b("8h", "In 8 hours")}${evening ? b("tonight", "Tonight at 20:00") : ""}${b("morning", "Tomorrow at 09:00")}<div><label>Another time<input type="datetime-local" name="at"${form}></label>${b("", "Set")}</div>`;
+// The ways to put a question off, folded under the answers.
+const laterFold = (i, evening) => {
+  const b = (value, name) => `<button class="opt" name="in" value="${value}">${name}</button>`;
+  return `<details><summary>Remind me later</summary><form class="later" method="post" action="/t/${i.id}/later">${b("1h", "In 1 hour")}${b("8h", "In 8 hours")}${evening ? b("tonight", "Tonight at 20:00") : ""}${b("morning", "Tomorrow at 09:00")}<div><label>Another time<input type="datetime-local" name="at"></label>${b("", "Set")}</div></form></details>`;
 };
 const answerBox = (i, note) => speakBox(`<textarea name="note" rows="1" maxlength="5000" aria-label="Your own answer or a note" placeholder="${i.options.length ? "Say something else" : "Your answer"}">${esc(note)}</textarea>`, ' name="choice" value=""');
 const answerStart = (i, arrived) => `<form class="answer${arrived ? " hold" : ""}" method="post" action="/t/${i.id}/answer"><input type="hidden" name="version" value="${i.version}">`;
-// The bar at the bottom of a question: the suggested answer (without one, the first two), then the rest, the own words and "later" under one
-// fold that needs no script. Its buttons are in the order of the keys 1 to 6. A question that waits for a typed yes has no bar.
-function answerBar(i, { arrived, note, evening }) {
+// Every answer in view, the suggested one first with its reason, and the box for own words right under them. In the order of the keys 1 to 6.
+function answerForm(i, { arrived, note = "" }) {
   const pick = pickOf(i), order = i.options.map((_, n) => n).sort((a, b) => (b === pick) - (a === pick));
-  const button = (n, more = "") => `<button class="opt${n === pick ? " pick" : ""}" name="choice" value="${n}"${more}>${esc(plain(i.options[n]))}</button>`;
-  const shown = pick >= 0 ? 1 : 2, rest = order.slice(shown);
-  const top = pick >= 0 ? `<div class="ab-top${plain(i.options[pick]).length > 14 ? " tall" : ""}"><p id="why"><small>Suggested</small>${esc(i.why ?? "")}</p>${button(pick, ' aria-describedby="why"')}</div>`
-    : order.length ? `<div class="ab-two">${order.slice(0, shown).map((n) => button(n)).join("")}</div>` : answerBox(i, note);
-  const later = i.back ? "" : `<div class="later">${times(evening, ' form="later"')}</div>`;
-  const inside = `${rest.map((n) => button(n)).join("")}${order.length ? answerBox(i, note) : ""}${later && order.length ? `<details class="remind"><summary>Remind me later</summary>${later}</details>` : later}`;
-  const name = !order.length ? "Remind me later" : rest.length ? "Other answers" : "Say something else";
-  return `<div class="abar">${answerStart(i, arrived)}${top}${inside ? `<details class="alt"${note && order.length ? " open" : ""}><summary><span>${name}</span>${order.length ? "<em>Your note goes with it</em>" : ""}</summary><div class="inside">${inside}</div></details>` : ""}</form>${later && '<form id="later" method="post"'}${later && ` action="/t/${i.id}/later"></form>`}</div>`;
+  return `${answerStart(i, arrived)}${order.map((n) => `<button class="opt${n === pick ? " pick" : ""}" name="choice" value="${n}">${esc(plain(i.options[n]))}${n === pick ? `<small>${esc(i.why ? `Suggested: ${i.why}` : "Suggested")}</small>` : ""}</button>`).join("")}\n${answerBox(i, note)}</form>`;
 }
 
 // Your answer, then how far it has got.
@@ -681,13 +647,10 @@ export function itemPage(i, { arrived = false, evening = true, open = [], all = 
   const lane = [[...yes, ...ask], working.filter((o) => o.id), ...[waiting, done].map((g) => g.flatMap(([, l]) => l))].find((l) => l.some((o) => o.id === i.id)) ?? [];
   const here = lane.findIndex((o) => o.id === i.id);
   const near = [["prev", lane[here - 1]], ["next", lane[here + 1]]].map(([k, o]) => (o && here >= 0 ? ` data-${k}="/t/${o.id}"` : "")).join("");
-  // What waits for a typed yes keeps every answer on the page, with its box above them.
-  const barred = asking && !needsYes(i), pick = pickOf(i);
-  const buttons = i.options.map((_, n) => n).sort((a, b) => (b === pick) - (a === pick)).map((n) => `<button class="opt${n === pick ? " pick" : ""}" name="choice" value="${n}">${esc(plain(i.options[n]))}${n === pick ? `<small>${esc(i.why ? `Suggested: ${i.why}` : "Suggested")}</small>` : ""}</button>`).join("");
-  const form = asking && !barred ? `${answerStart(i, arrived)}${buttons}\n${answerBox(i, note)}</form>` : "";
+  const form = asking ? answerForm(i, { arrived, note }) : "";
   const skip = asking && open.length > 1 ? `<a href="/?after=${i.id}">Skip for now, ${open.length - 1} more</a>` : "";
   const later = !asking ? "" : i.back ? `<form class="later" method="post" action="/t/${i.id}/later"><p>This comes back ${esc(i.back)}.</p><button class="opt" name="in" value="now">Bring it back now</button></form>`
-    : barred ? "" : `<details><summary>Remind me later</summary><form class="later" method="post" action="/t/${i.id}/later">${times(evening)}</form></details>`;
+    : laterFold(i, evening);
   const answered = i.answer ? answerCard(i) : asking ? "" : `<p>${status(i)}</p>`;
   const talk = asking ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
   const next = !asking && open.length ? `<a class="opt nextq" href="/">Next question</a>` : "";
@@ -697,8 +660,8 @@ export function itemPage(i, { arrived = false, evening = true, open = [], all = 
   const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
   return page(i.title || i.id, `${nav(back(asking ? "/all" : "/"), vapid, false, [], "", false)}${toast(sent)}
-<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${deciding ? factsLine(i.facts) : ""}${shots}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${talk}${next}${form}
-<div class="folds">${fold(asking ? "Tell me more" : "Details", (deciding ? "" : factsBox(i.facts)) + (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>${barred ? answerBar(i, { arrived, note, evening }) : ""}`, { count: open.length });
+<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${deciding ? factsBox(i.facts) : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${talk}${next}${form}
+<div class="folds">${fold(asking ? "Tell me more" : "Details", (deciding ? "" : factsBox(i.facts)) + (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length });
 }
 
 export const downPage = (answering, note, at) => page("Board is paused", `<h1>The board is paused until ${at}</h1>

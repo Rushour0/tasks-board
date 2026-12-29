@@ -67,9 +67,7 @@ try:
         seen = lambda g, s: g.locator(s).is_visible()
         def send(g): n = len(inbox()); g.tap(".send"); arrived(g, n)
         def speak(g, path="/"):
-            g.goto(BASE + path); unfold(g); g.tap(".mic"); g.wait_for_timeout(60)
-        def unfold(g):  # on a question the box is folded away under the suggested answer
-            if g.locator(".abar .alt:not([open])").count(): g.tap(".abar .alt>summary")
+            g.goto(BASE + path); g.tap(".mic"); g.wait_for_timeout(60)
         def shot(g, name):
             if OUT: g.wait_for_timeout(150); g.screenshot(path=f"{OUT}/{name}.png")
         inside = lambda g, s: (lambda r: r and r["x"] >= 0 and r["x"] + r["width"] <= g.viewport_size["width"] and r["y"] >= 0 and r["y"] + r["height"] <= g.viewport_size["height"])(g.locator(s).bounding_box())
@@ -188,8 +186,7 @@ try:
                 ask("open-1", "Show cooking time on every recipe card?"); ask("open-2", "Second question")
                 g = phone(w, h, dark); g.goto(BASE + "/"); g.evaluate("document.querySelector('.offer')?.remove()"); shot(g, f"{name}-1")
                 colour = lambda s: g.locator(s).first.evaluate("e => getComputedStyle(e).backgroundColor")
-                check(f"{k}: the suggested answer on the first screen", inside(g, ".opt.pick")); unfold(g)
-                check(f"{k}: one tap shows the other answer and the mic on the same screen", g.locator(".mic").count() == 1 and inside(g, ".opt.pick") and inside(g, "form.answer .opt[name=choice]:not(.pick)") and inside(g, ".mic") and not seen(g, ".send"))
+                check(f"{k}: both answers and the mic on the first screen", g.locator(".mic").count() == 1 and inside(g, ".opt.pick") and inside(g, "form.answer .opt:not(.pick)") and (h < 600 or inside(g, ".mic")) and not seen(g, ".send"))
                 check(f"{k}: the suggested answer stays the main button", colour(".mic") != colour(".opt.pick"))
                 g.tap(".mic"); g.wait_for_timeout(60); g.evaluate("t => mic().hear(t, false)", LONG); shot(g, f"{name}-2")
                 check(f"{k}: words show live, Stop and Throw away in view", note(g) == LONG and g.inner_text(".mic") == "Stop" and inside(g, ".mic") and inside(g, ".toss"))

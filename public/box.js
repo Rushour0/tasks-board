@@ -1,4 +1,4 @@
-// A box to write in and what hangs on it: voice, files, the kept draft, sending, and on a question the other answers unfolding.
+// A box to write in and what hangs on it: voice, files, the kept draft, sending.
 // app.js wires the one on the page, peek.js the one in the sheet; "signal" takes everything off again when the sheet closes.
 import { voice } from "./voice.js";
 import * as outbox from "./outbox.js";
@@ -91,23 +91,6 @@ export function wire(form, { signal, after = null, chatting = false } = {}) {
     note.value ||= store.getItem(key) ?? "";
     note.addEventListener("input", () => form.elements.spoken?.value || store.setItem(key, note.value)); // spoken words are kept by voice.js
     form.addEventListener("submit", () => answer || store.removeItem(key)); // an answer stays on this device until the next page says it arrived
-  }
-
-  // The other answers unfold over the page: a tap anywhere else closes it and does nothing more, and so does Esc.
-  const sheet = form.querySelector(".alt");
-  if (sheet) {
-    const all = sheet.closest(".abar");
-    document.addEventListener("click", (e) => { if (sheet.open && !all.contains(e.target) && !e.target.closest("dialog, .toast")) { e.preventDefault(); e.stopPropagation(); sheet.open = false; } }, { capture: true, signal });
-    document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || e.defaultPrevented || !sheet.open || e.target.matches("textarea, input") || document.querySelector("dialog[open]")) return;
-      e.preventDefault(); // used up: it does not also go back
-      const inside = sheet.contains(document.activeElement);
-      sheet.open = false;
-      if (inside) sheet.querySelector("summary").focus();
-    }, at);
-    // A note that goes with the answer is in view: a draft that came back, files on the box, or a word about sending them.
-    const say = form.querySelector(".say"), show = () => { if (note.value || form.classList.contains("with") || !say.hidden) sheet.open = true; };
-    if (sheet.contains(say)) { new MutationObserver(show).observe(form, { subtree: true, attributeFilter: ["class", "hidden"] }); show(); }
   }
   return { speech, tray, take, ready };
 }

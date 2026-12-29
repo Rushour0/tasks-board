@@ -112,7 +112,7 @@ try:
         check("the rest of a long list is one line", "2 more" in g.locator(".tiles .work").inner_text(), g.locator(".tiles .work").inner_text())
         item("later", "review", "Garden diary", "Send reminders?", options=["Yes", "No"], pick=0, why="w")
         g.goto(BASE + "/"); check("an open question still takes the page", g.locator("h1").inner_text() == "Send reminders?" and not g.locator(".views").count())
-        g.locator(".alt>summary").tap(); g.locator("summary", has_text="Remind me later").tap(); g.locator("button[value=morning]").tap(); g.wait_for_timeout(500); g.goto(BASE + "/")
+        g.locator("summary", has_text="Remind me later").tap(); g.locator("button[value=morning]").tap(); g.wait_for_timeout(500); g.goto(BASE + "/")
         check("one set for later has a row of its own", "09:00" in g.locator(".tiles .set").inner_text() and g.locator(".tiles .set").get_attribute("href") == "/t/later")
         b.close()
 finally:

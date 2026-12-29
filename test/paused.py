@@ -101,7 +101,7 @@ with sync_playwright() as p:
 
     # An answer typed and sent while the board is paused.
     g.goto(SITE + "/t/ask")
-    g.locator(".alt>summary").click(); g.locator("textarea[name=note]").fill(words)
+    g.locator("textarea[name=note]").fill(words)
     mode[0] = "cloudflare"
     g.locator("form.answer button.send").click(); g.wait_for_load_state()
     check("sent while paused: the page says until when, on this device's clock", h1() == "The board is paused until 05:30", h1())

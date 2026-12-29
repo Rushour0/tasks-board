@@ -87,7 +87,7 @@ if (list) {
   list.addEventListener("focusin", (e) => { if (sheet && wide.matches && e.target !== row && e.target.matches(ROW)) show(e.target); });
   // On the document, so it has its turn before the page's own Esc (keys.js), which would leave the list.
   document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || !sheet || e.defaultPrevented || e.target.matches("textarea, input") || document.querySelector("dialog[open], [aria-expanded=true], .peek .alt[open]")) return;
+    if (e.key !== "Escape" || !sheet || e.defaultPrevented || e.target.matches("textarea, input") || document.querySelector("dialog[open], [aria-expanded=true]")) return;
     e.preventDefault();
     leave();
   });

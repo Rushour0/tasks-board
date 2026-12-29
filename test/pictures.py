@@ -38,7 +38,7 @@ def question(i, pairs, wide=False, size=(390, 844), **k):
 LOOK = """(at) => { const p = document.querySelectorAll('.pair')[at], r = (e) => e.getBoundingClientRect().toJSON(), vis = (k) => p.querySelector('.shot.' + k);
   return { pair: r(p), now: r(vis('now')), proposed: r(vis('proposed')), button: p.querySelector('.swap') && r(p.querySelector('.swap')), name: p.querySelector('.swap')?.getAttribute('aria-label'),
     said: p.querySelector('[aria-live]')?.textContent, labels: [...p.querySelectorAll('.shot b')].map((b) => [b.textContent, r(b)]), wide: document.documentElement.scrollWidth - innerWidth,
-    bar: document.querySelector('main>.abar')?.getBoundingClientRect().top }; }"""
+    answers: document.querySelector('form.answer')?.getBoundingClientRect().top }; }"""
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe)
@@ -57,11 +57,11 @@ with sync_playwright() as p:
             check(f"{name}: each with its label, Proposed bottom left", [t for t, _ in m["labels"]] == ["Now", "Proposed"] and m["labels"][1][1]["x"] - big["x"] < 20 and inside(m["labels"][0][1], small), m["labels"])
             check(f"{name}: a named button over the small one, 44 or more", m["name"] == "Show Now big" and min(m["button"]["width"], m["button"]["height"]) >= 44 and abs(m["button"]["x"] - small["x"]) <= 1 and abs(m["button"]["y"] - small["y"]) <= 1, (m["name"], m["button"]))
             if w == 320:
-                seen = min(big["bottom"], m["bar"]) - big["y"]
+                seen = min(big["bottom"], h) - big["y"]
                 check(f"{name}: the small one covers no more than a third of what shows", small["width"] * small["height"] <= big["width"] * seen / 3, (small, seen))
             else:
-                check(f"{name}: the whole picture is above the answer bar", big["bottom"] <= m["bar"] + 1, (big, m["bar"]))
-            if w > 700: check(f"{name}: a tall picture is at most 420 wide and 64 of 100 high", big["width"] <= 421 and big["height"] <= .64 * h + 1, big)
+                check(f"{name}: the whole picture is on the screen, the answers begin near its end", big["bottom"] <= h and 0 < m["answers"] - big["bottom"] <= 160, (big, m["answers"]))
+            if w > 700: check(f"{name}: a tall picture is at most 420 wide and 46 of 100 high", big["width"] <= 421 and big["height"] <= .46 * h + 1, big)
             if OUT: g.screenshot(path=f"{OUT}/pair-{w}-{scheme}.png")
             g.locator(".swap").click(); g.wait_for_timeout(300); m = g.evaluate(LOOK, 0)
             check(f"{name}: a tap on it swaps the two, labels and all, and says so", inside(m["proposed"], m["now"]) and abs(m["now"]["width"] - m["pair"]["width"]) <= 1 and m["name"] == "Show Proposed big" and m["said"] == "Now is big" and inside(m["labels"][1][1], m["proposed"]), m)
@@ -72,10 +72,8 @@ with sync_playwright() as p:
             g.keyboard.press("Escape"); g.wait_for_timeout(300); check(f"{name}: no errors", not g.errs, g.errs); g.context.close()
 
         g = page(); question("p2", 2); go(g, "/t/p2")
-        check("two pairs are two blocks, the first in view", g.locator(".pair.two").count() == 2 and g.locator(".pair").first.bounding_box()["y"] < 700)
-        g.locator(".pair").nth(1).locator(".swap").tap(); g.wait_for_timeout(300)
-        check("each swaps on its own", g.evaluate("[...document.querySelectorAll('.pair')].map((p) => p.classList.contains('flip'))") == [False, True])
-        g.locator(".pair").nth(1).locator(".shot.now").click(position={"x": 30, "y": 30}); g.locator("dialog[open] .slide").first.wait_for(); g.wait_for_timeout(300)
+        check("the second pair is behind More pictures, so the answers stay near", g.locator(".pair").count() == 1 and g.locator("a.more").inner_text() == "More pictures")
+        g.locator("a.more").tap(); g.locator("dialog[open] .slide").first.wait_for(); g.wait_for_timeout(300)
         check("the viewer holds all four and opens at the tapped one", "3 of 4" in g.locator("dialog[open] .bar").inner_text(), g.locator("dialog[open] .bar").inner_text())
 
         question("pw", 1, wide=True, size=(1600, 1000))

@@ -27,8 +27,6 @@ def item(i, state, project="Garden", title=None, **k): made.append(i); api("PUT"
 
 LONG = "Should the newsletter about the spring planting weekend go out with the long list of plants, or with a short one and a link to the rest?"
 BOX = """(s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(); return { x: r.left, r: r.right, y: r.top, b: r.bottom, m: (r.top + r.bottom) / 2 }; })"""
-# Where the first and the last line of facts begin, which facts begin a line, and whether their dot can be seen.
-FACTS = """() => { const l = document.querySelector('.facts.line'), edge = l.getBoundingClientRect().left + 14, d = [...l.querySelectorAll('dd')].map((e) => { const g = document.createRange(); g.selectNodeContents(e); const r = g.getClientRects()[0]; return [r.left - edge, r.top]; }); return { d, clip: getComputedStyle(l).clipPath, end: getComputedStyle(l.querySelector('dd'), '::after').content, main: edge - document.querySelector('main').getBoundingClientRect().left }; }"""
 now = lambda: int(time.time() * 1000)
 
 with sync_playwright() as p:
@@ -63,9 +61,8 @@ with sync_playwright() as p:
             off = g.evaluate("[...document.querySelectorAll('.machines li')].filter((l) => l.checkVisibility()).map((l) => { const i = l.querySelector('.i').getBoundingClientRect(), t = document.createTreeWalker(l, 4); let n; while ((n = t.nextNode()) && !n.textContent.trim()); const r = document.createRange(); r.selectNodeContents(n); const a = r.getClientRects()[0]; return (i.top + i.bottom - a.top - a.bottom) / 2; })")
             check(f"{name}: the mark of a session is beside its name", off and all(abs(o) <= 1.5 for o in off), off)
             if OUT: g.screenshot(path=f"{OUT}/align-{w}-{scheme}-tasks.png")
-            go(g, "/t/q"); f = g.evaluate(FACTS); starts = [d for n, d in enumerate(f["d"]) if not n or d[1] > f["d"][n - 1][1] + 5]
-            check(f"{name}: every line of facts starts on the edge, without a dot at its end or start", all(abs(d[0]) <= .5 for d in starts) and f["main"] == 20 and "14px" in f["clip"] and f["end"] in ("none", "normal"), f)
-            check(f"{name}: the lines of facts are close", all(y - x <= 24 for x, y in zip(sorted({d[1] for d in f["d"]}), sorted({d[1] for d in f["d"]})[1:])), f)
+            go(g, "/t/q"); f = box(g, ".facts, form.answer .opt, .own"); t = box(g, "h1")[0]
+            check(f"{name}: the facts, every answer and the box share the edges of the title", len(f) == 4 and all(abs(e["x"] - t["x"]) <= .5 and abs(e["r"] - t["r"]) <= .5 for e in f), f)
             if OUT: g.screenshot(path=f"{OUT}/align-{w}-{scheme}-ask.png")
             check(f"{name}: nothing goes sideways, no errors", g.evaluate("document.documentElement.scrollWidth <= innerWidth") and not g.errs, g.errs); g.context.close()
         api("DELETE", "items/q"); made.remove("q"); g = page(); go(g, "/"); g.locator(".dots a").nth(2).click(); g.wait_for_timeout(700)

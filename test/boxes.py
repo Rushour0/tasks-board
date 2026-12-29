@@ -40,9 +40,9 @@ with sync_playwright() as p:
         item("t1", "building"); item("t2", "building")
         for w, h, scheme in ((1280, 800, "dark"), (1280, 800, "light"), (760, 700, "dark")):
             g = page(w, h, scheme); name = f"{w} {scheme}"
-            g.goto(BASE + "/t/a"); g.wait_for_timeout(300); g.locator(".alt>summary").click()
+            g.goto(BASE + "/t/a"); g.wait_for_timeout(300); g.wait_for_timeout(50)
             check(f"{name}: a screen reader hears every key of a question", heard(g) == sorted(["Escape", "1", "2", "/", "U", "V"]) and g.get_by_role("button", name="Blue", exact=True).count() == 1, heard(g))
-            o = g.evaluate("[...document.querySelectorAll('.abar .opt')].map((e) => { const s = getComputedStyle(e); return [s.paddingLeft, s.paddingRight]; })"); check(f"{name}: an answer keeps no room for a key", o and all(l == r for l, r in o), o)
+            o = g.evaluate("[...document.querySelectorAll('form.answer .opt')].map((e) => { const s = getComputedStyle(e); return [s.paddingLeft, s.paddingRight]; })"); check(f"{name}: an answer keeps no room for a key", o and all(l == r for l, r in o), o)
             c, m = g.locator(".own .clip").bounding_box(), g.locator(".own .mic").bounding_box(); check(f"{name}: the file and voice buttons are as wide as on a phone", c["width"] <= 48 and m["width"] <= 54, (c, m))
             for path in ("/", "/t/a", "/t/t1", "/all", "/chat", "/usage"):
                 g.goto(BASE + path); g.wait_for_timeout(250); check(f"{name}: {path} shows no key", not hints(g), hints(g)); check(f"{name}: {path} does not scroll sideways", g.evaluate("document.documentElement.scrollWidth <= innerWidth"))
@@ -60,7 +60,7 @@ with sync_playwright() as p:
         check("u picks a file", f.value.is_multiple())
         g.keyboard.press("v"); g.wait_for_timeout(300); check("v starts to listen", g.locator(".own.live").count() == 1)
         g.evaluate("document.activeElement.blur()"); g.keyboard.press("v"); g.wait_for_timeout(400); check("v again stops, and nothing is sent", not g.locator(".own.live").count() and here(g) == "/t/b" and api("GET", "items/b")["state"] == "review", here(g))
-        g.keyboard.press("Escape"); g.keyboard.press("?"); text = g.locator(".keys").inner_text(); check("? still opens the list, with all of them", all(t in text for t in ("Write your own answer", "Speak, and stop", "Add a picture or file")), text); g.keyboard.press("Escape")
+        g.evaluate("document.activeElement.blur()"); g.keyboard.press("?"); text = g.locator(".keys").inner_text(); check("? still opens the list, with all of them", all(t in text for t in ("Write your own answer", "Speak, and stop", "Add a picture or file")), text); g.keyboard.press("Escape")
         api("DELETE", "items/a"); api("DELETE", "items/b"); item("y", "building", yes="Put the gate live")
         g.goto(BASE + "/"); g.wait_for_timeout(300); check("a typed yes has no key", not g.locator(".yes [aria-keyshortcuts]").count())
         for k in ("u", "v", "1"): g.keyboard.press(k) if k != "u" else None

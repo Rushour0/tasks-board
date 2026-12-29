@@ -43,7 +43,7 @@ with sync_playwright() as p:
         for w, h in ((320, 568), (390, 844)):
             g = page(w, h); go(g); name = f"{w}"
             open_(g, "q"); s = g.locator(".peek")
-            check(f"{name}: a tap on a row opens the sheet and stays on the list", g.url == BASE + "/all" and "Task q" in s.locator("h2").inner_text() and "Summary of q" in s.inner_text() and "3 of 3 tests" in s.inner_text(), (g.url, s.inner_text()))
+            check(f"{name}: a tap on a row opens the sheet and stays on the list", g.url == BASE + "/all" and "Task q" in s.locator("h2").inner_text() and "Summary of q" in s.inner_text() and "3 of 3 pass" in s.inner_text(), (g.url, s.inner_text()))
             check(f"{name}: the suggested answer and Open are there", s.locator(".opt.pick").is_visible() and s.locator(".pk-head a").get_attribute("href") == "/t/q")
             box = s.bounding_box(); check(f"{name}: it comes from the bottom and fits", abs(box["y"] + box["height"] - h) <= 1 and box["y"] >= 0 and g.evaluate("document.documentElement.scrollWidth <= innerWidth"), box)
             check(f"{name}: focus is inside and the rest is out of reach", g.evaluate("document.querySelector('.peek').contains(document.activeElement) && document.querySelector('main').inert && document.querySelector('.peek').getAttribute('aria-modal') === 'true'"))
@@ -52,7 +52,7 @@ with sync_playwright() as p:
             if OUT: g.screenshot(path=f"{OUT}/peek-{w}.png")
             long = "A long line about what changes and why it matters to the people who use it. " * 3
             item("long", summary=long, title="Show the cooking time on every recipe card?", why="Most popular sites do."); go(g); open_(g, "long")
-            f = g.locator(".peek .alt>summary").bounding_box(); check(f"{name}: with a long text the answers stay whole on the screen", f["y"] + f["height"] <= h and g.locator(".peek .opt.pick").bounding_box()["y"] >= 0, f)
+            g.locator(".peek textarea[name=note]").evaluate("e => e.scrollIntoView({ block: 'center' })"); f = g.locator(".peek textarea[name=note]").bounding_box(); check(f"{name}: with a long text every answer and the box can be scrolled to", f["y"] + f["height"] <= h and g.locator(".peek .opt[name=choice]").last.is_visible() and g.evaluate("document.querySelector('.pk-body').scrollWidth <= innerWidth"), f)
             api("DELETE", "items/long"); go(g); open_(g, "q")
             g.keyboard.press("Escape"); check(f"{name}: Esc closes it", closed(g))
             check(f"{name}: focus is back on the row", g.evaluate("document.activeElement.getAttribute('href')") == "/t/q" and not g.evaluate("document.querySelector('main').inert"))
@@ -76,12 +76,11 @@ with sync_playwright() as p:
         check("the board has it", api("GET", "items/q")["state"] in ("answered", "review"))
         if OUT: g.screenshot(path=f"{OUT}/peek-sent.png")
         g.locator(".toast button:not(.hide)").tap(); g.wait_for_url("**/t/q"); check("Undo brings the question back", g.locator(".opt.pick").count() == 1)
-        item("q"); go(g); open_(g, "q"); g.locator(".peek .alt>summary").tap(); g.locator(".peek textarea").fill("half typed"); g.go_back(); closed(g)
-        open_(g, "q"); check("a half typed note is kept, and opens its place", g.locator(".peek textarea").input_value() == "half typed" and g.locator(".peek .alt[open]").count() == 1)
-        g.keyboard.press("Escape"); g.wait_for_timeout(200); check("Esc first folds the other answers", g.locator(".peek .alt[open]").count() == 0 and g.locator(".peek").count() == 1)
+        item("q"); go(g); open_(g, "q"); g.locator(".peek textarea").fill("half typed"); g.go_back(); closed(g)
+        open_(g, "q"); check("a half typed note is kept, in view", g.locator(".peek textarea").input_value() == "half typed" and g.locator(".peek textarea").is_visible())
         g.locator(".peek .opt.pick").tap(); g.wait_for_url("**/all?sent=q*"); a = api("GET", "items/q")
         check("the note goes with the answer", g.locator(".toast").count() == 1 and "half typed" in g.locator(".toast").inner_text(), g.locator(".toast").all_inner_texts())
-        item("q"); go(g, "/all?project=Garden"); open_(g, "q"); g.locator(".peek .alt>summary").tap(); g.locator(".peek .remind summary").tap(); g.locator(".peek button[value=morning]").tap(); g.wait_for_url("**later=q*")
+        item("q"); go(g, "/all?project=Garden"); open_(g, "q"); g.locator(".peek summary", has_text="Remind me later").tap(); g.locator(".peek button[value=morning]").tap(); g.wait_for_url("**later=q*")
         check("Remind me later comes back to the same project's list", g.url == BASE + "/all?project=Garden&later=q" and "Back " in g.locator(".toast").inner_text(), g.url)
         item("q"); go(g); open_(g, "q"); api("PUT", "items/q", {"state": "review", "title": "Asked anew", "options": ["Green"], "silent": True}); g.locator(".peek .opt.pick").tap(); g.wait_for_timeout(1200)
         check("changed or answered elsewhere: nothing is sent, the page says so", "nothing was sent" in g.inner_text("body") and api("GET", "items/q")["answer"] is None, g.inner_text("body"))

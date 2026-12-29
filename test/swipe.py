@@ -52,7 +52,7 @@ try:
             go = lambda i: (g.goto(f"{BASE}/t/{i}"), g.wait_for_timeout(150))
             a, m, z = ids
             go("" + a); go(m)
-            g.locator(".alt>summary").tap(); g.fill("textarea[name=note]", "half typed"); g.evaluate("document.activeElement.blur()")
+            g.fill("textarea[name=note]", "half typed"); g.evaluate("document.activeElement.blur()")
             shot = f"{sys.argv[1]}/swipe-{w}.png" if len(sys.argv) > 1 else None
             _, y = mid(".opt.pick")
             swipe(w - 60, y, -(w * .6), hold=shot)
@@ -70,7 +70,7 @@ try:
             check(f"{w}: the edge is left to the phone", at() == m)
             swipe(w - 60, mid("textarea[name=note]")[1], -(w * .6))
             check(f"{w}: swiping in the text box stays", at() == m)
-            g.evaluate("document.activeElement.blur()"); g.keyboard.press("Escape"); g.click("summary"); g.wait_for_timeout(200); g.locator(".body table").scroll_into_view_if_needed()
+            g.click("summary"); g.wait_for_timeout(200); g.locator(".body table").scroll_into_view_if_needed()
             bx = g.locator(".body table").evaluate("t=>{let e=t;while(e.scrollWidth<=e.clientWidth+1||!/auto|scroll/.test(getComputedStyle(e).overflowX))e=e.parentElement;window.S=e;const r=e.getBoundingClientRect();return [r.x+r.width-40,r.y+20]}")
             swipe(bx[0], bx[1], -(w * .5))
             check(f"{w}: a wide table scrolls instead", at() == m and g.evaluate("window.S.scrollLeft") > 20)

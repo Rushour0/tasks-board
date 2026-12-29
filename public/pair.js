@@ -16,15 +16,3 @@ document.addEventListener("click", (e) => {
   if (!still.matches) for (const m of pair.querySelectorAll("img, video")) m.animate([{ opacity: .35 }, { opacity: 1 }], 180);
 });
 settle(document);
-
-// On a question the first pair stays above the answer bar, as far as a picture can be that low and still be read.
-const first = document.querySelector("main>.pair"), bar = document.querySelector("main>.abar");
-if (first && bar) {
-  const fit = () => {
-    first.style.removeProperty("--h");
-    const h = parseFloat(getComputedStyle(first).getPropertyValue("--h")) / 100 * innerHeight, room = innerHeight - bar.offsetHeight - (first.getBoundingClientRect().top + scrollY) - 10;
-    if (!first.classList.contains("wide") && room < h) first.style.setProperty("--h", Math.max(180, room) + "px");
-  };
-  addEventListener("resize", fit);
-  new ResizeObserver(fit).observe(document.querySelector("main>nav")); // the offer of popups arrives late and pushes it down
-}

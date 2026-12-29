@@ -17,9 +17,7 @@ const rows = () => $$(".views a[href], main>.yes>a[href], main>a.yes-more, .lane
 const answers = () => $$("form.answer button.opt[name=choice]").slice(0, 6);
 // The box to write in, with its voice and file buttons: a message, or the person's own answer. Nothing here sends it.
 const own = (what) => $("form.talk .own, form.answer .own")?.querySelector(what);
-// The box can be folded away (the answer bar). A key that needs it unfolds it first.
-const voice = () => { const b = own(".mic"); return b && !b.hidden && getComputedStyle(b).display !== "none" ? b : null; };
-const unfold = (e) => { for (let d = e.closest("details"); d; d = d.parentElement.closest("details")) d.open = true; };
+const voice = () => { const b = own(".mic"); return b?.checkVisibility() ? b : null; };
 const upload = () => (own(".clip:not([hidden])") ? own(".pick-file") : null);
 const scrollsSideways = (e) => { for (; e && e !== document.body; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX) && !e.matches(".views, .lanes")) return true; return false; };
 
@@ -82,9 +80,9 @@ function press(e) {
   if (key === "/") {
     const box = own("textarea");
     e.preventDefault();
-    return box ? (unfold(box), box.focus()) : location.assign("/chat");
+    return box ? box.focus() : location.assign("/chat");
   }
-  if (key === "v" || key === "u") { const on = key === "v" ? voice() : upload(); if (on) { e.preventDefault(); unfold(own("textarea")); on.click(); } return; }
+  if (key === "v" || key === "u") { const on = key === "v" ? voice() : upload(); if (on) { e.preventDefault(); on.click(); } return; }
   if (PAGES[key]) { if (location.pathname !== PAGES[key][0]) location.assign(PAGES[key][0]); return; }
   if (/^[1-6]$/.test(key)) {
     const button = answers()[key - 1];
@@ -92,7 +90,7 @@ function press(e) {
     if (performance.now() - opened < 700) return; // a digit pressed twice may not answer the next question, which nobody has read yet
     if (!button || getComputedStyle(button).pointerEvents === "none") return;
     e.preventDefault();
-    if (button.checkVisibility()) button.click(); else unfold(button); // never an answer that is not on show: the first press only opens them
+    button.click();
     return;
   }
   if (key in SIDES) {

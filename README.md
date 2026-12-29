@@ -11,9 +11,9 @@ on your phone, so you can answer with a tap and the work carries on.
 
 - **Stop checking on Claude.** Your phone buzzes when a session needs you, and tapping the popup opens that question.
 - **Not now? Pick a time.** "Remind me later" puts a question away and brings it back with a popup.
-- **Decide in seconds.** One question at a time. The suggested answer and its reason stay at the bottom of the screen. The other answers,
-  your own words and "Remind me later" unfold under it, and the details are there if you want them.
-- **Say yes without opening the code.** A question about a change shows one line of facts under its summary: tests, size, what could go
+- **Decide in seconds.** One question at a time. Every answer is in view, the suggested one first with its reason, and
+  a box for your own words under them. "Remind me later" and the details are there if you want them.
+- **Say yes without opening the code.** A question about a change shows a small box of facts above the answers: tests, size, what could go
   wrong and how to undo it. Failed tests and any risk that is not low stand out. Anything the session did not check says so.
 - **See everything in one place.** Tasks is one list: what needs you, what's being worked on, what's waiting, what's done and the open
   sessions, for all your projects. Home, Tasks and Chat are in a bar at the bottom of a phone.
@@ -337,7 +337,7 @@ its answer, and `test/lanes.py` that Tasks opens with something on the screen, a
 `test/list.py` the list of tasks, `test/align.py` that edges, marks and rows line up, `test/tabs.py` the bar with Home, Tasks and Chat, `test/peek.py` the sheet over the list,
 `test/pictures.py` the Now and Proposed pictures, `test/boxes.py` that no page shows a key, and the Waiting list, and `test/take.py` Copy and Save.
 `test/toast.py` checks that nothing on the page moves for the note with Undo, and that it stays away once put away, and
-`test/bar.py` the answer bar at the bottom of a question.
+`test/answers.py` that a question shows every answer and the box for own words.
 `test/reads.py` counts the rows each page reads from storage (start its board with `--var COUNT_READS:1`): the free plan stops at 5 million a day.
 `test/budget.py` measures a whole day and fails when it would use a fifth of any free limit. `test/bell.py`, `test/paused.py` and
 `test/move.py` try the bell, a reached limit and a move. `test/server.py` installs the server for real in a Docker container.

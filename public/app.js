@@ -296,7 +296,7 @@ if (place) {
 
 // Pictures and videos open over the page: swipe or use the arrow keys to move, tap a picture to zoom.
 // Gathered at each opening: Chat gets new pictures while it is open.
-const gather = () => [...document.querySelectorAll("a.view")]
+const gather = () => [...document.querySelectorAll("a.view"), ...(document.querySelector("#rest")?.content.querySelectorAll("a.view") ?? [])]
   .sort((a, b) => !!b.dataset.kind - !!a.dataset.kind) // labelled ones first, so their copies under Details are the ones dropped
   .filter((a, n, all) => all.findIndex((b) => b.getAttribute("href") === a.getAttribute("href")) === n);
 let links = [], opened = 0;
@@ -355,7 +355,7 @@ function build() {
   document.body.append(viewer);
 }
 document.addEventListener("click", (e) => {
-  const a = e.target.closest("a.view");
+  const a = e.target.closest("a.view, a.more");
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
   links = gather();
   const n = links.findIndex((l) => l.getAttribute("href") === a.getAttribute("href"));
