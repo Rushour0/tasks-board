@@ -50,6 +50,10 @@ with sync_playwright() as p:
             small = s.locator("a, button, summary, textarea").evaluate_all("l => l.filter((e) => e.checkVisibility()).map((e) => [e.textContent.trim().slice(0, 20), e.getBoundingClientRect().height]).filter(([, h]) => h < 44)")
             check(f"{name}: everything to tap is at least 44 high", not small, small)
             if OUT: g.screenshot(path=f"{OUT}/peek-{w}.png")
+            long = "A long line about what changes and why it matters to the people who use it. " * 3
+            item("long", summary=long, title="Show the cooking time on every recipe card?", why="Most popular sites do."); go(g); open_(g, "long")
+            f = g.locator(".peek .alt>summary").bounding_box(); check(f"{name}: with a long text the answers stay whole on the screen", f["y"] + f["height"] <= h and g.locator(".peek .opt.pick").bounding_box()["y"] >= 0, f)
+            api("DELETE", "items/long"); go(g); open_(g, "q")
             g.keyboard.press("Escape"); check(f"{name}: Esc closes it", closed(g))
             check(f"{name}: focus is back on the row", g.evaluate("document.activeElement.getAttribute('href')") == "/t/q" and not g.evaluate("document.querySelector('main').inert"))
             open_(g, "q"); g.go_back(); check(f"{name}: the phone's Back closes it and stays on the list", closed(g) and g.url == BASE + "/all", g.url)
