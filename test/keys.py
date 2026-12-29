@@ -193,7 +193,9 @@ try:
         check("over an open picture only its own keys work", answer("q1") is None and here() == "/t/q1" and g.locator("dialog[open]").count() == 1, here())
         press("ArrowRight", wait=600); check("its arrows move the pictures, not the questions", here() == "/t/q1" and "2 of 2" in g.locator("dialog[open] .bar").inner_text(), here())
         press("Escape", wait=500); check("Esc closes the picture first", not g.locator("dialog[open]").count() and here() == "/t/q1", here())
-        go("/all"); g.locator(".lane .card[href='/t/q1']").tap(); g.wait_for_url("**/t/q1"); g.wait_for_timeout(150); press("Escape", wait=600)
+        go("/all"); g.locator(".lane .card[href='/t/q1']").tap(); g.locator(".peek.in").wait_for(); g.wait_for_timeout(150); press("Escape", wait=600)
+        check("over the list a row opens a sheet, and Esc closes only that", here() == "/all" and not g.locator(".peek").count(), here())
+        g.locator(".lane .card[href='/t/q1']").tap(); g.locator(".peek.in").wait_for(); g.locator(".peek .pk-head a").tap(); g.wait_for_url("**/t/q1"); g.wait_for_timeout(150); press("Escape", wait=600)
         check("then Esc is Back", here() == "/all", here())
 
         # digits

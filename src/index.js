@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge, peekFragment } from "./pages.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 
 const device = (agent) => (/iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer");
@@ -938,7 +938,11 @@ async function handle(request, env, ctx) {
       if (out.same) return new Response(null, { status: 204, headers: { ...SECURE, "x-seen": out.seen } });
       return html(marksList(marks([...out.open, ...out.done], out.machines)), 200, { "x-seen": out.seen });
     }
-    if (url.pathname === "/all") { const [open, done, machines] = await board.many([["list", 0], ["finished"], ["machines"]]); return html(allPage([...open, ...done], vapid, url.searchParams.get("project"), machines, { midnight: dayAt(0, 0, env) })); }
+    if (url.pathname === "/all") {
+      const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "", later = url.searchParams.get("later"); // answered or put off from the sheet
+      const [open, done, machines, sent] = await board.many([["list", 0], ["finished"], ["machines"], ["get", sentId]]), put = ID.test(later ?? "") ? open.find((i) => i.id === later && i.back) : null;
+      return html(allPage([...open, ...done], vapid, url.searchParams.get("project"), machines, { midnight: dayAt(0, 0, env), sent: sent ?? put }));
+    }
     if (url.pathname === "/") {
       const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "";
       const [seen, sent, all, machines, done] = await board.many([["watch", "marks"], ["get", sentId], ["list"], ["machines"], ["finished"]]), open = waitingIn(all);
@@ -958,14 +962,17 @@ async function handle(request, env, ctx) {
         const [now, all, machines] = await board.many([["get", item.id], ["list"], ["machines"]]);
         return html(itemPage(now, { open: waitingIn(all), all, machines, midnight: dayAt(0, 0, env), vapid, evening: wall(Date.now(), env).hour < 20, ...more }), status);
       };
+      // A form sent from the sheet over the list comes back to the list, to the same project.
+      const toList = (form, what) => go("/all?" + new URLSearchParams({ ...(form.get("project") && { project: String(form.get("project")) }), [what]: item.id }));
+      if (parts[2] === "peek" && request.method === "GET") return html(peekFragment(item, wall(Date.now(), env).hour < 20));
       if (parts[2] === "undo" && request.method === "POST") {
         return (await board.undo(item.id)) ? go("/t/" + item.id) : show({ error: "Too late to undo: the session already has this answer. Tell it in its chat." }, 409);
       }
       if (parts[2] === "later" && request.method === "POST") {
-        const until = laterFrom(await request.formData(), env);
+        const form = await request.formData(), until = laterFrom(form, env);
         if (until !== 0 && !(until > Date.now() && until < Date.now() + 366 * DAY)) return show({ error: "Pick a time that is still to come." }, 400);
         if (!(await board.snooze(item.id, until))) return show({ error: "This is no longer a question." }, 409);
-        return go(until ? "/?later=" + item.id : "/t/" + item.id);
+        return !until ? go("/t/" + item.id) : form.get("from") === "all" ? toList(form, "later") : go("/?later=" + item.id);
       }
       if (parts[2] === "answer" && request.method === "POST") {
         const form = await request.formData();
@@ -974,7 +981,7 @@ async function handle(request, env, ctx) {
         const note = String(form.get("note") ?? "").trim().slice(0, 5000), files = fids(form);
         if (choice === undefined || (!choice && !note && !files.length)) return show({ error: "Pick an answer or write one first." }, 400);
         const at = Math.max(0, (await board.waiting()).findIndex((i) => i.id === item.id));
-        const done = go(`/?sent=${item.id}&at=${at}`);
+        const done = form.get("from") === "all" ? toList(form, "sent") : go(`/?sent=${item.id}&at=${at}`);
         if (item.answer && item.answer.choice === choice && item.answer.note === note && String((item.answer.files ?? []).map((f) => f.id)) === String(files)) return done; // a double tap
         const res = await board.answer(item.id, Number(form.get("version")), choice, note, form.get("spoken") === "1", files);
         if (res.error === "missing") return show({ error: "A file did not arrive, so nothing was sent. Add it again.", note }, 409);

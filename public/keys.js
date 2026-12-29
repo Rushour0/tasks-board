@@ -12,7 +12,7 @@ const shown = (e) => {
   return r.width > 0 && middle > 0 && middle < innerWidth;
 };
 // What the up and down arrows move through.
-const rows = () => $$(".views a[href], main>.yes>a[href], main>a.yes-more, .lane .card, .lane .yes>a, .lane summary, .machines li>a, .machines summary, .check>summary, .check.bad a[href]").filter(shown);
+const rows = () => $$(".views a[href], main>.yes>a[href], main>a.yes-more, .lane .card, .lane .yes>a, .lane summary, .machines li>a, .machines summary, .check>summary, .check.bad a[href]").filter((e) => shown(e) && !e.closest("[inert]")); // the list under an open sheet does not move
 // Only the answers of a question: never the box for a typed yes, and never its Send button.
 const answers = () => $$("form.answer button.opt[name=choice]").slice(0, 6);
 // The box to write in, with its voice and file buttons: a message, or the person's own answer. Nothing here sends it.

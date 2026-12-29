@@ -17,7 +17,7 @@ function wordsOf(results) {
 const join = (...parts) => parts.map((p) => p.trim()).filter(Boolean).join(" ");
 
 // Works on a chat box and on the box under a question. Without speech in the browser the mic stays hidden and the box is only for typing.
-export function voice(form) {
+export function voice(form, signal) {
   const box = form.elements.text ?? form.elements.note, row = box.parentElement, mic = form.querySelector(".mic"), toss = form.querySelector(".toss"), line = form.querySelector(".say");
   // Each question keeps its own words, so they never turn up under another one.
   const answering = box.name === "note", key = "spoken:" + (answering ? new URL(form.action).pathname : form.elements.about?.value ?? ""), hint = box.placeholder;
@@ -135,9 +135,10 @@ export function voice(form) {
     if (!row.classList.contains("spoken")) return;
     if (box.value) store(box.value); else done();
   });
-  document.addEventListener("visibilitychange", () => { if (live && document.visibilityState === "hidden") stop(kept("Listening stopped when the screen went away.")); });
+  document.addEventListener("visibilitychange", () => { if (live && document.visibilityState === "hidden") stop(kept("Listening stopped when the screen went away.")); }, { signal });
 
-  addEventListener("pagehide", () => live && stop()); // leaving, or a swipe to the next question
+  addEventListener("pagehide", () => live && stop(), { signal }); // leaving, or a swipe to the next question
+  signal?.addEventListener("abort", () => { if (live || now) { drop(); rest(); } }); // the box is taken away
 
   let left = "";
   try { left = localStorage.getItem(key) ?? ""; } catch {}

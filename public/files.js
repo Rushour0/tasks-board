@@ -162,7 +162,7 @@ export function drawFiles(files, alone) {
 }
 
 // The files waiting on a box: the row above it, the button, dropping and pasting. "held" gives the ids that already left with a message.
-export function tray(form, say, held, after) {
+export function tray(form, say, held, after, signal) {
   const row = form.querySelector(".tray"), clip = form.querySelector(".clip"), pick = form.querySelector(".pick-file"), box = form.elements.text ?? form.elements.note;
   // The same key as voice.js, so files stay with their own task.
   const key = box.name === "note" ? new URL(form.action).pathname : form.elements.about?.value ?? "";
@@ -252,25 +252,26 @@ export function tray(form, say, held, after) {
     clearTimeout(timer);
     timer = setTimeout(hide, 1500); // a drag that ended without saying so
   };
-  addEventListener("dragstart", () => (inside = true));
-  addEventListener("dragend", () => (inside = false));
-  addEventListener("dragenter", over);
-  addEventListener("dragover", over);
-  addEventListener("dragleave", (e) => e.relatedTarget || hide()); // only leaving the window, not moving over a child
+  addEventListener("dragstart", () => (inside = true), { signal });
+  addEventListener("dragend", () => (inside = false), { signal });
+  addEventListener("dragenter", over, { signal });
+  addEventListener("dragover", over, { signal });
+  addEventListener("dragleave", (e) => e.relatedTarget || hide(), { signal });
+  signal?.addEventListener("abort", hide); // only leaving the window, not moving over a child
   // On the document, so it comes before the page's own keys (keys.js, on the window): then Escape takes away the hint and does not go Back.
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && hint.isConnected) { e.preventDefault(); hide(); } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && hint.isConnected) { e.preventDefault(); hide(); } }, { signal });
   addEventListener("drop", (e) => {
     hide();
     if (!files(e)) return;
     e.preventDefault(); // never open the file in place of the page
     add([...e.dataTransfer.files]);
-  });
+  }, { signal });
   addEventListener("paste", (e) => {
     const data = e.clipboardData;
     if (!data?.files.length || data.getData("text/plain")) return; // words win
     e.preventDefault();
     add([...data.files]);
-  });
+  }, { signal });
 
   return {
     add,

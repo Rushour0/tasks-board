@@ -132,6 +132,15 @@ body:has(.tabbar) main .talk{bottom:var(--tb);padding-bottom:10px}
 .tabbar{transition:visibility 0s .25s}body:has(.tabbar){transition:--tb .01s .25s}
 body:has(textarea:focus,.word:focus){--tb:0px;transition:none}body:has(textarea:focus,.word:focus) .tabbar{visibility:hidden;transition:none}
 }
+/* The sheet over the list (peek.js): from the bottom on a phone, a panel beside the list on a wide screen. */
+html.peeking{overflow:hidden}.scrim{position:fixed;inset:0;z-index:10;background:rgb(0 0 0/.55);opacity:0;transition:opacity .22s ease-out}.scrim.in{opacity:1}
+.peek{position:fixed;z-index:11;left:0;right:0;bottom:0;display:flex;flex-direction:column;max-width:600px;max-height:92dvh;margin-inline:auto;border-radius:var(--r-l) var(--r-l) 0 0;background:var(--bg);box-shadow:0 -6px 30px rgb(0 0 0/.3);translate:0 100%;transition:translate .22s ease-out}.peek.in{translate:0 0}.peek:focus{outline:0}
+.pk-grab{flex:none;height:20px;touch-action:none}.pk-grab::before{content:"";display:block;width:36px;height:5px;margin:8px auto 0;border-radius:var(--r-xs);background:var(--line)}
+.pk-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 20px;touch-action:none}.pk-head .proj{margin:0;padding:0}.pk-head a{display:flex;align-items:center;justify-content:flex-end;min-width:44px;min-height:44px;color:var(--go);font-weight:600;text-decoration:none}
+.pk-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 20px 8px}.pk-body h2{margin:4px 0 8px;font:650 23px/1.25 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;text-wrap:balance}
+.pk-foot{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 20px}.pk-foot>.abar{position:static;margin:0 -20px;padding-inline:20px;box-shadow:none}.pk-foot form.talk{margin:0;padding:8px 0 max(14px,env(safe-area-inset-bottom))}.pk-foot>.words{font-weight:600}.pk-foot>a.opt{display:block;margin-bottom:max(14px,env(safe-area-inset-bottom));text-align:center;text-decoration:none}
+@media (min-width:1100px){.scrim{display:none}html.peeking{overflow:auto}.peek{left:auto;top:16px;right:max(20px,calc(50vw - 610px));bottom:16px;width:min(520px,calc(100vw - 750px));max-height:none;margin:0;border:1px solid var(--line);border-radius:var(--r-l);box-shadow:none;translate:24px 0;opacity:0;transition:translate .22s ease-out,opacity .22s ease-out}.peek.in{translate:0 0;opacity:1}.pk-grab{display:none}.pk-head{padding-top:8px}.card.peeked{background:var(--soft)}}
+@media (prefers-reduced-motion:reduce){.peek,.scrim{transition:none}}
 /* Always in view at the bottom of the screen. It keeps its own room on the page, so it covers nothing, and opens upwards. */
 .right{display:flex;gap:18px;white-space:nowrap}nav .go{gap:6px;color:var(--go);font-weight:600}.nextq{margin-top:12px;min-height:50px;text-align:center;text-decoration:none}
 .wide main{max-width:700px;margin-left:max(0px,calc(50vw - 610px))}
@@ -434,10 +443,19 @@ function sessionRows(machines, items) {
   return `<section class="machines">${heading("Sessions", `${open} open`)}${machines.map((m) => `<section${m.online ? "" : ' class="asleep"'}><h3>${esc(m.name)}<small>${m.online ? `Online, updated ${ago(m.seen)}` : `Asleep or offline. This is from ${ago(m.seen)}.`}</small></h3>
 <ul>${m.assistant ? line("chat", `<strong>${ASSISTANT}</strong><span>${m.assistant}</span>`, "/chat") : ""}${m.sessions.toSorted((a, b) => b.busy - a.busy || b.started - a.started).map((s) => row(s, m)).join("")}</ul>${m.assistant || m.sessions.length ? "" : `<p class="none">No open sessions.</p>`}${m.ended.length ? fold("Started from Chat, now closed", `<ul>${m.ended.map((s) => line("done", `<strong>${esc(s.name)}</strong><span>Closed ${ago(s.ended)}</span>`)).join("")}</ul>`) : ""}</section>`).join("")}</section>`;
 }
-export function allPage(items, vapid, only, machines = [], { midnight = 0 } = {}) {
+// The task in the sheet over the list: what the page shows first, and the same forms. What waits for a typed yes has no button here.
+export function peekFragment(i, evening = true) {
+  const asking = i.state === "review", deciding = asking || needsYes(i);
+  const foot = needsYes(i) ? `<p class="words">${esc(i.yes)}</p><a class="opt" href="/t/${i.id}">Open</a>` : asking && !i.back ? answerBar(i, { arrived: true, evening })
+    : asking ? `<p class="muted">This comes back ${esc(i.back)}.</p>` : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
+  return `<div class="pk-head">${project(i.project, asking ? " asks" : "") || "<span></span>"}<a href="/t/${i.id}">Open</a></div>
+<div class="pk-body"><h2 id="pk-title">${esc(i.title || i.id)}</h2>${i.answer ? answerCard(i) : asking ? "" : `<p>${status(i)}</p>`}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${deciding ? factsLine(i.facts) : ""}${pictures(i, asking)}</div>
+<div class="pk-foot">${foot}</div>`;
+}
+export function allPage(items, vapid, only, machines = [], { midnight = 0, sent = null } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
-  return page("Everything", nav("", vapid, true, machines, checksLine(machines), { here: "/all", needs: needsCount(items) }) + `<h1 class="sr">Tasks</h1><div class="calm">${taskList(items, running(items, machines), only, midnight, isOff(machines))}${only ? "" : sessionRows(machines, items)}</div>`, { count: needsCount(items), wide: true });
+  return page("Everything", nav("", vapid, true, machines, checksLine(machines), { here: "/all", needs: needsCount(items) }) + toast(sent) + `<h1 class="sr">Tasks</h1><div class="calm">${taskList(items, running(items, machines), only, midnight, isOff(machines))}${only ? "" : sessionRows(machines, items)}</div>`, { count: needsCount(items), wide: true });
 }
 const isOff = (machines) => machines.length > 0 && !machines.some((m) => m.online);
 // What is running now: the busy sessions, each with its newest task. A task can say Working long after its session stopped, so the
