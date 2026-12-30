@@ -73,6 +73,7 @@ with sync_playwright() as p:
             t, s = g.locator(".toast").bounding_box(), g.locator(".peek").bounding_box()
             check(f"{name}: Undo is in view and lies on nothing of the next task", "Sent: Blue" in g.locator(".toast").inner_text() and g.locator(".toast form button").evaluate("e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e }")
                   and (t["y"] + t["height"] <= s["y"] or t["x"] + t["width"] <= s["x"]) and t["x"] >= 0, (t, s))
+            if w > 700: check(f"{name}: and not on the tabs", t["y"] > 100, t)
             if OUT: g.screenshot(path=f"{OUT}/next-{w}.png")
             g.locator(".peek .opt[name=choice]").last.click(); turns(g, f"Task {asks[2]}"); g.wait_for_timeout(700)
             check(f"{name}: one note at a time, for the task just finished", g.locator(".toast").count() == 1 and "Sent: Red" in g.locator(".toast").inner_text())
