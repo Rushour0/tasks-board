@@ -1,0 +1,39 @@
+# Everything it can do
+
+- **Stop checking on Claude.** Your phone buzzes when a session needs you, and tapping the popup opens that question.
+- **Not now? Pick a time.** "Remind me later" puts a question away and brings it back with a popup.
+- **Review code from your phone.** A code review a session writes gets its own page: the verdict, the comments worst first, the
+  code folded. Change a comment or leave it out, tap the button and type yes to the exact words. The session posts what you saw. A switch also has it noted on the
+  ticket, if the review names one.
+- **See who owes a reply.** Tasks lists who waits for you and who you wait for, the longest first. When a reply has waited a
+  working day, one popup at 10:00 says who. Weekends and your days off do not count. Tap "Got a reply" and it is gone; nothing is sent from there.
+- **Decide in seconds.** One question at a time. Every answer is in view, the suggested one first with its reason, and
+  a box for your own words under them. "Remind me later" and the details are there if you want them.
+- **Say yes without opening the code.** A question about a change shows a small box of facts above the answers: tests, size, what could go
+  wrong and how to undo it. Failed tests and any risk that is not low stand out. Anything the session did not check says so.
+- **Decide without knowing the work.** A question with more than one way comes short or full, and one switch at the top is remembered.
+  Short shows under each answer what you get and what it costs. Full adds the problem with a real example, what gets built, why there are two
+  ways and when to pick each. A session cannot send such a question without that plan: `review ask --plan-file`, see `review --help`.
+  Small looks (`--small`), releases and code reviews need none.
+- **See everything in one place.** Tasks is one list: what needs you, what's being worked on, what's waiting, what's done and the open
+  sessions, for all your projects. Home, Tasks and Chat are in a bar at the bottom of a phone, at the
+  same place on every page. On a laptop they are at the top, and every page keeps to one column under them.
+- **Answer without leaving the list.** A tap on a row opens the task over the list, on a laptop beside it. What waits for a typed yes
+  can only be opened from there.
+- **Compare before you choose.** When a question shows how something looks now and how it could look, the two
+  pictures stand side by side. Tap one to see it full screen.
+- **Start work from anywhere.** Type in Chat and Claude on your laptop picks it up. A tapped answer starts the work too, even when
+  the session that asked has ended. This is off until you turn it on.
+- **Say it.** Tap the mic on the empty home page, in Chat or under a question and talk, also about several things at once. You see the words, can change
+  them, and send them with one tap. Chat has to be on for Claude to pick them up.
+- **Show it.** Send pictures, videos, PDFs and text files in Chat or with an answer, 25 MB each at most. Claude on your laptop gets them.
+- **Send and carry on.** Your message shows the moment you send it. If the connection drops, it stays there with one tap to try again.
+- **Reply to one message.** Swipe a message in Chat to the right. On a computer, double-click it or press the up arrow in the empty box.
+- **Use the keyboard.** 1 to 6 answer a question, the arrows move, / goes to the text box, v starts and stops the voice, u adds a file, h, e and c open Home,
+  Tasks and Chat. ? lists them all.
+- **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
+  project at a time, or for every session with its latest note. At the end of Tasks is a list of the open Claude sessions on your laptop (with Chat on).
+- **Know that your loops still run.** One line says your checks are on time, or how many need a look (with Chat on).
+- **See how much Claude usage is left.** Home, Tasks and Chat show it at the top for each account. Tap it for every limit and when it is full again (with Chat on).
+
+[Back to the README](../README.md)

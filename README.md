@@ -1,89 +1,29 @@
 # Task board for Claude Code
 
-Your Claude sessions stop and ask you things while you're away from the laptop. This puts every question on one quiet page
-on your phone, so you can answer with a tap and the work carries on.
+**Answer Claude from your phone, so it keeps working while you're away.**
 
 <img src="docs/demo.gif" width="320" alt="A question arrives, one tap answers it, a swipe moves to the next one, and a chat message starts new work">
 
-*Made-up tasks.* [Watch the 43-second video](docs/demo.mp4) for a walk through each step.
+*Made-up tasks.* [Watch the 43-second video](docs/demo.mp4).
 
-## What's new
-
-### 1.2.0, 30 Dec 2026: updates
-
-When a newer version is out, Tasks says so in its top row. Its page shows what is new, with one Update button and Not now.
-It never installs by itself. If a step or the last check fails, the version you had comes back.
-
-- **Get it** (older copies, once by hand): `cd ~/tasks-board && git pull && python3 setup.py`. On your own server also `bin/server update`.
-- **What looking sends:** nothing about you or your board. Once a day your laptop asks the repository you cloned for its tags (`git ls-remote`).
-- **Turn it off:** add `"updates": false` to `~/.config/review-board/config.json` and run `python3 setup.py`.
-- **No button?** It needs Chat started by `setup.py` and a copy without changes of your own. The page then shows the line to type.
-  On your own server it also needs `sudo` without a password.
-
-### 1.1.0, 30 Dec 2026: Auto learning
-
-Tell the Chat assistant "always" or "never", or correct it twice, and it keeps a short rule about tone, length, look or order of work.
-You see "Noted" under the reply, with Undo. All rules are on one page, the last row of Tasks, where you can change, add or delete them.
-
-<img src="docs/learned.png" width="320" alt="The Auto learning page: one rule to keep or not, three learned rules with the words they came from, and one written by hand">
-
-*Made-up rules.*
-
-- **Get it:** `cd ~/tasks-board && git pull && python3 setup.py`. On your own server: `git pull && bin/server update`, then `python3 setup.py` so the
-  Chat assistant restarts.
-- **Turn it off:** add `"learn": false` to `~/.config/review-board/config.json` and run `python3 setup.py`.
-- **Where the rules are:** in `~/.config/review-board/learned.json` on your laptop (the version before it in `learned.before.json`), and a copy on
-  your own board, with the list lines of your `assistant.md`. Code never writes `assistant.md`.
-
-A rule is kept only when the words it came from are in what you typed. From a spoken message it waits for your Keep. Code refuses rules
-that mention things like pushes, deploys, mail, deletes, permissions, keys or limits, in English words, and it refuses some harmless ones too.
-`python3 agent/learn.py --count` shows how often you had to correct it twice, per 100 typed messages, week by week.
-
-### 1.0.0, 30 Dec 2026
-
-Reply lists with one reminder a working day, days off, a page for code reviews, and a Chat assistant that writes shorter.
-
-## What it helps you with
-
-- **Stop checking on Claude.** Your phone buzzes when a session needs you, and tapping the popup opens that question.
-- **Not now? Pick a time.** "Remind me later" puts a question away and brings it back with a popup.
-- **Review code from your phone.** A code review a session writes gets its own page: the verdict, the comments worst first, the
-  code folded. Change a comment or leave it out, tap the button and type yes to the exact words. The session posts what you saw. A switch also has it noted on the
-  ticket, if the review names one.
-- **See who owes a reply.** Tasks lists who waits for you and who you wait for, the longest first. When a reply has waited a
-  working day, one popup at 10:00 says who. Weekends and your days off do not count. Tap "Got a reply" and it is gone; nothing is sent from there.
-- **Decide in seconds.** One question at a time. Every answer is in view, the suggested one first with its reason, and
-  a box for your own words under them. "Remind me later" and the details are there if you want them.
-- **Say yes without opening the code.** A question about a change shows a small box of facts above the answers: tests, size, what could go
-  wrong and how to undo it. Failed tests and any risk that is not low stand out. Anything the session did not check says so.
-- **Decide without knowing the work.** A question with more than one way comes short or full, and one switch at the top is remembered.
-  Short shows under each answer what you get and what it costs. Full adds the problem with a real example, what gets built, why there are two
-  ways and when to pick each. A session cannot send such a question without that plan: `review ask --plan-file`, see `review --help`.
-  Small looks (`--small`), releases and code reviews need none.
-- **See everything in one place.** Tasks is one list: what needs you, what's being worked on, what's waiting, what's done and the open
-  sessions, for all your projects. Home, Tasks and Chat are in a bar at the bottom of a phone, at the
-  same place on every page. On a laptop they are at the top, and every page keeps to one column under them.
-- **Answer without leaving the list.** A tap on a row opens the task over the list, on a laptop beside it. What waits for a typed yes
-  can only be opened from there.
-- **Compare before you choose.** When a question shows how something looks now and how it could look, the two
-  pictures stand side by side. Tap one to see it full screen.
-- **Start work from anywhere.** Type in Chat and Claude on your laptop picks it up. A tapped answer starts the work too, even when
-  the session that asked has ended. This is off until you turn it on.
-- **Say it.** Tap the mic on the empty home page, in Chat or under a question and talk, also about several things at once. You see the words, can change
-  them, and send them with one tap. Chat has to be on for Claude to pick them up.
-- **Show it.** Send pictures, videos, PDFs and text files in Chat or with an answer, 25 MB each at most. Claude on your laptop gets them.
-- **Send and carry on.** Your message shows the moment you send it. If the connection drops, it stays there with one tap to try again.
-- **Reply to one message.** Swipe a message in Chat to the right. On a computer, double-click it or press the up arrow in the empty box.
-- **Use the keyboard.** 1 to 6 answer a question, the arrows move, / goes to the text box, v starts and stops the voice, u adds a file, h, e and c open Home,
-  Tasks and Chat. ? lists them all.
-- **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
-  project at a time, or for every session with its latest note. At the end of Tasks is a list of the open Claude sessions on your laptop (with Chat on).
-- **Know that your loops still run.** One line says your checks are on time, or how many need a look (with Chat on).
-- **See how much Claude usage is left.** Home, Tasks and Chat show it at the top for each account. Tap it for every limit and when it is full again (with Chat on).
+- **Get a popup** when a Claude session needs you.
+- **Answer with one tap.** The suggested answer comes first, with the reason.
+- **See all your work** in one list: what needs you, what is running, what is done.
+- **Start new work** by typing or talking. Chat is off until you turn it on.
+- **Stay in control.** Claude is told to wait for your typed yes before a release, a mail or a delete.
+- **It's yours.** It runs on your own free Cloudflare account or your own server.
 
 | One question | Tasks | Chat |
 |---|---|---|
 | <img src="docs/question.png" width="240" alt="A question with a suggested answer"> | <img src="docs/board.png" width="240" alt="One list of what needs you, what is being worked on, what waits and what is done"> | <img src="docs/chat.png" width="240" alt="A chat message that started new work"> |
+
+[Everything it can do](docs/features.md)
+
+## What's new
+
+### 1.2.0, updates
+
+The board tells you about a new version, and one press puts it in. [All versions](docs/changes.md)
 
 ## Install
 
@@ -107,20 +47,21 @@ Open Claude Code in any folder and paste this:
 ```text
 Set up my own task board from https://github.com/Rushour0/tasks-board
 
-1. Clone it to ~/tasks-board, then read README.md and setup.py. Tell me in a few plain lines what it changes in my Claude
-   settings, which keys it makes, and what it puts online. Ask for my first name, and wait for my OK.
-2. Leave Chat off unless I say yes. If I ask, explain that it lets my phone start work on this laptop, and that anyone with my
-   sign-in link could do the same.
-3. Ask if I want the "save usage" rules, and tell me what they say. Ask where it should run: on Cloudflare (free, suggest this) or
-   on a Linux server I already have. Never create or resize a server for me. Then run, with yes or no for my answer:
-   python3 setup.py --owner "<my name>" --chat no --save-usage yes --where cloudflare
-   For my own server, use --where server --ssh <my ssh host> instead, with --domain <address> if I have one, and let me run it in my
-   own terminal: it prints an address where I have to sign in.
-   It can take a few minutes. If Cloudflare opens in my browser, I will sign in myself.
-4. Never open, print or send the files in ~/.config/review-board, and never show my sign-in link. When the setup is done, tell me
-   to run this in my own terminal and scan the code with my phone:
+1. Clone it to ~/tasks-board and read README.md and setup.py. Tell me in a few plain lines what it changes in my Claude
+   settings, which keys it makes and what it puts online.
+2. Then ask me these four things at once, and wait for my answers:
+   - My first name.
+   - Where it runs: Cloudflare (free, suggest this) or a Linux server I already have. Never create or resize a server for me.
+   - Chat, yes or no. Suggest no. It lets my phone start work on this laptop, and so could anyone who has my sign-in link.
+   - The "save usage" rules, yes or no. Tell me what they say.
+3. Run it with my answers. It can take a few minutes. If Cloudflare opens in my browser, I sign in myself.
+   python3 setup.py --owner "<my name>" --chat <yes or no> --save-usage <yes or no> --where cloudflare
+   For my own server, use --where server --ssh <my ssh host>, with --domain <address> if I have one, and let me run it in my own
+   terminal: it prints an address where I have to sign in.
+4. Tell me to run this in my own terminal and scan the code with my phone, then add the page to my home screen and tap Notify me:
    python3 ~/tasks-board/setup.py --link
-5. Put one short test question on my board with ~/tasks-board/bin/review ask, so I can see it work.
+   Never open, print or send the files in ~/.config/review-board, and never show my sign-in link.
+5. When I say my phone is ready, put one short test question on my board with ~/tasks-board/bin/review ask.
 
 If a step fails, show me the error and look in "If something goes wrong" in the README. Don't work around it.
 ```
@@ -296,7 +237,7 @@ session is the id of a task on your board.
 
 - Sessions post with one key and you answer with another. The command sessions use has no way to answer for you.
 - An answer waits 8 seconds before a session sees it, so a wrong tap can be undone.
-- Pushes, deploys, sent mail and deletes still need your yes in chat.
+- Claude is told that pushes, deploys, sent mail and deletes need your typed yes.
 - Never put secrets or customer data on the board. The command blocks common key formats, and nothing catches everything.
 
 ## Files you send
@@ -340,7 +281,7 @@ It is off unless you say yes. It works only while the laptop is on and online. O
   Add `"calendar": "<name of a shared calendar of days off>"` and it also looks who is away: no popup on your own days off, and "Off until" on the row of a colleague.
   It needs the Google Calendar connector and can only list calendars and events.
 - Settings: `~/.config/review-board/config.json`. Run `python3 setup.py` again after a change.
-- Your own rules for the Chat assistant: `~/.config/review-board/assistant.md`. What it learned by itself: [Auto learning](#30-dec-2026-auto-learning).
+- Your own rules for the Chat assistant: `~/.config/review-board/assistant.md`. What it learned by itself: [Auto learning](docs/changes.md).
 - Keep the laptop awake on battery too, for Chat: add `"awake_on_battery": true` to the settings and run the setup again. It uses more
   battery, and closing the lid still puts the laptop to sleep.
 - A second Claude account for some folders: add `"accounts": {"~/work": "~/.claude-work"}` to the settings. The setup writes its
