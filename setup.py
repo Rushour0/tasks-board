@@ -14,7 +14,7 @@ PLIST = H / "Library/LaunchAgents/com.tasks-board.agent.plist"
 START, END = "<!-- tasks-board:start -->", "<!-- tasks-board:end -->"
 LOOK = {"cloudflare": 15, "server": 4}  # seconds between looks for news: a server of your own has no daily limit
 BOARD = "sudo python3 -B /opt/tasks-board/current/server/board.py"
-NO_SERVER = 'This setup does not create a server. Get a small Linux server you can reach with ssh and read "Your own server" in README.md.'
+NO_SERVER = 'This setup does not create a server. Get a small Linux server you can reach with ssh and read "Your own server" in docs/guide.md.'
 HOOK = f'python3 "{HERE}/hooks/review-link.py"'
 RULES = """{start}
 ## Task board (every session)

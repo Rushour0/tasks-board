@@ -1,7 +1,7 @@
 """Versions and updates on the laptop: agent/updates.py alone, against made-up git repositories in a temporary folder, with a pretend board
 and pretend setup.py, bin/server, npm and ssh. Nothing real is run or reached.
 Usage: python3 test/updates.py   (about a minute)"""
-import json, os, plistlib, shutil, subprocess, sys, tempfile, threading, time
+import json, os, plistlib, re, shutil, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -364,9 +364,8 @@ i = updates.Install(w.copy, "1.3.0", w.new["1.3.0"])
 check("a long reason is cut, a key inside it first", len(i.clean("x" * 500)) == 200 and i.clean("a" * 190 + " " + PUB + " tail").count("made") == 0 and i.clean("open https://example.org/login/abc now") == "open https://example.org/login/[hidden] now")
 
 # --- the number
-readme = (HERE / "README.md").read_text().split("## What's new", 1)[1]
-newest = next(line for line in readme.splitlines() if line.startswith("### ")).split()[1].rstrip(",")
-check("README's newest \"What's new\" has the number of package.json", newest == updates.version_of(HERE), (newest, updates.version_of(HERE)))
+readme = (HERE / "README.md").read_text()
+check("the README keeps no version notes: those are in the tags", "What's new" not in readme and not re.search(r"^#+ \d+\.\d+\.\d+", readme, re.M))
 
 web.shutdown()
 shutil.rmtree(TOP, ignore_errors=True)
