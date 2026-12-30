@@ -14,6 +14,10 @@ STATE, MINE = CONF / "replies.json", "Daily read"  # MINE: the session name on t
 MOST, DAYS, LIMIT, DAY = 20, 30, 600, 86400_000
 TOOLS = "mcp__claude_ai_Gmail__search_threads,mcp__claude_ai_Gmail__get_thread"
 CALENDAR = "mcp__claude_ai_Google_Calendar__list_calendars,mcp__claude_ai_Google_Calendar__list_events"
+# Every other built-in tool, off by name. "dontAsk" alone still lets a Claude read files in its folder and run harmless commands, and an
+# allow-list (--tools) was tried on 31 December 2026 with version 2.1.358: the mail tools never load with it.
+OFF = ("Bash", "Read", "Glob", "Grep", "Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Task", "Agent", "SendMessage", "Skill", "CronCreate", "CronDelete", "CronList", "EnterWorktree",
+       "ExitWorktree", "ListAgents", "Monitor", "PushNotification", "RemoteTrigger", "SavePlugin", "ScheduleWakeup", "Workflow", "TaskStop", "McpTaskCheck")
 QUERY = """query($mine:String!,$asked:String!){mine:search(query:$mine,type:ISSUE,first:30){nodes{...p}} asked:search(query:$asked,type:ISSUE,first:30){nodes{...p}} viewer{login}}
 fragment p on PullRequest{number title createdAt repository{name} author{__typename login ...on User{name}} reviewRequests(first:5){nodes{requestedReviewer{__typename ...on User{login name}}}}
 timelineItems(last:20,itemTypes:REVIEW_REQUESTED_EVENT){nodes{...on ReviewRequestedEvent{createdAt requestedReviewer{...on User{login}}}}}}"""
@@ -87,6 +91,7 @@ def pulls(run=subprocess.run):
 def ask(claude, env, folder, tools, text, run):
     """One question to a Claude that has these reading tools and nothing else. Its JSON, or an error."""
     cmd = [claude, "-p", "--output-format", "json", "--model", "sonnet", "--permission-mode", "dontAsk", "--setting-sources", "", "--allowedTools", tools, "--no-session-persistence"]
+    cmd += ["--disallowedTools", ",".join(t for t in OFF if t not in tools.split(","))]
     e = json.loads(run(cmd, input=text, capture_output=True, text=True, timeout=LIMIT, cwd=folder, env=env).stdout)
     if e.get("is_error"):
         raise ValueError("no answer")

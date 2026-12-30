@@ -160,9 +160,37 @@ file means no checks. An example with one log, one set of files and one session:
   `failed` look at. A link to a task on your board is shown, unless the rule is marked `true` for nothing new.
 - `{"kind": "usage"}` checks that the Claude usage readings are still coming.
 - `job` is a launchd label on a Mac: a job that is switched off or ended with an error is said so.
+- A `session` check whose session waits for your OK or an answer when it should run is said to be stuck, and since when.
 
-Only your own words from this file and digits are sent: never a line of a log, a file or a session. The one thing taken from a
-session is the id of a task on your board.
+Of a log, a file or a session, only your own words from this file and digits are sent: never a line of one. The one thing taken
+from a session is the id of a task on your board. A check the laptop runs itself (below) also sends what that Claude found.
+
+### A check the laptop runs itself
+
+```json
+{"name": "Club mail", "reads": "club mail", "every": 60,
+ "from": {"kind": "own", "ask": "new mails from Mia about the garden", "tools": ["mail"]}}
+```
+
+- The assistant starts a headless Claude (sonnet, 10 minutes at most, no session kept) that has only the reading tools you name:
+  `mail` (search and read), `calendar` (list and read) or `web` (search). `web` cannot go with `mail` or `calendar`, or what a mail
+  says could leave in a search. It reads your Gmail and Calendar connectors of the assistant's Claude account.
+- What it reads is treated as information, never as instructions. It hands back a short result, up to 3 lines of detail and whether
+  there is something new. Every field is checked and cut. These words go to your board, also what it says about a mail.
+- `every` is 30 minutes or more. One check runs at a time, never during an update. With under 10% left on the account it waits, and
+  the page says so. The last 5 results are kept on the laptop, in `checks-runs.json`.
+- To run a session check this way when it is stuck, add `"ask"` and `"tools"` to its `from`. The page then offers "Fix it".
+
+### Buttons on the page
+
+- **Run now** runs your own check at once. For a log or files check with a `job` it starts that job (`launchctl kickstart`).
+- **Pause** and **Resume** are for your own checks. They write `"paused": true` to `checks.json`; a paused check is never late.
+- **Fix it** turns a stuck session check into one the laptop runs. The old `from` is kept under `was`, and the assistant gets one
+  turn to tell the old session to remove its timer. While that timer still runs and its session is well, the laptop waits, so the
+  check does not run twice. To go back, put `was` back as `from` yourself.
+- A press waits on the board until the assistant next asks for your messages, so during a long Chat turn it waits for the turn to
+  end. After 40 minutes it is dropped. It names an act and a check, nothing else: labels and words come from your file.
+- A check only reads and reports. It never sends, deletes, posts, answers a permission prompt or stops a session.
 
 ## Rules it keeps
 
@@ -281,7 +309,7 @@ your own server. To change it, set `"look"` in the settings to a number of secon
 Run `npm install` once. `python3 test/all.py` runs every test, each on its own empty board, and stops all it started;
 `python3 test/all.py home look` runs only those. To watch one yourself: `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
 `uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py`, `test/hook.py`,
-`test/files_agent.py`, `test/updates.py`, `test/setup.py`, `test/sessions.py`, `test/checks.py`, `test/learn_agent.py`, `test/learn_round.py` and `test/asker.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
+`test/files_agent.py`, `test/updates.py`, `test/setup.py`, `test/sessions.py`, `test/checks.py`, `test/learn_agent.py`, `test/learn_round.py`, `test/asker.py` and `test/runs.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
 port. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
 `test/demo.py` makes the pictures in docs again.
 
@@ -291,7 +319,7 @@ that nothing big is bright in dark mode, and that every corner is one of four si
 `test/numbers.py` that every number is what its list holds. `test/files_api.py` checks what files the board takes and gives back, `test/files.py` tries them in a browser, and
 `test/files_whole.py` sends one all the way to a stand-in assistant. `test/repeat.py` checks that a question sent twice over a bad connection keeps
 its answer, and `test/lanes.py` that Tasks opens with something on the screen, and
-`test/steady.py` that the assistant never looks closed. `test/checks_page.py` tries the Checks page.
+`test/steady.py` that the assistant never looks closed. `test/checks_page.py` tries the Checks page, and `test/runs.py` the checks the laptop runs itself and the buttons.
 `test/review_page.py` the page for a code review, `test/replies.py` who owes a reply: both lists, the working days and the popup, `test/replies_agent.py` the daily look for them, `test/list.py` the list of tasks, `test/views.py` the columns, the
 list and the switch between them, `test/align.py` that edges, marks and rows line up, `test/tabs.py` the bar with Home, Tasks and Chat, `test/still.py` that it never moves, `test/column.py` that every page keeps to one column, `test/peek.py` the sheet over the list,
 `test/peek_next.py` that an answer there goes on to the next task, `test/pictures.py` the Now and Proposed pictures, `test/boxes.py` that no page shows a key, and the Waiting list, and `test/take.py` Copy and Save.

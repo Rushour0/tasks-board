@@ -189,6 +189,46 @@ fresh(); add("sid-w", *made(), fire(-50), says("4 new order"), END, folder=".cla
 opened("sid-none", os.getpid()); opened("sid-w", folder=".claude-work", startedAt=1)
 r = one(MAIL); check("of two with that name, the one with our timer, in either account", r["found"] == "4 new orders", r)
 
+# A timer that is replaced is not a timer that was removed
+def cron(name, inp, s, use="t7"): return {"type": "assistant", "timestamp": at(s), "message": {"content": [{"type": "tool_use", "id": use, "name": name, "input": inp}]}}
+gone = lambda s, tid="6eddf589": cron("CronDelete", {"id": tid}, s)
+fresh(*made(), fire(-900), says("1 new order"), END, gone(-10)); c = C.Checks(); r = one(MAIL, c)
+check("just removed: a new one may be coming, so nothing is said", not r["problem"] and r["next"] and r["ran"], r)
+add("sid-one", *made("aa11", -5, use="t2")); check("replaced: still nothing", not one(MAIL, c)["problem"])
+fresh(*made(), cron("CronCreate", {"prompt": PROMPT}, -8, use="t2"), gone(-6)); r = one(MAIL)
+check("made before the old one went, its answer still to come: nothing said", not r["problem"] and r["next"], r)
+fresh(*made(s=-60), gone(-20)); r = one(MAIL); check("also before it ever ran", not r["problem"], r)
+fresh(*made(), fire(-900), says("1 new order"), END, gone(-600)); check("not replaced after some minutes: removed", one(MAIL)["problem"] == "Its timer was removed")
+
+# A session that waits for the person
+WAIT = {"status": "waiting", "waitingFor": "permission prompt"}
+fresh(*made(), fire(-7000), says("1 new order"), END, **WAIT, statusUpdatedAt=ms(-1800)); r = one(MAIL)
+check("due, not run, waiting for an OK: that is the reason, and since when", r["problem"] == "Its session waits for an OK" and abs(r["since"] - ms(-1800)) < 2000, r)
+fresh(*made(), fire(-7000), says("1 new order"), END, status="waiting", waitingFor="input needed", updatedAt=ms(-60)); r = one(MAIL)
+check("another reason to wait", r["problem"] == "Its session waits for an answer" and abs(r["since"] - ms(-60)) < 2000, r)
+fresh(*made(), fire(-900), says("1 new order"), END, **WAIT); r = one(MAIL)
+check("waiting between two runs is fine", not r["problem"] and not r["since"], r)
+fresh(*made(), fire(-30), says("Reading"), **WAIT); c = C.Checks(); r = one(MAIL, c)
+check("a run under way that waits is stuck", r["problem"] == "Its session waits for an OK" and abs(r["since"] - ms()) < 3000, r)
+first = r["since"]; time.sleep(1.1)
+check("with no time in the file: since this program first saw it, also after a restart", one(MAIL, c)["since"] == first and one(MAIL)["since"] == first, (first, one(MAIL)["since"]))
+opened("sid-one"); one(MAIL); time.sleep(.05); opened("sid-one", **WAIT)
+check("a new wait counts from its own start", one(MAIL)["since"] > first)
+fresh(*made(), fire(-4000), says("working"), **WAIT)
+check("a long run that waits is said to wait, not unfinished", one(MAIL)["problem"] == "Its session waits for an OK")
+
+# The last results of every kind
+(conf / "checks-runs.json").unlink(missing_ok=True); log.write_text(f"{stamp(-7200)} run ok\n{stamp(-600)} run ok\n"); c = C.Checks(); r = one(LOG, c)
+check("old results are never made up", [(x["at"], x["found"]) for x in r["last"]] == [(r["ran"], "Finished")], r["last"])
+check("the same run is added once", len(one(LOG, c)["last"]) == 1)
+for n in range(6):
+    with log.open("a") as f: f.write(f"{stamp(-500 + n)} run ok\n")
+    r = one(LOG, c)
+check("a new time of the last run adds one, 5 are kept", len(r["last"]) == 5 and r["last"][0]["at"] == r["ran"] > r["last"][1]["at"], r["last"])
+fresh(*made(), fire(-900), says("Sorry, I could not sign in"), END); r = one(MAIL)
+check("a failed run is in them with its own words, not as new", [(x["found"], x["new"]) for x in r["last"]] == [("It could not sign in", False)], r["last"])
+check("nothing but its own words goes", "SECRET" not in json.dumps(r) and "Sorry" not in json.dumps(r), r)
+
 # The reporter
 settings(MAIL, LOG)
 sent = []; rep = S.Reporter(lambda *a: sent.append(a), checks=C.Checks()); rep.look()

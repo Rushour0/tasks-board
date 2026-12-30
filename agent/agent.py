@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import asker, checks, learn, replies, sessions, updates, usage
+import asker, checks, learn, replies, runs, sessions, updates, usage
 from board import BASE, BIN, CONF, FILES, H, OWNER, SET, Bell, fetch_files, private
 
 HERE = Path(__file__).resolve().parent
@@ -318,7 +318,14 @@ def main():
     me = sessions.machine()["id"]
     bell = Bell("agent", me)
     used = usage.Usage(CLAUDE, sessions.homes(), ENV, USAGE, CONF)
-    reporter = sessions.Reporter(call, used, checks.Checks(used))
+    mine = Path(ACCOUNT.get("CLAUDE_CONFIG_DIR") or H / ".claude")
+    checking = checks.Checks(used, next((name for home, name in sessions.homes() if home == mine), ""))
+    reporter = sessions.Reporter(call, used, checking)
+    again = threading.Event()  # a press on the Checks page, or a run that began or ended
+
+    def poke():
+        reporter.soon()
+        again.set()
 
     asking = asker.Asker(CONF / "asker.json", SET.get("ask") is not False, day=asker.hours(SET.get("askHours")))  # "ask": false stops it asking sessions for updates by itself
 
@@ -352,7 +359,8 @@ def main():
                 pass
             except Exception as e:
                 log("updates:", type(e).__name__)
-            time.sleep(SESSIONS)
+            again.wait(SESSIONS)
+            again.clear()
 
     threading.Thread(target=report, daemon=True).start()
 
@@ -367,6 +375,20 @@ def main():
             time.sleep(60)
 
     threading.Thread(target=daily, daemon=True).start()
+
+    def checked():  # the checks this laptop runs itself: one at a time, beside the turns, never while an update runs
+        while True:
+            checking.wake.wait(SESSIONS)
+            checking.wake.clear()
+            try:
+                while not updates.busy():
+                    with idle:
+                        if not runs.one(checking, CLAUDE, {**ENV, **ACCOUNT}, str(private(CONF / "checks-run")), poke):
+                            break
+            except Exception as e:
+                log("checks:", type(e).__name__)
+
+    threading.Thread(target=checked, daemon=True).start()
     log("ready")
     quiet, looked, rang, sent, updating = 0, 0, 0, None, False
     while True:
@@ -381,11 +403,21 @@ def main():
                 time.sleep(EVERY)
                 continue
         try:
-            new = call("GET", f"/api/messages?after={s.get('last', 0)}&machine={me}&learn=1&update=1&first=1")
-            if isinstance(new, dict):  # something was tapped on the Auto learning or the Version page
+            new = call("GET", f"/api/messages?after={s.get('last', 0)}&machine={me}&learn=1&update=1&first=1&checks=1")
+            if isinstance(new, dict):  # something was tapped on the Auto learning, Version or Checks page
                 if new["taps"]:
                     learning(RULES.taps, new["taps"])
-                press, new = new.get("update"), new["messages"]
+                press, orders, new = new.get("update"), new.get("orders", []), new["messages"]
+                for o in orders:
+                    try:
+                        tell = checking.act(str(o["name"]), str(o["act"]))
+                        if tell:
+                            s.setdefault("tell", []).append(tell)
+                            save(s)
+                    except Exception as e:
+                        log("checks:", type(e).__name__)
+                if orders:
+                    poke()
             batch = turn_of(new, s)
             if not any(m.get("first") for m in batch) and time.time() - looked >= LOOK:
                 looked = time.time()
@@ -414,6 +446,11 @@ def main():
                 log("updates:", type(e).__name__)
             finally:
                 idle.release()
+            continue
+        if not batch and not item and s.get("tell"):  # a check moved to the laptop: its old session is told, once
+            text = s["tell"].pop(0)
+            save(s)  # before the turn, so a restart does not say it twice
+            unheard(text)
             continue
         if not batch and not item and reporter.now:
             try:

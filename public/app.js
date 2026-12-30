@@ -9,6 +9,7 @@ import "./marks.js";
 import { watch } from "./bell.js";
 import "./pick.js";
 import "./toast.js";
+import "./checks.js";
 import { save } from "./copy.js";
 import { keep, leave, restore } from "./keys.js";
 

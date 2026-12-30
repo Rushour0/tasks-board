@@ -113,14 +113,20 @@ class Reporter:
     def __init__(self, call, usage=None, checks=None):
         self.call, self.usage, self.checks, self.last, self.shape, self.at = call, usage, checks, None, None, 0
         self.now = {}  # what the last look saw, sent or not
+        self.due = False
+
+    def soon(self):
+        """The next look sends, whatever changed: a press on the page waits for it."""
+        self.due = True
 
     def look(self):
+        force, self.due = self.due, False
         now = {**scan(), **({"usage": self.usage.look()} if self.usage else {})}
         if self.checks:
             now["checks"] = self.checks.look()  # after usage: one of the checks is about its readings
         self.now = now
         shape = json.dumps([[{k: v for k, v in s.items() if k not in ("busy", "waiting")} for s in now["sessions"]], now["ended"]])
         age = time.time() - self.at
-        if shape != self.shape or (now != self.last and age > 60) or age > 600:
+        if force or shape != self.shape or (now != self.last and age > 60) or age > 600:
             self.call("POST", "/api/sessions", {"machine": machine(), **now})
             self.last, self.shape, self.at = now, shape, time.time()

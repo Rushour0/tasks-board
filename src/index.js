@@ -11,6 +11,7 @@ import pkg from "../package.json"; // the one place the version is written
 
 const VERSION = pkg.version;
 const PRESS = 600_000; // an older press of Update is dropped, here and on the laptop
+const ORDER_KEPT = 2400_000, ACTS = ["run", "pause", "resume", "fix"]; // presses on the Checks page
 const newer = (a, b) => { const [x, y] = [a, b].map((v) => v.split(".").map(Number)); return x.reduce((d, n, k) => d || n - y[k], 0) > 0; };
 // What the laptop says about versions, cut to size: nothing else is kept.
 const NUMBER = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
@@ -501,6 +502,25 @@ export class Board extends DurableObject {
     const taps = learn ? this.taps() : [], press = update ? this.pressed() : null; // in the same answer, so neither costs a request of its own
     return taps.length || press ? { messages, taps, ...(press && { update: press }) } : messages;
   }
+  // Presses on the Checks page. Each is handed to its laptop once; one nobody took for 10 minutes is dropped. A taken one stays until
+  // that laptop has reported, so that the page does not fall back to the old state in between.
+  orders() { return (this.ords ??= JSON.parse(this.meta("orders", "[]"))).filter((o) => Date.now() - o.at < ORDER_KEPT); }
+  setOrders(list) { this.ords = list; this.setMeta("orders", JSON.stringify(list)); }
+  takeOrders(machine) {
+    if (!machine) return [];
+    const all = this.orders(), mine = all.filter((o) => o.machine === machine && !o.taken);
+    if (mine.length) this.setOrders(all.map((o) => (mine.includes(o) ? { ...o, taken: true } : o)));
+    return mine.map(({ name, act }) => ({ name, act }));
+  }
+  // Only an act the laptop offers, for a check it has. Returns why it was not taken, or "".
+  orderCheck(machine, name, act) {
+    const m = this.pressedOn(this.machines()).find((x) => x.id === machine), check = m?.checks?.find((c) => c.name === name);
+    if (!check?.can?.includes(act)) return "This changed while you had it open. Nothing was done.";
+    if (!m.online) return "Laptop is offline. Nothing was done.";
+    this.setOrders([...this.orders().filter((o) => o.machine !== machine || o.name !== name), { machine, name, act, at: Date.now() }].slice(-40));
+    this.ring("page", "agent");
+    return "";
+  }
   // Auto learning. The laptop's file is the master; this is its last copy, with what was tapped since on top.
   learnedView() { return JSON.parse(this.meta("taps", "[]")).reduce(applyTap, JSON.parse(this.meta("learned", "null")) ?? EMPTY); }
   taps() { return JSON.parse(this.meta("taps", "[]")); }
@@ -562,7 +582,9 @@ export class Board extends DurableObject {
       ended: list(ended, 10).map((s) => ({ name: text(s.name, 80), started: time(s.started), ended: time(s.ended) })),
       usage: list(usage, 5).map((u) => ({ account: text(u.account, 20), at: time(u.at), limits: list(u.limits, 6).map((l) => ({ kind: l.kind === "session" ? "session" : "week", of: text(l.of, 30), left: Math.min(100, Math.max(0, Math.round(time(l.left)))), resets: time(l.resets) })) })),
       checks: list(checks, 20).map((c) => ({ name: text(c.name, 40), reads: text(c.reads, 60), often: text(c.often, 40), lives: text(c.lives, 120), ran: time(c.ran), next: time(c.next), late: time(c.late), found: text(c.found, 60),
-        problem: text(c.problem, 80), running: time(c.running), why: text(c.why, 80), chat: /^session_[A-Za-z0-9]+$/.test(c.chat ?? "") ? c.chat : "", task: ID.test(c.task || "-") ? c.task : "" })),
+        problem: text(c.problem, 80), running: time(c.running), why: text(c.why, 80), chat: /^session_[A-Za-z0-9]+$/.test(c.chat ?? "") ? c.chat : "", task: ID.test(c.task || "-") ? c.task : "",
+        since: time(c.since), last: list(c.last, 5).map((l) => ({ at: time(l.at), found: text(l.found, 60), new: l.new === true })), lines: list(c.lines, 3).map((l) => text(l, 140)),
+        paused: c.paused === true, can: list(c.can, 4).filter((a) => ACTS.includes(a)), old: text(c.old, 60) })),
     };
     const old = this.sql.exec("SELECT data FROM machines WHERE id = ?", machine.id).toArray()[0]?.data, wasOnline = Date.now() - (this.sql.exec("SELECT at FROM alive WHERE machine = ?", machine.id).toArray()[0]?.at ?? 0) < 90_000;
     const visible = (text) => {
@@ -572,6 +594,8 @@ export class Board extends DurableObject {
       return JSON.stringify(v);
     };
     this.sql.exec("INSERT OR REPLACE INTO machines (id, at, data) VALUES (?, ?, ?)", machine.id, Date.now(), JSON.stringify(data));
+    const orders = this.orders(), open = orders.filter((o) => o.machine !== machine.id || !o.taken);
+    if (open.length < orders.length) { this.setOrders(open); this.ring("page"); } // the report says it itself now
     this.aliveAt(machine.id, this.busyNow());
     this.sql.exec("DELETE FROM machines WHERE at < ?", Date.now() - 30 * DAY);
     // Sessions turn busy and idle all day. That waits for the page's next look and rings no bell.
@@ -581,7 +605,7 @@ export class Board extends DurableObject {
     return this.sql.exec("SELECT * FROM machines ORDER BY id").toArray().map((r) => {
       const seen = Math.max(r.at, this.sql.exec("SELECT at FROM alive WHERE machine = ?", r.id).toArray()[0]?.at ?? 0, this.socketAt(r.id));
       const online = Date.now() - seen < 90_000;
-      return { ...JSON.parse(r.data), sent: r.at, seen, online };
+      return { ...JSON.parse(r.data), id: r.id, sent: r.at, seen, online };
     }).sort((a, b) => b.online - a.online || b.seen - a.seen).map((m, n) => steady(m, Boolean(this.busyNow()), !n));
   }
   // What a phone should pop up now: questions first, then a chat reply. It asks after every push, so nothing is lost when two
@@ -942,9 +966,20 @@ export class Board extends DurableObject {
     const open = this.list(0), machines = this.machines(), chat = this.chat(true);
     return { seen: this.watch("chat"), chat, open, done: this.finished(), machines };
   }
+  // What was just pressed shows at once, before the laptop has said so.
+  pressedOn(machines) {
+    const orders = this.orders(), pressed = (m, c) => {
+      const o = orders.find((x) => x.machine === m.id && x.name === c.name);
+      if (!o) return c;
+      if (o.act !== "pause" && o.act !== "resume") return { ...c, running: o.at, problem: "", late: 0, why: "" };
+      const [from, to] = o.act === "pause" ? ["pause", "resume"] : ["resume", "pause"];
+      return { ...c, paused: o.act === "pause", running: 0, problem: "", late: 0, can: c.can?.map((a) => (a === from ? to : a)) };
+    };
+    return machines.map((m) => ({ ...m, checks: (m.checks ?? []).map((c) => pressed(m, c)) }));
+  }
   checksData() {
-    const machines = this.machines(), tasks = new Set();
-    for (const id of new Set(machines.flatMap((m) => m.checks ?? []).map((c) => c.task).filter(Boolean))) if (this.get(id)) tasks.add(id);
+    const machines = this.pressedOn(this.machines()), tasks = new Set();
+    for (const id of new Set(machines.flatMap((m) => m.checks).map((c) => c.task).filter(Boolean))) if (this.get(id)) tasks.add(id);
     return { machines, tasks: [...tasks] };
   }
   moveInfo() {
@@ -1156,7 +1191,12 @@ async function api(request, env, ctx, board, parts) {
   if (!(await same(bearer, env.PUBLISH_KEY))) return json({ error: "bad key" }, 401);
   const [, , id, sub, name] = parts;
   const query = new URL(request.url).searchParams;
-  if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(query.get("after")) || 0, MACHINE.exec(query.get("machine") ?? "")?.[0], query.get("learn") === "1", query.get("update") === "1", query.get("first") === "1"));
+  if (parts[1] === "messages" && request.method === "GET") {
+    // Presses on the Checks page come in the same answer as the messages, so they cost no request of their own.
+    const machine = MACHINE.exec(query.get("machine") ?? "")?.[0];
+    const [got, orders] = await board.many([["inbox", Number(query.get("after")) || 0, machine, query.get("learn") === "1", query.get("update") === "1", query.get("first") === "1"], ["takeOrders", query.get("checks") === "1" ? machine : ""]]);
+    return json(orders.length ? { ...(Array.isArray(got) ? { messages: got, taps: [] } : got), orders } : got);
+  }
   if (parts[1] === "version" && parts.length === 2) {
     if (request.method === "GET") return json(await board.versionGet());
     if (request.method !== "PUT") return json({ error: "method" }, 405);
@@ -1480,9 +1520,18 @@ async function handle(request, env, ctx) {
       const [machines, all] = await board.many([["machines"], ["list"]]);
       return html(usagePage(machines, env.TIMEZONE || "UTC", vapid, all));
     }
-    if (url.pathname === "/checks") {
+    // A press on a check: an act and a check by name, nothing else. The page comes back with that row open.
+    if (url.pathname === "/checks" || url.pathname === "/checks/act") {
+      let error = "", at = { m: url.searchParams.get("m") ?? "", c: url.searchParams.get("c") ?? "" };
+      if (url.pathname === "/checks/act") {
+        if (request.method !== "POST") return go("/checks");
+        const form = await request.formData();
+        at = { m: String(form.get("machine") ?? "").slice(0, 40), c: String(form.get("name") ?? "").slice(0, 80) };
+        error = await board.orderCheck(at.m, at.c, String(form.get("act") ?? ""));
+        if (!error) return go(`/checks${query(at)}#open`);
+      }
       const [{ machines, tasks }, all] = await board.many([["checksData"], ["list"]]);
-      return html(checksPage(machines, env.TIMEZONE || "UTC", vapid, new Set(tasks), all, VERSION));
+      return html(checksPage(machines, env.TIMEZONE || "UTC", vapid, new Set(tasks), all, VERSION, { at, error }), error ? 409 : 200);
     }
     if (url.pathname === "/marks") {
       const out = await board.marksLook(url.searchParams.get("seen") ?? "");

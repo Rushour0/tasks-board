@@ -292,9 +292,12 @@ ${Array.from({ length: 8 }, (_, n) => `.projects:has(#p${n}:checked) #panel${n}{
 .dots{display:flex;justify-content:center;min-height:0}.dots a{display:grid;place-items:center;width:34px;min-height:36px}.dots a::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.4}.dots a[aria-current]::before{background:var(--go);opacity:1}
 /* The checks: a row of Tasks, and its page. */
 .learn .warn :is(.i,time){color:var(--warn)}.learn .warn time{font-weight:600}.learn .t{flex:none}.learn time{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right}.learn+.learn{margin-top:0}
-.check summary{gap:10px;padding:4px 0}.check .words{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;column-gap:10px}.check strong{min-width:0;font-weight:600;color:var(--ink)}.check .found{flex:1 1 auto;min-width:0;display:flex;align-items:center;font-size:15px}.check .found span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.check a.found{min-height:44px;margin:-4px 0;color:var(--go);font-weight:600;text-decoration:none}.check time{flex:none;font-size:15px}.check summary::after{width:14px;flex:none;text-align:right}
-.check .told{color:var(--muted);font-size:15px;padding-bottom:12px}.check .told p{margin:0}
-.check.bad{border-left:2px solid var(--warn);padding:2px 0 0 14px;margin:0 0 14px}.check.bad p{margin:0;font-size:15px}.check.bad a{display:inline-flex;align-items:center;min-height:44px;color:var(--go);font-weight:600;font-size:15px;text-decoration:none}
+.check summary{display:block;padding:14px 0;color:var(--ink)}details.check>summary::after{content:none}h1+.check:not(.bad){border-top:0}.check+.check.bad,.lost+.check{margin-top:14px}
+.check .hd{display:flex;align-items:baseline;gap:10px}.check strong{flex:1;min-width:0;font-weight:600;font-size:17px;color:var(--ink)}.check time{flex:none;color:var(--muted);font-size:15px}
+.check p{margin:2px 0 0;font-size:15px;color:var(--muted)}.check p.ink,.check[open] summary span.gist{color:var(--ink)}.check[open] summary{padding-bottom:0}.told>p.ink:first-child{margin-top:8px}.check .gist{display:block;margin:2px 0 0;font-size:15px;color:var(--muted)}.check a.gist{display:flex;align-items:center;min-height:44px;margin:0 0 -11px;color:var(--go);font-weight:600;text-decoration:none}
+.check .told{padding-bottom:14px}.check ul{list-style:none;margin:10px 0 0;padding:0;font-size:15px}.check li{display:flex;gap:10px;padding:5px 0}.check li span{flex:1;min-width:0}
+.check.bad{border:0;border-left:2px solid var(--warn);padding:2px 0 2px 14px;margin-bottom:18px}.check.bad .st{color:var(--warn);font-weight:600}
+.acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.acts form{margin:0}.acts :is(button,a){display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:0;border-radius:var(--r-l);font:600 15px system-ui;background:var(--soft);color:var(--ink);text-decoration:none;cursor:pointer}.acts .go{background:var(--go);color:var(--on-go)}
 .check.unknown{opacity:.65}.lost{margin:16px 0 8px;color:var(--muted);font-size:15px}
 .sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.rest .talk{margin-top:28px;text-align:left}
@@ -852,6 +855,7 @@ export function usagePage(machines, zone, vapid, items = []) {
 // Whether a check can be believed. A machine that is off, or has not sent for 15 minutes (an unchanged list comes every 10), knows nothing.
 export function checkState(c, machine, now = Date.now()) {
   if (!machine.online || now - machine.sent > 900_000) return "unknown";
+  if (c.paused) return "paused";
   return c.problem ? "failed" : c.late > 0 && now > c.late && !c.running ? "late" : "ok";
 }
 const checksOf = (machines, now = Date.now()) => machines.flatMap((m) => (m.checks ?? []).map((c) => ({ c, m, state: checkState(c, m, now) })));
@@ -864,27 +868,47 @@ export function checksRow(machines) {
   return { row: `<section class="learn"><a href="/checks"${bad ? ' class="warn"' : ""}>${icon(bad ? "warn" : "done")}<span class="t"><strong>Checks</strong></span><time>${esc(words)}</time></a></section>`, bad };
 }
 const sentence = (s) => `${esc(String(s).replace(/[.\s]+$/, ""))}.`;
-// "tasks" holds the ids the board really has, so a link never leads nowhere.
-export function checksPage(machines, zone, vapid, tasks, items = [], version = "") {
+// "tasks" holds the ids the board really has, so a link never leads nowhere. "at" is the row to show open, after a press on it.
+// Every button is a plain form with an act and a check's name; checks.js sends it without leaving the page.
+export function checksPage(machines, zone, vapid, tasks, items = [], version = "", { at = {}, error = "" } = {}) {
   const now = Date.now(), t = clockIn(zone), all = checksOf(machines, now);
-  const when = (at) => { const d = t.day(at); return d === "today" ? t.time(at) : /^(tomorrow|yesterday)$/.test(d) ? `${t.time(at)} ${d}` : `${t.time(at)} on ${d}`; };
-  const row = ({ c, state }) => {
-    const known = state !== "unknown", found = known && c.running ? "Running now" : c.ran ? c.found : "Not run yet";
-    const at = !c.ran ? "" : t.day(c.ran) === "today" ? t.short(c.ran) : t.day(c.ran) === "yesterday" ? "Yesterday" : t.date(c.ran);
-    const what = [c.reads, c.often].filter(Boolean).join(", "), next = known && c.next && !c.running ? ` ${c.next > now ? "Next" : "Due"} about ${when(c.next)}.` : "";
-    const more = [c.lives && sentence(c.lives), c.ran ? `Last ran ${when(c.ran)}.` : ""].filter(Boolean).join(" ");
-    return `<details class="check${known ? "" : " unknown"}"><summary><span class="words"><strong>${esc(c.name)}</strong>${c.task && c.ran && tasks.has(c.task) ? `<a class="found" href="/t/${esc(c.task)}" aria-label="Open the task: ${esc(found)}"><span>${esc(found)}</span></a>` : `<span class="found"><span>${esc(found)}</span></span>`}</span>${at ? `<time>${at}</time>` : ""}</summary><div class="told">${
-      what || next ? `<p>${what ? sentence(what[0].toUpperCase() + what.slice(1)) : ""}${next}</p>` : ""}${more ? `<p>${more}</p>` : ""}</div></details>`;
+  const when = (x) => { const d = t.day(x); return d === "today" ? t.time(x) : /^(tomorrow|yesterday)$/.test(d) ? `${t.time(x)} ${d}` : `${t.time(x)} on ${d}`; };
+  const short = (x) => (t.day(x) === "today" ? t.short(x) : t.day(x) === "yesterday" ? "Yesterday" : t.date(x));
+  const key = ({ c, m }) => `data-key="${esc(`${m.id} ${c.name}`)}"`;
+  const press = ({ c, m }, act, words, go) => `<form method="post" action="/checks/act"><input type="hidden" name="machine" value="${esc(m.id)}"><input type="hidden" name="name" value="${esc(c.name)}"><input type="hidden" name="act" value="${act}"><button${go ? ' class="go"' : ""}>${words}</button></form>`;
+  const offered = (x, act, words, go) => (x.c.can?.includes(act) ? press(x, act, words, go) : "");
+  const acts = (inner) => (inner ? `<div class="acts">${inner}</div>` : "");
+  const oldTimer = (c) => (c.old ? `<p>Its old timer still runs in ${esc(c.old)}.</p>` : "");
+  const row = (x) => {
+    const { c, state } = x, known = state !== "unknown", paused = state === "paused";
+    const found = paused ? "Paused" : known && c.running ? "Running now" : c.ran ? c.found || "Finished" : "Not run yet";
+    const today = c.ran && t.day(c.ran) === "today", coming = known && !paused && !c.running && c.next > now;
+    const line = found + (coming && c.ran && !today ? `. Next at ${when(c.next)}` : "");
+    const link = c.task && c.ran && !paused && tasks.has(c.task);
+    const reads = c.reads && c.reads.replace(/^(?!Claude)[A-Z](?=[a-z]*\b)/, (l) => l.toLowerCase()), what = [reads && `Reads ${reads}`, c.often].filter(Boolean).join(" ");
+    const said = [what && sentence(what[0].toUpperCase() + what.slice(1)), known && !paused && !c.running && c.next ? `${c.next > now ? "Next" : "Due"} at ${when(c.next)}.` : "", c.lives ? sentence(c.lives) : "", c.ran && !today ? `Last ran ${when(c.ran)}.` : ""].filter(Boolean).join(" ");
+    const before = (c.last ?? []).filter((l) => l.at !== c.ran).slice(0, 4);
+    const buttons = !known ? "" : (c.running ? "" : offered(x, "run", "Run now")) + offered(x, "pause", "Pause") + offered(x, "resume", "Resume");
+    const open = at.m === x.m.id && at.c === c.name;
+    return `<details class="check${known ? "" : " unknown"}" ${key(x)}${open ? ' id="open" open' : ""}><summary><span class="hd"><strong>${esc(c.name)}</strong>${c.ran ? `<time>${short(c.ran)}</time>` : ""}</span>${link ? `<a class="gist" href="/t/${esc(c.task)}" aria-label="Open the task: ${esc(line)}">${esc(line)}</a>` : `<span class="gist">${esc(line)}</span>`}</summary><div class="told">${
+      (c.lines ?? []).map((l) => `<p class="ink">${esc(l)}</p>`).join("")}${before.length ? `<ul>${before.map((l) => `<li><span>${esc(l.found || "Finished")}</span><time>${short(l.at)}</time></li>`).join("")}</ul>` : ""}${
+      said ? `<p>${said}</p>` : ""}${known && c.why ? `<p>${sentence(c.why)}</p>` : ""}${known ? oldTimer(c) : ""}${known ? acts(buttons) : c.can?.length ? `<p>${x.m.online ? "No news from the laptop" : "Laptop is offline"}.</p>` : ""}</div></details>`;
   };
-  const block = ({ c, state }) => {
-    const why = state === "failed" ? `${sentence(c.problem)}${c.ran ? ` Last ran ${when(c.ran)}.` : ""}` : `Due ${when(c.next)} and it has not run.${c.why ? ` ${sentence(c.why)}` : ""}`;
-    return `<section class="check bad"><strong>${esc(c.name)}</strong><p>${why}</p>${c.chat && !/closed|not open/.test(c.problem) ? `<a href="https://claude.ai/code/${esc(c.chat)}">Open its session</a>` : '<a href="/chat">Ask Claude in Chat</a>'}</section>`;
+  const block = (x) => {
+    const { c, state } = x, since = c.since || (c.late && c.late < now ? c.late : 0);
+    const reason = state === "failed" ? sentence(c.problem) : c.why ? sentence(c.why) : "It has not run.";
+    const none = c.ran ? ` ${/mail/i.test(c.reads) ? "No mail" : "Nothing"} read since ${when(c.ran)}.` : "";
+    const open = c.chat && !/closed|not open/.test(c.problem);
+    // One way forward, the first that works.
+    const main = offered(x, "fix", "Fix it", true) || (open ? `<a class="go" href="https://claude.ai/code/${esc(c.chat)}">Open its session</a>` : offered(x, "run", "Run now", true) || '<a class="go" href="/chat">Ask Claude in Chat</a>');
+    return `<section class="check bad" ${key(x)}><div class="hd"><strong>${esc(c.name)}</strong></div><p class="st">Stuck${since ? ` since ${when(since)}` : ""}</p><p>${reason}${none}</p>${oldTimer(c)}${acts(main + offered(x, "pause", "Pause"))}</section>`;
   };
   const lost = machines.map((m) => {
     const its = all.filter((x) => x.m === m && x.state === "unknown");
     return its.length ? `<p class="lost">${m.online ? `No news from ${esc(m.name)} since ${when(m.sent)}.` : `${esc(m.name)} is offline, so this is not known. Last heard ${when(m.seen)}.`}</p>${its.map(row).join("")}` : "";
   }).join("");
-  return page("Checks", `${nav(back("/all"), vapid)}<h1>Checks</h1>${all.length ? all.filter(stopped).map(block).join("") + all.filter((x) => x.state === "ok").map(row).join("") + lost : '<p class="sum">Nothing here yet.</p>'}${versionLine(version)}`, { tab: { needs: needsCount(items) } });
+  const list = all.filter(stopped).map(block).join("") + ["ok", "paused"].map((state) => all.filter((x) => x.state === state).map(row).join("")).join("") + lost;
+  return page("Checks", `${nav(back("/all"), vapid)}<h1>Checks</h1><div id="checks">${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${list || '<p class="sum">Nothing here yet.</p>'}</div>${versionLine(version)}`, { tab: { needs: needsCount(items) } });
 }
 // What the person asked for, the newest three. On a small screen the last rows go after everything else.
 function askedTile({ asked, note, items, machines }) {
