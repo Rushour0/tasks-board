@@ -290,6 +290,13 @@ ${Array.from({ length: 8 }, (_, n) => `.projects:has(#p${n}:checked) #panel${n}{
 @container (max-height:360px){.day{display:none}}
 @container (max-height:300px){.circles span{display:none}.circles :is(label,a){width:44px}.circles i{width:40px;height:40px;font-size:15px}.circles .dot{top:20px;height:20px;font-size:12px}.circles .dot .i{width:16px;height:16px}.now h2{-webkit-line-clamp:1}}
 .dots{display:flex;justify-content:center;min-height:0}.dots a{display:grid;place-items:center;width:34px;min-height:36px}.dots a::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.4}.dots a[aria-current]::before{background:var(--go);opacity:1}
+/* News on Home: a card never gives way. On a low screen it closes up, more so under a typed yes. */
+.news{flex:none;display:flex;flex-direction:column;gap:12px;margin-top:12px}.yes~.news{margin-top:0}.nc{position:relative;padding:14px 16px;border-radius:var(--r-l);background:var(--soft);line-height:1.35}.nc h2{display:flex;align-items:center;gap:9px;min-height:22px;margin:0;padding-right:30px;font:600 16px/1.35 system-ui}.nc h2 .i{flex:none;width:19px;height:19px;color:var(--go)}.nc.warn h2,.nc.warn h2 .i{color:var(--warn)}.nc h2 .two{-webkit-line-clamp:4}.nc p{margin:3px 0 0;font-size:15px;color:var(--muted)}
+.nc .x{position:absolute;top:3px;right:3px;margin:0}.nc .x button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:var(--r-m);background:none;color:var(--muted);cursor:pointer}.nc .x .i{width:18px;height:18px}.nc .acts{margin-top:11px;align-items:center}.nc .acts :is(button,a):not(.go,.rest-n){background:var(--line)}.nc .acts .rest-n{margin-left:auto;min-width:44px;padding:0;background:none;color:var(--muted);font-weight:500}.nc [role=status]{display:flex;align-items:center;min-height:44px;font-weight:600;font-size:15px}
+.views>.full>*{display:none!important}
+@media (max-height:760px){.news{gap:8px}.nc{padding-block:9px}.nc .acts{margin-top:6px}.nc h2 .two,.nc p{-webkit-line-clamp:2}main:has(>.news)>.yes{margin-bottom:8px}}
+@media (max-height:640px){.nc{padding-block:6px}.nc p{margin:0}.nc .acts{margin-top:2px}.news{gap:6px}main:has(>.news)>.yes{padding-block:8px;margin-bottom:4px}main:has(>.news)>.yes>a.two{-webkit-line-clamp:1}main:has(>.news)>.yes .words{font-size:17px}main:has(>.news)>.yes .yes-box{margin-top:6px}main:has(>.news)>.yes~.dots{display:none}main:has(>.yes)>.news:not(.open) .nc :is(h2 .two,p){-webkit-line-clamp:1}}
+@media (max-width:374px){.nc .acts{gap:6px}.nc .acts :is(button,a){padding:0 9px;font-size:14px}}
 /* The checks: a row of Tasks, and its page. */
 .learn .warn :is(.i,time){color:var(--warn)}.learn .warn time{font-weight:600}.learn .t{flex:none}.learn time{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right}.learn+.learn{margin-top:0}
 .check summary{display:block;padding:14px 0;color:var(--ink)}details.check>summary::after{content:none}h1+.check:not(.bad){border-top:0}.check+.check.bad,.lost+.check{margin-top:14px}
@@ -719,11 +726,11 @@ function learnedRow({ off, rules, own }) {
 const REFUSED = { long: "Not kept: one line, 120 characters at most.", content: "Not kept: a rule can hold no address, link, long number, key or brackets.",
   limit: "Not kept: rules about pushing, deploying, mail, deleting, permissions, keys or limits are not learned. Write that one in assistant.md on your laptop.",
   gone: "That rule has changed since. This is the list now.", off: "Auto learning is off." };
+const ruleWhy = (r) => ({ page: "You added it", changed: "You changed it", tidy: "Tidied", kept: "Spoken, you kept it", heard: "Spoken" })[r.by] ?? (r.from ? `You: "${r.from}"` : "You");
 // What the assistant learned. Every button is a plain form, and a row opens in place without any script.
 export function learnedPage({ off, rules, heard, dropped, own }, { error = "", typed = null, zone = "UTC", vapid = "", items = [], version = "" } = {}) {
   const newest = (list) => list.toSorted((a, b) => b.at - a.at), date = (at) => dateWords(at, zone).replace(/^\w+ /, "");
-  const why = (r) => ({ page: "You added it", changed: "You changed it", tidy: "Tidied", kept: "Spoken, you kept it", heard: "Spoken" })[r.by] ?? (r.from ? `You: "${r.from}"` : "You");
-  const small = (r) => `<small>${esc(why(r))}, ${date(r.at)}</small>`;
+  const small = (r) => `<small>${esc(ruleWhy(r))}, ${date(r.at)}</small>`;
   const form = (id, inner) => `<form method="post" action="/learned"><input type="hidden" name="id" value="${esc(id)}">${inner}</form>`;
   const button = (what, name, kind = "") => `<button${kind && ` class="${kind}"`} name="do" value="${what}">${name}</button>`;
   const failed = (id) => error && typed?.get("do") === "save" && typed.get("id") === id;
@@ -868,15 +875,49 @@ export function checksRow(machines) {
   return { row: `<section class="learn"><a href="/checks"${bad ? ' class="warn"' : ""}>${icon(bad ? "warn" : "done")}<span class="t"><strong>Checks</strong></span><time>${esc(words)}</time></a></section>`, bad };
 }
 const sentence = (s) => `${esc(String(s).replace(/[.\s]+$/, ""))}.`;
+// What the block of a stopped check says and offers, here and on Home. "from" is where a press comes back to.
+function checkWords(t, now, from = "") {
+  const when = (x) => { const d = t.day(x); return d === "today" ? t.time(x) : /^(tomorrow|yesterday)$/.test(d) ? `${t.time(x)} ${d}` : `${t.time(x)} on ${d}`; };
+  const back = from && `<input type="hidden" name="from" value="${from}">`;
+  const press = ({ c, m }, act, words, go) => `<form method="post" action="/checks/act">${back}<input type="hidden" name="machine" value="${esc(m.id)}"><input type="hidden" name="name" value="${esc(c.name)}"><input type="hidden" name="act" value="${act}"><button${go ? ' class="go"' : ""}>${words}</button></form>`;
+  const offered = (x, act, words, go) => (x.c.can?.includes(act) ? press(x, act, words, go) : "");
+  const stuck = (x) => {
+    const { c, state } = x, since = c.since || (c.late && c.late < now ? c.late : 0);
+    const reason = state === "failed" ? sentence(c.problem) : c.why ? sentence(c.why) : "It has not run.";
+    const open = c.chat && !/closed|not open/.test(c.problem);
+    // The first that works is the main way forward. Beside "Fix it" stays the way to its session, which may do more than this check.
+    const fix = offered(x, "fix", "Fix it", true), its = open ? `<a${fix ? "" : ' class="go"'} href="https://claude.ai/code/${esc(c.chat)}">Open its session</a>` : "";
+    return { since, reason, main: fix + its || (offered(x, "run", "Run now", true) || '<a class="go" href="/chat">Ask Claude in Chat</a>') };
+  };
+  return { when, offered, stuck };
+}
+// News that comes to Home by itself: a stopped check, and a rule the assistant made on its own in the last day or only half heard.
+// One card of each at most. What was put away is named by the rule, or by the check and the time it got stuck.
+function newsCards({ machines = [], learned = null, away = [], zone = "UTC" }) {
+  const now = Date.now(), t = clockIn(zone), { when, stuck } = checkWords(t, now, "home"), put = new Set(away);
+  const card = (kind, mark, title, words, inner, key, list, href) => `<section class="nc ${kind}"><h2>${icon(mark)}<span class="two">${esc(title)}</span></h2><form class="x" method="post" action="/away"><input type="hidden" name="key" value="${esc(key)}"><button aria-label="Put away">${icon("cross")}</button></form><p class="two">${words}</p><div class="acts">${inner}${list.length > 1 ? `<a class="rest-n" href="${href}">${list.length - 1} more</a>` : ""}</div></section>`;
+  // A check that was just pressed is still shown as it was, with the word that it is on its way.
+  const bad = machines.flatMap((m) => (m.checks ?? []).map((c) => { const was = c.was ? { ...c, ...c.was } : c; return { m, c: was, going: !!c.was, state: checkState(was, m, now) }; }))
+    .filter(stopped).map((x) => ({ ...x, key: JSON.stringify([x.m.id, x.c.name, x.c.since || x.c.ran || x.c.late]) })).filter((x) => !put.has(x.key));
+  const rules = !learned || learned.off ? [] : [...learned.rules.filter((r) => r.by === "typed"), ...learned.heard].filter((r) => now - r.at < 86400_000 && !put.has("rule:" + r.id)).sort((a, b) => b.at - a.at);
+  let out = "";
+  if (bad.length) {
+    const x = bad[0], { since, reason, main } = stuck(x);
+    out += card("warn", "warn", `${x.c.name} is stuck`, `${since ? `Since ${when(since)}. ` : ""}${reason}`, x.going ? `<span role="status">Running now</span>` : main, x.key, bad, "/checks");
+  }
+  if (rules.length) {
+    const r = rules[0], heard = learned.heard.includes(r);
+    const button = (what, name, go) => `<form method="post" action="/learned"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="from" value="home"><button${go ? ' class="go"' : ""} name="do" value="${what}">${name}</button></form>`;
+    out += card("rule", "bulb", `${heard ? "Heard" : "New rule"}: ${r.rule}`, esc(ruleWhy(r)), heard ? button("keep", "Keep", true) + button("no", "No") : button("del", "Undo"), "rule:" + r.id, rules, "/learned");
+  }
+  return out && `<div class="news">${out}</div>`;
+}
 // "tasks" holds the ids the board really has, so a link never leads nowhere. "at" is the row to show open, after a press on it.
 // Every button is a plain form with an act and a check's name; checks.js sends it without leaving the page.
 export function checksPage(machines, zone, vapid, tasks, items = [], version = "", { at = {}, error = "" } = {}) {
-  const now = Date.now(), t = clockIn(zone), all = checksOf(machines, now);
-  const when = (x) => { const d = t.day(x); return d === "today" ? t.time(x) : /^(tomorrow|yesterday)$/.test(d) ? `${t.time(x)} ${d}` : `${t.time(x)} on ${d}`; };
+  const now = Date.now(), t = clockIn(zone), all = checksOf(machines, now), { when, offered, stuck } = checkWords(t, now);
   const short = (x) => (t.day(x) === "today" ? t.short(x) : t.day(x) === "yesterday" ? "Yesterday" : t.date(x));
   const key = ({ c, m }) => `data-key="${esc(`${m.id} ${c.name}`)}"`;
-  const press = ({ c, m }, act, words, go) => `<form method="post" action="/checks/act"><input type="hidden" name="machine" value="${esc(m.id)}"><input type="hidden" name="name" value="${esc(c.name)}"><input type="hidden" name="act" value="${act}"><button${go ? ' class="go"' : ""}>${words}</button></form>`;
-  const offered = (x, act, words, go) => (x.c.can?.includes(act) ? press(x, act, words, go) : "");
   const acts = (inner) => (inner ? `<div class="acts">${inner}</div>` : "");
   const oldTimer = (c) => (c.old ? `<p>Its old timer still runs in ${esc(c.old)}.</p>` : "");
   const row = (x) => {
@@ -895,13 +936,8 @@ export function checksPage(machines, zone, vapid, tasks, items = [], version = "
       said ? `<p>${said}</p>` : ""}${known && c.why ? `<p>${sentence(c.why)}</p>` : ""}${known ? oldTimer(c) : ""}${known ? acts(buttons) : c.can?.length ? `<p>${x.m.online ? "No news from the laptop" : "Laptop is offline"}.</p>` : ""}</div></details>`;
   };
   const block = (x) => {
-    const { c, state } = x, since = c.since || (c.late && c.late < now ? c.late : 0);
-    const reason = state === "failed" ? sentence(c.problem) : c.why ? sentence(c.why) : "It has not run.";
+    const { c } = x, { since, reason, main } = stuck(x);
     const none = c.ran ? ` ${/mail/i.test(c.reads) ? "No mail" : "Nothing"} read since ${when(c.ran)}.` : "";
-    const open = c.chat && !/closed|not open/.test(c.problem);
-    // The first that works is the main way forward. Beside "Fix it" stays the way to its session, which may do more than this check.
-    const fix = offered(x, "fix", "Fix it", true), its = open ? `<a${fix ? "" : ' class="go"'} href="https://claude.ai/code/${esc(c.chat)}">Open its session</a>` : "";
-    const main = fix + its || ( offered(x, "run", "Run now", true) || '<a class="go" href="/chat">Ask Claude in Chat</a>');
     return `<section class="check bad" ${key(x)}><div class="hd"><strong>${esc(c.name)}</strong></div><p class="st">Stuck${since ? ` since ${when(since)}` : ""}</p><p>${reason}${none}</p>${oldTimer(c)}${acts(main + offered(x, "pause", "Pause"))}</section>`;
   };
   const lost = machines.map((m) => {
@@ -918,10 +954,10 @@ function askedTile({ asked, note, items, machines }) {
 }
 // The three ways to look at it. The tiles come first; the others are a swipe or a dot away.
 function tilesView(about) {
-  const { work, title, note, today, later, owed, machines, midnight, all, asked } = about;
+  const { work, title, note, today, later, owed, machines, midnight, all, asked, cards } = about;
   const list = liveList(work);
   const first = asked.length ? askedTile(about) : `<div class="tile work"><div class="head"><h2>${title}</h2>${moreOf(work, list.shown)}</div>${note ? `<p>${note}</p>` : ""}${list.html}</div>`;
-  return `<div class="grid">${first}<a class="tile fin" href="/all#lane3"${drop(asked.length && 21)}><b>${today}</b><small>finished today</small>${dayLine(marks(all, machines), midnight)}</a>${
+  return `<div class="grid">${first}<a class="tile fin" href="/all#lane3"${drop((asked.length || cards) && 21)}><b>${today}</b><small>finished today</small>${dayLine(marks(all, machines), midnight)}</a>${
     later ? `<a class="tile set" href="/t/${later.id}"${drop(22)}>${icon("next")}<span class="one">${esc(later.title || later.id)}</span><time>${esc(later.back.replace(/^at /, ""))}</time></a>` : ""}${
     owed.length ? `<a class="tile set owed" href="/all#replies"${drop(23)}>${icon("next")}<span class="one">${esc(waiters(namesOf(owed)))}</span><time>longest ${owed[0].due.age}</time></a>` : ""}</div>`;
 }
@@ -939,13 +975,14 @@ function sessionsView({ work, title, note, finished, today, midnight, machines }
     pic ? `<a class="hero" href="/t/${pic.id}">${picture(pic, 4)}<div class="fact">${icon("done")}<span class="one">${esc(pic.title || pic.id)}</span>${time(doneAt(pic))}</div></a>` : ""}${recent.filter((i) => i !== pic).map((i, n) => fact(i, pic || n ? 3 - n : 0)).join("")}${left > 0 ? `<a class="fact others" href="/all#lane3" data-drop="1">${left} more finished today</a>` : ""}`;
 }
 // Shown when no question is open. "midnight" is when today began on the person's clock.
-export function homePage(items, { sent, vapid, machines = [], midnight = 0, done = items }) {
+export function homePage(items, { sent, vapid, machines = [], midnight = 0, done = items, news = {}, gone = "", error = "" }) {
   const work = running(items, machines), finished = items.filter((i) => i.state === "done").sort(byDone);
   const off = isOff(machines), waits = oldest(items);
-  const about = { work, finished, machines, items, asked: askedList(items), owed: replying(items).filter((i) => i.reply.mine && !i.due.back), all: [...items.filter((i) => i.state !== "done"), ...done.filter((i) => i.state === "done")], midnight, today: done.filter((i) => i.state === "done" && doneToday(i, midnight)).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
+  const cards = newsCards(news);
+  const about = { cards, work, finished, machines, items, asked: askedList(items), owed: replying(items).filter((i) => i.reply.mine && !i.due.back), all: [...items.filter((i) => i.state !== "done"), ...done.filter((i) => i.state === "done")], midnight, today: done.filter((i) => i.state === "done" && doneToday(i, midnight)).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
     title: off ? "Laptop offline" : work.length ? `${work.length} ${work.length === 1 ? "session" : "sessions"} working` : "Nothing running", note: off ? `Last seen ${ago(machines[0].seen)}` : "" };
   const views = [["tiles", "Overview", tilesView], ["projects", "Projects", projectsView], ["sessions", "Sessions", sessionsView]];
-  return page("Tasks", `${nav("", vapid, true, machines)}${toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div><nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>${chatBox("Ask for something")}`, { empty: true, count: waits.length, tab: { here: "/", needs: waits.length } });
+  return page("Tasks", `${nav("", vapid, true, machines)}${gone ? `<div class="toast" role="status"><span>Rule removed</span><form method="post" action="/learned"><input type="hidden" name="id" value="${esc(gone)}"><input type="hidden" name="from" value="home"><button name="do" value="back">Put back</button></form></div>` : toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${cards}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div><nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>${chatBox("Ask for something")}`, { empty: true, count: waits.length, tab: { here: "/", needs: waits.length } });
 }
 
 // The start of a message as plain text, for a quote.

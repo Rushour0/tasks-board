@@ -10,7 +10,7 @@ export function wear(note) {
     if (!note.isConnected) return; // another one took its place
     note.remove();
     const u = new URL(location.href);
-    for (const k of ["sent", "later", "replied", "posting"]) u.searchParams.delete(k);
+    for (const k of ["sent", "later", "replied", "posting", "gone"]) u.searchParams.delete(k);
     history.replaceState(history.state, "", u);
   }
   function away() {

@@ -48,6 +48,7 @@
 - **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
   project at a time, or for every session with its latest note. At the bottom of Tasks is a list of the open Claude sessions on your laptop (with Chat on).
 - **Know that your loops still run.** A row of Tasks says your checks are on time, or which one stopped, and from its page you run, pause or fix one (with Chat on).
+- **Hear it without asking.** A stuck check, or a rule the assistant just made, comes to Home as a card with its buttons. Put it away and it stays away on every device.
 - **See how much Claude usage is left.** Home, Tasks and Chat show it at the top for each account. Tap it for every limit and when it is full again (with Chat on).
 
 [Back to the README](../README.md)

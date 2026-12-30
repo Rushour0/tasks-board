@@ -50,11 +50,11 @@ if (document.body.dataset.empty) {
   // The home page shows the first open question, if there is one. "sent" keeps the Undo of the last answer.
   let going = false; // coming back to the page asks twice (shown, and something new): one reload is enough
   const fresh = () => {
-    const sent = document.querySelector(".toast") && new URLSearchParams(location.search).get("sent");
+    const query = new URLSearchParams(location.search), kept = document.querySelector(".toast") && ["sent", "gone"].find((k) => query.get(k));
     if (going || !idle()) return;
     going = true;
     leave(); // the same row gets the focus again on the new page
-    location.replace("/?arrived=1" + (sent ? "&sent=" + encodeURIComponent(sent) : ""));
+    location.replace("/?arrived=1" + (kept ? `&${kept}=${encodeURIComponent(query.get(kept))}` : ""));
   };
   // For a push that never came. Not at once after the last time: a busy hour must not make the page flicker.
   let due;
@@ -281,9 +281,14 @@ if (views) {
     const n = Number(m.dataset.more) + view.querySelectorAll("[data-row][hidden]").length;
     m.textContent = `${n} more`; m.hidden = !n;
   });
+  // Under a typed yes on a low screen the cards say one line each. Where the page still has room, they open to two.
+  const news = document.querySelector(".news"), main = document.querySelector("main");
   const fit = () => {
+    news?.classList.add("open");
+    if (news && main.scrollHeight > main.clientHeight + 1) news.classList.remove("open");
     for (const view of views.children) {
       const drops = [...view.querySelectorAll("[data-drop]")].filter((d) => !d.closest(".circles")).sort((a, b) => a.dataset.drop - b.dataset.drop);
+      view.classList.remove("full");
       drops.forEach((d) => (d.hidden = false));
       count(view);
       for (const d of drops) {
@@ -296,6 +301,8 @@ if (views) {
         d.hidden = false; count(view);
         if (!roomy(view)) { d.hidden = true; count(view); }
       }
+      // Under the news cards there may be no room for even the least: then the view shows nothing, and the page still does not scroll.
+      if (!roomy(view) && news) view.classList.add("full");
       view.classList.toggle("fits", roomy(view));
     }
   };

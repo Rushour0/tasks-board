@@ -521,6 +521,9 @@ export class Board extends DurableObject {
     this.ring("page", "agent");
     return "";
   }
+  // News on Home that was put away, for every device. The last 40.
+  away() { return JSON.parse(this.meta("away", "[]")); }
+  putAway(key) { this.setMeta("away", JSON.stringify([...this.away().filter((k) => k !== key), key].slice(-40))); this.ring("page"); }
   // Auto learning. The laptop's file is the master; this is its last copy, with what was tapped since on top.
   learnedView() { return JSON.parse(this.meta("taps", "[]")).reduce(applyTap, JSON.parse(this.meta("learned", "null")) ?? EMPTY); }
   taps() { return JSON.parse(this.meta("taps", "[]")); }
@@ -971,7 +974,8 @@ export class Board extends DurableObject {
     const orders = this.orders(), pressed = (m, c) => {
       const o = orders.find((x) => x.machine === m.id && x.name === c.name);
       if (!o) return c;
-      if (o.act !== "pause" && o.act !== "resume") return { ...c, running: o.at, problem: "", late: 0, why: "" };
+      // "was" lets the card on Home stay and say that the press is on its way.
+      if (o.act !== "pause" && o.act !== "resume") return { ...c, running: o.at, problem: "", late: 0, why: "", was: { running: c.running, problem: c.problem, late: c.late, why: c.why } };
       const [from, to] = o.act === "pause" ? ["pause", "resume"] : ["resume", "pause"];
       return { ...c, paused: o.act === "pause", running: 0, problem: "", late: 0, can: c.can?.map((a) => (a === from ? to : a)) };
     };
@@ -1186,6 +1190,18 @@ const onScreen = async (i, url) => (i?.send ? { origin: url.origin, hash: await 
 // Until the undo time is over, a session still sees the question as open.
 const held = (i) => (i.state === "answered" && Date.now() - i.answer.at < UNDO_MS ? { ...i, state: "review", answer: null, first: undefined } : i);
 
+// The first open question, else the home page. "error" is why a press on one of its cards was not taken.
+async function home(env, board, url, vapid, error = "") {
+  const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "";
+  const gone = url.searchParams.get("gone");
+  const [seen, sent, all, machines, done, checks, learned, away] = await board.many([["watch", "marks"], ["get", sentId], ["list"], ["machines"], ["finished"], ["checksData"], ["learnedView"], ["away"]]), open = waitingIn(all);
+  const put = ID.test(url.searchParams.get("later") ?? "") ? all.find((i) => i.id === url.searchParams.get("later") && i.back) : null;
+  const after = open.findIndex((i) => i.id === url.searchParams.get("after"));
+  const at = after < 0 ? Number(url.searchParams.get("at")) || 0 : after + 1; // "at" is where the answered one stood
+  const item = await shownNow(board, open[at % open.length]), midnight = dayAt(0, 0, env);
+  const news = { machines: checks.machines, learned, away, zone: env.TIMEZONE || "UTC" };
+  return html(item ? itemPage(item, { home: true, mail: await onScreen(item, url), open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines, midnight, done, news, error, gone: learned.dropped.some((r) => r.id === gone) ? gone : "" }).replace('data-empty="1"', `data-empty="1" data-seen="${seen}"`), error ? 409 : 200);
+}
 async function api(request, env, ctx, board, parts) {
   const bearer = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
   if (!(await same(bearer, env.PUBLISH_KEY))) return json({ error: "bad key" }, 401);
@@ -1511,10 +1527,15 @@ async function handle(request, env, ctx) {
         const what = String(form.get("do") ?? "add"), rule = String(form.get("rule") ?? "").trim();
         if (!["add", "save", "del", "keep", "no", "back", "undo"].includes(what)) return html("Not found", 404);
         error = await board.tapRule(what, String(form.get("id") ?? "").slice(0, 20), rule.slice(0, 1000));
+        if (form.get("from") === "home") return go(!error && ["del", "no"].includes(what) ? "/?gone=" + encodeURIComponent(String(form.get("id"))) : "/"); // refused: the card shows how it is now
         if (!error) return go(form.get("from") === "chat" ? "/chat" : "/learned");
       }
       const [view, all] = await board.many([["learnedView"], ["list"]]);
       return html(learnedPage(view, { error, typed: form, zone: env.TIMEZONE || "UTC", vapid, items: all, version: VERSION }), error ? 400 : 200);
+    }
+    if (url.pathname === "/away" && request.method === "POST") {
+      await board.putAway(String((await request.formData()).get("key") ?? "").slice(0, 200));
+      return go("/");
     }
     if (url.pathname === "/usage") {
       const [machines, all] = await board.many([["machines"], ["list"]]);
@@ -1528,6 +1549,7 @@ async function handle(request, env, ctx) {
         const form = await request.formData();
         at = { m: String(form.get("machine") ?? "").slice(0, 40), c: String(form.get("name") ?? "").slice(0, 80) };
         error = await board.orderCheck(at.m, at.c, String(form.get("act") ?? ""));
+        if (form.get("from") === "home") return error ? home(env, board, new URL("/", url), vapid, error) : go("/");
         if (!error) return go(`/checks${query(at)}#open`);
       }
       const [{ machines, tasks }, all] = await board.many([["checksData"], ["list"]]);
@@ -1548,15 +1570,7 @@ async function handle(request, env, ctx) {
       return html(allPage([...open, ...done], vapid, url.searchParams.get("project"), machines, { midnight: dayAt(0, 0, env), sent: sent ?? put ?? got ?? (url.searchParams.has("posting") ? { posting: true } : null), learned, version, view, asking }), 200,
         chosen ? { "set-cookie": `layout=${chosen}; Path=/; Max-Age=${YEAR}; HttpOnly; Secure; SameSite=Lax` } : {});
     }
-    if (url.pathname === "/") {
-      const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "";
-      const [seen, sent, all, machines, done] = await board.many([["watch", "marks"], ["get", sentId], ["list"], ["machines"], ["finished"]]), open = waitingIn(all);
-      const put = ID.test(url.searchParams.get("later") ?? "") ? all.find((i) => i.id === url.searchParams.get("later") && i.back) : null;
-      const after = open.findIndex((i) => i.id === url.searchParams.get("after"));
-      const at = after < 0 ? Number(url.searchParams.get("at")) || 0 : after + 1; // "at" is where the answered one stood
-      const item = await shownNow(board, open[at % open.length]), midnight = dayAt(0, 0, env);
-      return html(item ? itemPage(item, { home: true, mail: await onScreen(item, url), open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines, midnight, done }).replace('data-empty="1"', `data-empty="1" data-seen="${seen}"`));
-    }
+    if (url.pathname === "/") return home(env, board, url, vapid);
     if (parts[0] === "f" && parts.length === 3 && ID.test(parts[1])) {
       return sendFile(request, board, parts[1], parts[2]);
     }
