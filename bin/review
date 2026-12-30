@@ -38,6 +38,13 @@
         one ID are harmless, so an old one can also be left running.
   review task ID --title T --state building|queued|done [--summary S] [--body-file F.md]
         A board row that needs nothing from {OWNER}.
+        --waiting NAME: {OWNER} waits for NAME's reply. --owes NAME: NAME waits for {OWNER}'s. --since 2030-01-31 if it began
+        before today. An empty NAME ("") clears it. Not with --hold or --for.
+  review waiting        Who is still to reply, the longest first.
+  review waiting ID (--waiting NAME | --owes NAME) [--since D] [--title T] [--summary S] [--project P]
+        Mark an open item without changing anything else. A new or finished ID needs --title.
+  review replied ID     The reply came, or was sent.
+  review off FROM [TO]  Days off, as 2030-01-31: no reminders, and they do not count. Also review off --list, --clear.
   review done ID        Close an item.
   review list           Every open item and its state.
   review rm ID          Delete an item.
@@ -49,7 +56,8 @@ Use an existing name when one fits: `review projects` lists them.
 IDs are lowercase letters, digits and dashes. Asking again with the same ID updates the item
 and asks for a new answer. Never put secrets or customer personal data on the board.
 """
-import argparse, json, os, re, subprocess, sys, time, urllib.error, urllib.request, uuid
+import argparse, calendar, json, os, re, subprocess, sys, time, urllib.error, urllib.request, uuid
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -153,6 +161,55 @@ def check_ask(a):
         sys.exit("review: not sent. Make it easier to answer (see review --help):\n  " + "\n  ".join(bad))
 
 
+def day(text):
+    try:
+        return date.fromisoformat(text) if re.fullmatch(r"\d{4}-\d\d-\d\d", text) else sys.exit(f"review: not sent. A date is like 2030-01-31, not {text}")
+    except ValueError:
+        sys.exit(f"review: not sent. There is no day {text}")
+
+
+def reply_of(a):
+    """What --waiting, --owes and --since say: None when not given, "" to clear, else the reply."""
+    name = a.owes if a.owes is not None else a.waiting
+    if a.since is not None and not (name or "").strip():
+        sys.exit("review: not sent. --since goes with --waiting NAME or --owes NAME")
+    if name is None:
+        return None
+    if len(name.strip()) > 40:
+        sys.exit("review: not sent. A name is 40 characters at most")
+    if not name.strip():
+        return ""
+    reply = {"who": name.strip(), "mine": a.owes is not None}
+    if a.since is not None:  # noon UTC of that day, and never in the future
+        reply["since"] = min(calendar.timegm((*day(a.since).timetuple()[:3], 12, 0, 0)), int(time.time())) * 1000
+    return reply
+
+
+def waiting(a):
+    if not a.id:
+        if (a.waiting, a.owes, a.since, a.title, a.summary, a.project) != (None,) * 6:
+            sys.exit("review: not sent. Give the ID of the item")
+        for r in call("GET", "", path_="replies"):
+            since = time.strftime("%Y-%m-%d", time.localtime(r["since"] / 1000))
+            print(f"{'waits for you' if r['mine'] else 'you wait for':13}  {r['who']:12}  since {since}  {r['id']:40} {r['title']}")
+        return
+    reply = reply_of(a)
+    if not reply:
+        sys.exit(f"review: not sent. Say who with --waiting NAME or --owes NAME. To end it: review replied {a.id}")
+    who = session()
+    data = {**reply, "session": who.get("session", "")}
+    if a.title is not None:
+        data["title"] = a.title
+    if a.summary is not None:
+        data["summary"] = a.summary
+    if a.title is not None or a.project is not None:  # an item that is new, or opened again, shows its project
+        data["project"] = project(a, data["session"])
+    if SECRET.search(json.dumps(data)):
+        sys.exit("review: this looks like it holds a key, token or password. Not published.")
+    call("PUT", "", data, path_="replies/" + a.id)
+    print(f"{BASE}/t/{a.id}")
+
+
 def publish(a, state):
     if state == "review":
         check_ask(a)
@@ -169,6 +226,11 @@ def publish(a, state):
         if not data["facts"] and CHANGE.search(" ".join([a.title, *a.option])):
             print("review: sent, but this looks like a change to code or a live page. Ask again with --tests --size --risk --undo, "
                   f"so {OWNER} can say yes without opening the code.", file=sys.stderr)
+    reply = reply_of(a) if state != "review" else None
+    if reply is not None:
+        if a.wait is not None:
+            sys.exit("review: not sent. --waiting and --owes do not go with --hold or --for")
+        data["reply"] = reply or None
     if getattr(a, "wait", None) is not None:
         if state != "queued":
             sys.exit("review: not sent. --hold and --for go with --state queued")
@@ -273,9 +335,17 @@ def main():
             for k in FACTS: c.add_argument("--" + k)
         else:
             c.add_argument("--state", required=True, choices=["building", "queued", "done"])
+            r = c.add_mutually_exclusive_group()
+            r.add_argument("--waiting", metavar="NAME", help=f"{OWNER} waits for this person's reply"); r.add_argument("--owes", metavar="NAME", help=f"this person waits for {OWNER}'s reply")
+            c.add_argument("--since", metavar="YYYY-MM-DD", help="the day that reply began to be awaited")
             w = c.add_mutually_exclusive_group()
             w.add_argument("--hold", dest="wait", action="store_const", const="hold", help=f"with --state queued: {OWNER} put it off. It is folded away and not counted as waiting")
             w.add_argument("--for", dest="wait", metavar="NAME", help="with --state queued: it waits for this person. Folded away too. --for \"\" ends either")
+    c = s.add_parser("waiting", help="who is still to reply, or mark an item"); c.add_argument("id", nargs="?"); c.add_argument("--since", metavar="YYYY-MM-DD")
+    r = c.add_mutually_exclusive_group(); r.add_argument("--waiting", metavar="NAME"); r.add_argument("--owes", metavar="NAME")
+    for name in ("--title", "--summary", "--project"): c.add_argument(name)
+    s.add_parser("replied", help="the reply came, or was sent").add_argument("id")
+    c = s.add_parser("off", help="days off"); c.add_argument("day", nargs="*", metavar="YYYY-MM-DD"); g = c.add_mutually_exclusive_group(); g.add_argument("--list", action="store_true"); g.add_argument("--clear", action="store_true")
     c = s.add_parser("wait"); c.add_argument("id", nargs="+"); c.add_argument("--timeout", type=float, default=43200); c.add_argument("--every", type=float, default=float(SET.get("look", 5)))
     for name in ("done", "rm"):
         s.add_parser(name).add_argument("id")
@@ -285,6 +355,16 @@ def main():
     try:
         if a.cmd == "ask": publish(a, "review")
         elif a.cmd == "task": publish(a, a.state)
+        elif a.cmd == "waiting": waiting(a)
+        elif a.cmd == "replied": call("DELETE", "", path_="replies/" + a.id)
+        elif a.cmd == "off":
+            if len(a.day) > 2 or bool(a.day) == (a.list or a.clear):
+                sys.exit("review: review off FROM [TO], review off --list or review off --clear")
+            if a.day:
+                got = call("PUT", "", {"from": str(day(a.day[0])), "to": str(day(a.day[-1]))}, path_="off")
+            else:
+                got = call("DELETE" if a.clear else "GET", "", path_="off")
+            print("\n".join(f"{r['from']} to {r['to']}" for r in got) or "no days off")
         elif a.cmd == "wait": wait(a)
         elif a.cmd == "done": call("PUT", f"/{a.id}", {"state": "done"})
         elif a.cmd == "say":

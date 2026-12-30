@@ -13,7 +13,8 @@ LOGS = Path(os.environ.get("LOGS") or tempfile.mkdtemp(prefix="board-tests-"))
 CONFIG = next(c for c in ("wrangler.local.jsonc", "wrangler.jsonc") if (ROOT / c).exists())
 NOT_TESTS = {"all", "demo"}
 ZONE = "Asia/Kolkata"  # any will do, as long as the board and the test have the same one
-EXTRA = {"bell": ["--var", "LOOK:3"], "checks_page": ["--var", "TIMEZONE:" + ZONE], "reads": ["--var", "COUNT_READS:1"], "later": ["--var", "REMIND_MS:6000", "--var", "TIMEZONE:" + ZONE]}
+EXTRA = {"bell": ["--var", "LOOK:3"], "checks_page": ["--var", "TIMEZONE:" + ZONE], "reads": ["--var", "COUNT_READS:1"], "later": ["--var", "REMIND_MS:6000", "--var", "TIMEZONE:" + ZONE],
+         "replies": ["--var", "REMIND_MS:6000", "--var", "TIMEZONE:" + ZONE, "--var", "REPLIES_ALWAYS:1"]}
 groups, lock, stopping = set(), threading.Lock(), threading.Event()
 
 
@@ -62,7 +63,7 @@ def one(name, port):
                 time.sleep(.3)
             python = ["uv", "run", "--with", "playwright==1.58.0", "python"] if "playwright" in test.read_text() else [sys.executable]
             env = {k: v for k, v in os.environ.items() if k not in ("PORT", "JOBS")}  # budget.py starts its own boards on its own ports
-            t = start([*python, str(test)], out, {**env, "BASE": f"http://localhost:{port}", "PYTHONUNBUFFERED": "1", **({"TZ": ZONE} if name == "later" else {}), **({"JOBS": "5"} if name == "budget" else {})})
+            t = start([*python, str(test)], out, {**env, "BASE": f"http://localhost:{port}", "PYTHONUNBUFFERED": "1", **({"TZ": ZONE} if name in ("later", "replies") else {}), **({"JOBS": "5"} if name == "budget" else {})})
             try:
                 code = t.wait(600)
             except subprocess.TimeoutExpired:

@@ -27,7 +27,8 @@ RULES = """{start}
   real run and the real diff. Leave out what you did not check. A plain question needs none of them.
 - Judge product choices by one rule: the person thinks less and presses less. Keep confirmation for money, sends and deletes.
 - Keep the board current: `review ask` for what needs them, `review task` for what is building or up next,
-  `review done` when finished. A task they put off is `--state queued --hold`, one that waits for a person `--state queued --for NAME`. Run `review wait <id>` in the background so the answer wakes you.
+  `review done` when finished. A task they put off is `--state queued --hold`, one that waits for a person `--state queued --for NAME`. When you or they wait for a person's reply, mark it (`review waiting ID
+  --waiting NAME`, or `--owes NAME` when that person waits for them; `review replied ID` ends it). Run `review wait <id>` in the background so the answer wakes you.
 - An answer on the board is {owner}'s decision. Pushes, deploys, sent mail and deletes still need their yes in chat.
 {usage}{end}
 """

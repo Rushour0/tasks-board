@@ -11,6 +11,8 @@ on your phone, so you can answer with a tap and the work carries on.
 
 - **Stop checking on Claude.** Your phone buzzes when a session needs you, and tapping the popup opens that question.
 - **Not now? Pick a time.** "Remind me later" puts a question away and brings it back with a popup.
+- **See who owes a reply.** Tasks lists who waits for you and who you wait for, the longest first. When a reply has waited a
+  working day, one popup at 10:00 says who. Weekends and your days off do not count. Tap "Got a reply" and it is gone; nothing is sent from there.
 - **Decide in seconds.** One question at a time. Every answer is in view, the suggested one first with its reason, and
   a box for your own words under them. "Remind me later" and the details are there if you want them.
 - **Say yes without opening the code.** A question about a change shows a small box of facts above the answers: tests, size, what could go
@@ -278,6 +280,14 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 
 - Popups do not come? `bin/review phones` shows which devices are signed up and what they last showed.
 - Name this laptop on the board: `bin/review machine "Desk"`.
+- Mark that you wait for a reply: `bin/review waiting ID --waiting Sam` (`--owes Sam` when Sam waits for you; a new ID also
+  needs `--title` and `--project`). `bin/review waiting` lists them, `bin/review replied ID` ends one. `review task` takes the
+  same two options, and `--since 2030-01-31`.
+- Days off: `bin/review off 2030-01-31 2030-02-04`, `bin/review off --list`, `bin/review off --clear`. Moving the board does not
+  take them along.
+- Let your laptop look for missing replies once a working day (with Chat on): add `"replies": {"at": "09:30", "mail": true, "github": true}` to
+  the settings and restart the assistant. Pull requests come from `gh`. Mail needs the Gmail connector in your Claude account; the Claude that reads it can only
+  search and read, and a mail read uses some of your plan. Nothing is sent, and only rows it made itself are changed.
 - Settings: `~/.config/review-board/config.json`. Run `python3 setup.py` again after a change.
 - Your own rules for the Chat assistant: `~/.config/review-board/assistant.md`.
 - Keep the laptop awake on battery too, for Chat: add `"awake_on_battery": true` to the settings and run the setup again. It uses more
@@ -335,7 +345,7 @@ that nothing big is bright in dark mode, and that every corner is one of four si
 `test/files_whole.py` sends one all the way to a stand-in assistant. `test/repeat.py` checks that a question sent twice over a bad connection keeps
 its answer, and `test/lanes.py` that Tasks opens with something on the screen, and
 `test/steady.py` that the assistant never looks closed. `test/checks_page.py` tries the Checks page.
-`test/list.py` the list of tasks, `test/align.py` that edges, marks and rows line up, `test/tabs.py` the bar with Home, Tasks and Chat, `test/still.py` that it never moves, `test/column.py` that every page keeps to one column, `test/peek.py` the sheet over the list,
+`test/replies.py` who owes a reply: both lists, the working days and the popup, `test/replies_agent.py` the daily look for them, `test/list.py` the list of tasks, `test/align.py` that edges, marks and rows line up, `test/tabs.py` the bar with Home, Tasks and Chat, `test/still.py` that it never moves, `test/column.py` that every page keeps to one column, `test/peek.py` the sheet over the list,
 `test/pictures.py` the Now and Proposed pictures, `test/boxes.py` that no page shows a key, and the Waiting list, and `test/take.py` Copy and Save.
 `test/toast.py` checks that nothing on the page moves for the note with Undo, and that it stays away once put away, and
 `test/answers.py` that a question shows every answer and the box for own words.

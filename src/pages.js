@@ -101,6 +101,7 @@ code{font:14px ui-monospace,Menlo,monospace;background:var(--soft);padding:1px 5
 .error{color:var(--warn);font-weight:600}.muted{color:var(--muted);font-size:15px}
 .rest{margin:auto 0;text-align:center;padding:40px 0}.rest h1{margin:0 0 8px}
 h2{font-family:inherit;font-weight:650;font-size:17px;line-height:1.3;margin:28px 0 4px}
+.status.wait{white-space:normal}.replied{display:grid;gap:10px;margin:14px 0 20px}
 .i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ans{display:flex;gap:6px;font-size:16px;font-weight:600;line-height:1.35}.ans .i{color:var(--go)}.ans>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .status{display:inline-flex;align-items:center;gap:6px;font-size:15px;color:var(--muted);white-space:nowrap}.status .i{width:19px;height:19px}.status.building,.status.review,.status.answered{color:var(--go);font-weight:600}
@@ -153,7 +154,7 @@ a.card:active,.machines li>a:active{background:var(--soft)}@media(hover:hover){a
 .card>.i,.machines li .i{flex:none;width:18px;height:18px;color:var(--muted)}.lane:is(.ask,.working) .card>.i,.machines .busy .i{color:var(--go)}
 .calm .t{flex:1;min-width:0}.calm .t>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.card strong{font-weight:400}.card small,.machines li span span{font-size:13px;color:var(--muted)}
 .lane.ask .card{align-items:flex-start;padding-block:13px}.lane.ask .card strong{font-weight:650;line-height:21px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.lane.ask .card>.i{margin-top:1.5px}.lane.ask .card :is(.tag,time){line-height:21px}
-.card .tag{flex:none;min-width:22px;text-align:right;font-size:12px;font-weight:600;color:var(--muted)}.card time{flex:none;min-width:46px;text-align:right;font-size:13px;color:var(--muted);white-space:nowrap}
+.card .tag{flex:none;min-width:22px;text-align:right;font-size:12px;font-weight:600;color:var(--muted)}.card .who{max-width:96px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:400}.card time{flex:none;min-width:46px;text-align:right;font-size:13px;color:var(--muted);white-space:nowrap}
 .older{border:0}.older summary{justify-content:flex-start;gap:8px}.older summary::after,.older[open]>summary::after{content:"";width:6px;height:6px;margin-top:-4px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.older[open]>summary::after{margin-top:2px;transform:rotate(225deg)}.calm .older summary{min-height:48px;padding-left:28.5px;font-size:14px;color:var(--muted)}
 .only{margin:0}.only select{min-height:44px;max-width:220px;border:0;background:none;color:var(--muted);font:500 13px system-ui}.only .picker{flex:none;max-width:220px}.only .picker>button{min-height:44px;justify-content:flex-end;gap:8px;padding:0 0 0 8px;background:none;color:var(--muted);font:500 13px system-ui}.only .picker>button::after{margin-right:1.5px}.only .picker [role=listbox]{left:auto;right:0}
 .machines section.asleep li{opacity:.6}.machines h3{display:grid;margin:8px 0 2px;font-size:15px}.machines h3 small{font-size:13px;font-weight:400;color:var(--muted)}.machines ul{list-style:none;margin:0;padding:0}.machines li span span{line-height:1.4}.machines li>*{align-items:flex-start;padding-block:6px}.machines li .i{margin-top:3px}
@@ -167,6 +168,7 @@ a.card:active,.machines li>a:active{background:var(--soft)}@media(hover:hover){a
 .work{grid-column:1/-1;min-width:0;background:var(--live);color:var(--on-live);min-height:0}.work h2{color:var(--live-title);font:650 24px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}.work p{margin:4px 0 0}.work>a{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}.work .head{margin-bottom:10px}.work time{color:inherit}.work>a .one{flex:1}.work>a .i{flex:none;color:inherit;opacity:.6}.work>.new .one{font-weight:650}.work>.new .i{color:var(--live-title);opacity:1}
 .day{display:block;margin-top:16px}.rail{display:block;position:relative;height:3px;margin:0 11px;border-radius:var(--r-xs);background:var(--line)}.rail i{position:absolute;top:50%;width:22px;height:22px;margin:-11px;border-radius:50%;background:var(--soft)}.rail .i{display:block;width:22px;height:22px}.rail .end path{stroke:var(--soft)}.day small{display:flex;justify-content:space-between;margin-top:13px;font-size:13px}
 .fin,.set{grid-column:1/-1}.tile.set{flex-direction:row;align-items:center;gap:10px;min-height:48px;padding-block:8px}.set .one{flex:1}.set .i{flex:none;color:var(--muted)}
+.set.owed{flex-wrap:wrap;row-gap:0}.set.owed .one{flex:1 0 auto;max-width:calc(100% - 32px)}.set.owed time{margin-left:auto}
 .use{grid-column:1/-1;min-height:0;gap:8px;color:inherit;text-decoration:none}section.use{margin:0 0 12px;gap:14px}.use h2{margin:0;font-size:20px}.acc{display:grid;grid-template-columns:88px 1fr auto;align-items:center;gap:12px;font-size:16px}.tile .acc b{margin:0;min-width:74px;text-align:right;font:600 15px/1.3 system-ui,sans-serif}.gauge{display:block;height:8px;border-radius:var(--r-xs);background:var(--line);overflow:hidden}.gauge i{display:block;height:100%;border-radius:var(--r-xs);background:var(--go)}.gauge.low i{background:var(--warn)}.use b.low{color:var(--warn)}.use .limit{display:grid;gap:5px}.use .limit .acc{grid-template-columns:1fr auto;gap:6px 12px}.use .limit .gauge{grid-area:2/1/auto/-1}.acc>small{grid-column:2/-1;text-align:right}
 nav:has(.left-line){flex-wrap:wrap;row-gap:0}nav .left-line{flex:0 0 100%;min-height:32px;flex-wrap:wrap;align-content:center;gap:0 14px;font-size:13px;white-space:nowrap;color:var(--muted)}.left-line b{color:inherit;font-weight:600}.left-line b.low{color:var(--warn)}
 /* What waits for a typed yes. */
@@ -287,7 +289,8 @@ const nav = (left, vapid, setup = false, machines = [], checks = "") => {
   const buttons = `<button id="install" type="button" hidden>Install app</button><button id="bell" type="button" hidden data-key="${esc(vapid)}">${setup ? "Notify me" : "Turn on"}</button>`;
   return `<nav${left ? "" : ' class="tabbed"'}>${left}<span class="right">${setup ? buttons : ""}</span>${left ? "" : usageLine(machines, true)}${checks}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
 };
-const toast = (i) => (i?.back ? `<div class="toast" role="status"><span>Back ${esc(i.back)}</span><form method="post" action="/t/${i.id}/later"><button name="in" value="now">Undo</button></form></div>` : i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
+const undone = (i) => `<div class="toast" role="status"><span>${esc(i.due?.back ? `Back ${i.due.back}` : i.was.reply.mine ? "Marked as replied" : "Got a reply")}</span><form method="post" action="/t/${i.id}/reply"><button name="do" value="undo">Undo</button></form></div>`;
+const toast = (i) => (i?.was && i.was.v === i.version ? undone(i) : i?.back ? `<div class="toast" role="status"><span>Back ${esc(i.back)}</span><form method="post" action="/t/${i.id}/later"><button name="in" value="now">Undo</button></form></div>` : i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
 const ICONS = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
@@ -303,6 +306,8 @@ const ICONS = {
   warn: '<path d="M12 4 2.8 20h18.4z"/><path d="M12 10v4.5M12 17.3v.1"/>',
   tick: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   todo: '<circle cx="12" cy="12" r="9"/>',
+  owe: '<path d="M18 6 7 17M7 8v9h9"/>',
+  await: '<path d="M6 18 17 7M8 7h9v9"/>',
   clip: '<path d="m20 11.5-7.8 7.8a5 5 0 0 1-7-7l8.3-8.4a3.3 3.3 0 0 1 4.7 4.7l-8.3 8.3a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/>',
   file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>',
 };
@@ -312,6 +317,21 @@ const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${
 // Where an item stands, as an icon and one word.
 const STATUS = { review: ["ask", "Needs you"], answered: ["sent", "Sent"], building: ["working", "Working"], queued: ["next", "Up next"], done: ["done", "Done"] };
 const status = (i) => `<span class="status ${i.state}">${icon(STATUS[i.state][0])}${i.state === "queued" && i.wait ? (i.wait === "hold" ? "On hold" : `Waits for ${esc(i.wait)}`) : STATUS[i.state][1]}</span>`;
+
+// Open tasks with somebody still to reply, the longest first. "due" is what the board works out about that reply.
+export const replying = (items) => items.filter((i) => i.due && !needsYes(i) && i.state !== "done" && i.state !== "review").sort((a, b) => a.reply.since - b.reply.since);
+const whom = (i) => (i.reply.mine ? `${i.reply.who} waits for you` : `You wait for ${i.reply.who}`);
+const namesOf = (list) => [...new Set(list.map((i) => i.reply.who))];
+const waiters = (names) => (names.length === 1 ? `${names[0]} waits for you` : `${names.length} people wait for you`);
+// The words of the day's one popup, from the overdue ones, the longest first.
+export function nudgeWords(list) {
+  const mine = namesOf(list.filter((i) => i.reply.mine)), others = list.filter((i) => !i.reply.mine), top = others[0], longest = top && `${top.reply.who}, ${top.due.age}`;
+  if (!mine.length) return { title: others.length === 1 ? `${top.reply.who} has not replied` : `You wait for ${others.length} replies`, body: `The longest is ${longest}.` };
+  const said = mine.length > 3 ? `${mine.slice(0, 3).join(", ")} and ${mine.length - 3} more` : mine.length > 1 ? `${mine.slice(0, -1).join(", ")} and ${mine.at(-1)}` : mine[0];
+  return { title: waiters(mine), body: `${said}.${top ? ` You wait for ${others.length} more, ${others.length > 1 ? "the longest is " : ""}${longest}.` : ""}` };
+}
+const replyLine = (i) => `<p><span class="status wait">${icon(i.reply.mine ? "owe" : "await")}${esc(whom(i))}, ${i.due.age}</span></p>`;
+const replyForm = (i) => `<p class="muted">Since ${i.due.date}${i.due.back ? `. Back ${esc(i.due.back)}` : ""}</p><form class="replied" method="post" action="/t/${i.id}/reply"><button class="opt pick" name="do" value="got">${i.reply.mine ? "I replied" : "Got a reply"}</button><button class="opt" name="do" value="later">Remind me later</button></form>`;
 
 // Tests, size, risk and undo, for a change to code or a live page. A plain question has none of them and no box.
 function factsBox(facts = {}) {
@@ -361,7 +381,7 @@ export function yesBar(items) {
   return `<div id="yes">${i ? `<div class="yes"><p class="words"><a href="/t/${i.id}">${esc(i.yes)}</a></p>${yesBox(i, ' form="yes-form"')}</div>` : ""}${list.length > 1 ? `<a class="yes-more" href="/all">${list.length - 1} more waiting for a typed yes</a>` : ""}</div>`;
 }
 const LISTED = 1000; // rows in one group
-const SHOWN_DONE = 4, SHOWN_WAITING = 8; // rows before the fold
+const SHOWN_DONE = 4, SHOWN_WAITING = 8, SHOWN_REPLIES = 6; // rows before the fold
 // When a task was finished. One from before the board kept that time (finished) counts as today's only if it was also made today: its last
 // change may be a later edit, and then nobody knows the day. "finishedBy" is its last change before such an edit.
 const doneAt = (i) => i.finished ?? i.finishedBy ?? i.updated;
@@ -370,24 +390,29 @@ const byDone = (a, b) => doneAt(b) - doneAt(a);
 // What each lane holds. Every open task is in exactly one. "work" is what running() says, so Working is the same here and on the home page.
 function sort(items, work, midnight) {
   const open = items.filter((i) => !needsYes(i)).toSorted((a, b) => b.updated - a.updated), at = (state) => (i) => state.includes(i.state) && !work.some((w) => w.task?.id === i.id);
-  const done = items.filter((i) => i.state === "done").sort(byDone);
+  const done = items.filter((i) => i.state === "done").sort(byDone), replies = replying(open), due = replies.filter((i) => !i.due.back);
   return {
+    owes: due.filter((i) => i.reply.mine),
+    awaits: due.filter((i) => !i.reply.mine),
     yes: oldest(items),
     ask: open.filter((i) => i.state === "review" && !i.back).sort((a, b) => a.created - b.created),
     working: work.map((w) => w.task ?? { id: "", href: w.href, state: "building", project: w.project, title: w.title }),
     // The third entry folds a group and leaves it out of the count: nothing in it moves until someone else does, or the person says so.
-    next: [["Started", open.filter(at(["answered", "building"]))], ["Next", open.filter((i) => i.state === "queued" && !i.wait)], ["Waits for someone", open.filter((i) => i.state === "queued" && i.wait && i.wait !== "hold"), true],
-      ["On hold", open.filter((i) => i.state === "queued" && i.wait === "hold"), true], ["Back later", open.filter((i) => i.state === "review" && i.back), true]],
+    next: [["Started", open.filter((i) => !i.due && at(["answered", "building"])(i))], ["Next", open.filter((i) => !i.due && i.state === "queued" && !i.wait)], ["Waits for someone", open.filter((i) => !i.due && i.state === "queued" && i.wait && i.wait !== "hold"), true],
+      ["On hold", open.filter((i) => !i.due && i.state === "queued" && i.wait === "hold"), true], ["Back later", open.filter((i) => i.state === "review" && i.back), true], ["Put off", replies.filter((i) => i.due.back), true]],
     done: [["Today", done.filter((i) => doneToday(i, midnight))], ["Earlier", done.filter((i) => !doneToday(i, midnight))]],
   };
 }
 // One row: a mark for where it stands (and a word for it, for a screen reader), the title, the project's two letters and how long ago.
 const MARKS = { review: ["ask", "Needs you"], answered: ["sent", "Sent"], building: ["working", "Started"], queued: ["next", "Next"], done: ["done", "Done"] };
-const card = (i, { word, why = "" } = {}) => {
+const card = (i, { word, why = "", reply = false } = {}) => {
+  const words = `<span class="t"><strong>${esc(i.title || i.id)}</strong>${why && `<small>${esc(why)}</small>`}</span>`;
+  // The name stands where the project's letters are, and the days where the time is.
+  if (reply) return `<a class="card" href="/t/${i.id}">${icon(i.reply.mine ? "owe" : "await")}<span class="sr">${esc(whom(i))}: </span>${words}<span class="tag who" aria-hidden="true">${esc(i.reply.who)}</span><time>${i.due.age}</time></a>`;
   const state = i.back ? "queued" : i.state, [mark, name] = MARKS[state] ?? MARKS.queued;
-  return `<a class="card ${state}" href="${esc(i.href ?? `/t/${i.id}`)}">${icon(mark)}<span class="sr">${word ?? name}: </span><span class="t"><strong>${esc(i.title || i.id)}</strong>${why && `<small>${esc(why)}</small>`}</span><span class="tag">${i.project ? `<span aria-hidden="true">${esc(initials(i.project))}</span><span class="sr">${esc(i.project)}</span>` : ""}</span>${time(state === "done" ? doneAt(i) : i.updated) || "<time></time>"}</a>`;
+  return `<a class="card ${state}" href="${esc(i.href ?? `/t/${i.id}`)}">${icon(mark)}<span class="sr">${word ?? name}: </span>${words}<span class="tag">${i.project ? `<span aria-hidden="true">${esc(initials(i.project))}</span><span class="sr">${esc(i.project)}</span>` : ""}</span>${time(state === "done" ? doneAt(i) : i.updated) || "<time></time>"}</a>`;
 };
-const why = (i) => (i.back ? `Back ${i.back}` : i.wait === "hold" ? "On hold" : i.wait ? `Waits for ${i.wait}` : "");
+const why = (i) => (i.due?.back ? `Back ${i.due.back}` : i.back ? `Back ${i.back}` : i.wait === "hold" ? "On hold" : i.wait ? `Waits for ${i.wait}` : "");
 const heading = (name, n, extra = "") => `<div class="gh"><h2>${name}<b>${n}</b></h2>${extra}</div>`;
 const fold = (words, inner) => `<details class="older"><summary>${words}</summary>${inner}</details>`;
 // One list: what needs the person, what is being worked on, what waits and what is done. The ids are what links from elsewhere land on.
@@ -403,13 +428,17 @@ function taskList(all, work, only, midnight, off) {
   // A folded group is left out of the count: nothing in it moves until someone else does, or the person says so.
   const waiting = l.next.filter(([, , folded]) => !folded).flatMap(([, list]) => list), parked = l.next.filter(([, , folded]) => folded).flatMap(([, list]) => list);
   const [[, today], [, earlier]] = l.done;
+  const replies = [["Waiting for you", l.owes], ["Waiting for others", l.awaits]].filter(([, list]) => list.length).map(([name, list], n) => {
+    const show = (some) => rows(some, () => ({ reply: true }));
+    return `<section${n ? "" : ' id="replies"'} class="lane rep">${heading(name, list.length)}${show(list.slice(0, SHOWN_REPLIES))}${list.length > SHOWN_REPLIES ? fold(`${list.length - SHOWN_REPLIES} more`, show(list.slice(SHOWN_REPLIES))) : ""}</section>`;
+  }).join("");
   const parts = [
     ["ask", "Needs you", l.yes.length + l.ask.length, l.yes.map((i) => yesCard(i)).join("") + rows(l.ask) || none("Nothing needs you."), filter],
     ["working", "Working", l.working.length, rows(l.working, () => ({ word: "Working" })) || none(off ? "Laptop offline." : "Nothing is being worked on.")],
-    ["next", "Waiting", waiting.length, rows(waiting.slice(0, SHOWN_WAITING)) + (waiting.length > SHOWN_WAITING ? fold(`${waiting.length - SHOWN_WAITING} more`, rows(waiting.slice(SHOWN_WAITING))) : "") + (parked.length ? fold(`${parked.length} on hold${parked.some((i) => i.back) ? ", for later" : ""} or waiting for someone`, rows(parked, (i) => ({ why: why(i) }))) : "") || none("Nothing is waiting.")],
+    ["next", "Waiting", waiting.length, rows(waiting.slice(0, SHOWN_WAITING)) + (waiting.length > SHOWN_WAITING ? fold(`${waiting.length - SHOWN_WAITING} more`, rows(waiting.slice(SHOWN_WAITING))) : "") + (parked.length ? fold(`${parked.length} on hold${parked.some((i) => i.back || i.due) ? ", for later" : ""} or waiting for someone`, rows(parked, (i) => ({ why: why(i), reply: Boolean(i.due) }))) : "") || none("Nothing is waiting.")],
     ["done", today.length ? "Done today" : "Done", today.length, rows(today.slice(0, SHOWN_DONE)) + (today.length > SHOWN_DONE ? fold(`${today.length - SHOWN_DONE} more`, rows(today.slice(SHOWN_DONE))) : "") + (earlier.length ? fold(`Earlier<b>${earlier.length}</b>`, rows(earlier)) : "") || none("Nothing is finished yet.")],
   ];
-  return parts.map(([k, name, n, body, extra], at) => `<section id="lane${at}" class="lane ${k}">${heading(name, n, extra)}${body}</section>`).join("");
+  return parts.map(([k, name, n, body, extra], at) => `<section id="lane${at}" class="lane ${k}">${heading(name, n, extra)}${body}</section>${at ? "" : replies}`).join("");
 }
 // The assistant starts for a message and leaves after its reply, so in a list of sessions it would come and go all day. It is there as long
 // as a laptop is online: one steady row for the whole board (here), and never a session that started, works or ended.
@@ -430,10 +459,10 @@ function sessionRows(machines, items) {
 }
 // The task in the sheet over the list: what the page shows first, and the same forms. What waits for a typed yes has no button here.
 export function peekFragment(i, evening = true) {
-  const asking = i.state === "review", deciding = asking || needsYes(i);
-  const foot = needsYes(i) ? `<p class="words">${esc(i.yes)}</p><a class="opt" href="/t/${i.id}">Open</a>` : asking ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
+  const asking = i.state === "review", deciding = asking || needsYes(i), awaited = replying([i]).length > 0;
+  const foot = needsYes(i) ? `<p class="words">${esc(i.yes)}</p><a class="opt" href="/t/${i.id}">Open</a>` : asking || awaited ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
   return `<div class="pk-head">${project(i.project, asking ? " asks" : "") || "<span></span>"}<a href="/t/${i.id}">Open</a></div>
-<div class="pk-body"><h2 id="pk-title">${esc(i.title || i.id)}</h2>${i.answer ? answerCard(i) : asking ? "" : `<p>${status(i)}</p>`}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${pictures(i, asking)}${deciding ? factsBox(i.facts) : ""}${needsYes(i) || !asking ? "" : i.back ? `<p class="muted">This comes back ${esc(i.back)}.</p>` : answerForm(i, { arrived: true }) + laterFold(i, evening)}</div>${foot && `\n<div class="pk-foot">${foot}</div>`}`;
+<div class="pk-body"><h2 id="pk-title">${esc(i.title || i.id)}</h2>${i.answer ? answerCard(i) : ""}${awaited ? replyLine(i) : i.answer || asking ? "" : `<p>${status(i)}</p>`}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${pictures(i, asking)}${deciding ? factsBox(i.facts) : ""}${needsYes(i) || !asking ? "" : i.back ? `<p class="muted">This comes back ${esc(i.back)}.</p>` : answerForm(i, { arrived: true }) + laterFold(i, evening)}${awaited ? replyForm(i) : ""}</div>${foot && `\n<div class="pk-foot">${foot}</div>`}`;
 }
 export function allPage(items, vapid, only, machines = [], { midnight = 0, sent = null } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
@@ -555,10 +584,11 @@ export function checksPage(machines, zone, vapid, tasks, items = []) {
   return page("Checks", `${nav(back("/"), vapid)}<h1>Checks</h1>${all.length ? all.filter(stopped).map(block).join("") + all.filter((x) => x.state === "ok").map(row).join("") + lost : '<p class="sum">Nothing here yet.</p>'}`, { tab: { needs: needsCount(items) } });
 }
 // The three ways to look at it. The tiles come first; the others are a swipe or a dot away.
-function tilesView({ work, title, note, today, later, machines, midnight, all }) {
+function tilesView({ work, title, note, today, later, owed, machines, midnight, all }) {
   const list = liveList(work);
   return `<div class="grid"><div class="tile work"><div class="head"><h2>${title}</h2>${moreOf(work, list.shown)}</div>${note ? `<p>${note}</p>` : ""}${list.html}</div><a class="tile fin" href="/all#lane3"><b>${today}</b><small>finished today</small>${dayLine(marks(all, machines), midnight)}</a>${
-    later ? `<a class="tile set" href="/t/${later.id}"${drop(23)}>${icon("next")}<span class="one">${esc(later.title || later.id)}</span><time>${esc(later.back.replace(/^at /, ""))}</time></a>` : ""}</div>`;
+    later ? `<a class="tile set" href="/t/${later.id}"${drop(22)}>${icon("next")}<span class="one">${esc(later.title || later.id)}</span><time>${esc(later.back.replace(/^at /, ""))}</time></a>` : ""}${
+    owed.length ? `<a class="tile set owed" href="/all#replies"${drop(23)}>${icon("next")}<span class="one">${esc(waiters(namesOf(owed)))}</span><time>longest ${owed[0].due.age}</time></a>` : ""}</div>`;
 }
 function projectsView({ work, finished }) {
   const names = [...new Set([...work, ...finished].map((i) => i.project).filter(Boolean))].slice(0, 8);
@@ -579,7 +609,7 @@ const foot = (dots, line) => (line ? `<div class="foot">${dots}${line}</div>` : 
 export function homePage(items, { sent, vapid, machines = [], midnight = 0, done = items }) {
   const work = running(items, machines), finished = items.filter((i) => i.state === "done").sort(byDone);
   const off = isOff(machines), waits = oldest(items);
-  const about = { work, finished, machines, all: [...items.filter((i) => i.state !== "done"), ...done.filter((i) => i.state === "done")], midnight, today: done.filter((i) => i.state === "done" && doneToday(i, midnight)).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
+  const about = { work, finished, machines, owed: replying(items).filter((i) => i.reply.mine && !i.due.back), all: [...items.filter((i) => i.state !== "done"), ...done.filter((i) => i.state === "done")], midnight, today: done.filter((i) => i.state === "done" && doneToday(i, midnight)).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
     title: off ? "Laptop offline" : work.length ? `${work.length} ${work.length === 1 ? "session" : "sessions"} working` : "Nothing running", note: off ? `Last seen ${ago(machines[0].seen)}` : "" };
   const views = [["tiles", "Overview", tilesView], ["projects", "Projects", projectsView], ["sessions", "Sessions", sessionsView]];
   return page("Tasks", `${nav("", vapid, true, machines, checksLine(machines))}${toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div>${foot(`<nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>`, checksLine(machines))}${chatBox("Ask for something")}`, { empty: true, count: waits.length, tab: { here: "/", needs: waits.length } });
@@ -635,15 +665,15 @@ function answerCard(i) {
 export function itemPage(i, { home = false, arrived = false, evening = true, open = [], all = [], machines = [], midnight = 0, sent = null, vapid = "", error = "", note = "" } = {}) {
   const asking = i.state === "review", deciding = asking || needsYes(i);
   // A swipe moves to the neighbour in the same lane, in the order the lane shows.
-  const { yes, ask, working, next: waiting, done } = sort(all, running(all, machines), midnight);
-  const lane = [[...yes, ...ask], working.filter((o) => o.id), ...[waiting, done].map((g) => g.flatMap(([, l]) => l))].find((l) => l.some((o) => o.id === i.id)) ?? [];
+  const { yes, ask, working, owes, awaits, next: waiting, done } = sort(all, running(all, machines), midnight), awaited = replying([i]).length > 0;
+  const lane = [[...yes, ...ask], working.filter((o) => o.id), owes, awaits, ...[waiting, done].map((g) => g.flatMap(([, l]) => l))].find((l) => l.some((o) => o.id === i.id)) ?? [];
   const here = lane.findIndex((o) => o.id === i.id);
   const near = [["prev", lane[here - 1]], ["next", lane[here + 1]]].map(([k, o]) => (o && here >= 0 ? ` data-${k}="/t/${o.id}"` : "")).join("");
   const form = asking ? answerForm(i, { arrived, note }) : "";
   const skip = asking && open.length > 1 ? `<a href="/?after=${i.id}">Skip for now, ${open.length - 1} more</a>` : "";
   const later = !asking ? "" : i.back ? `<form class="later" method="post" action="/t/${i.id}/later"><p>This comes back ${esc(i.back)}.</p><button class="opt" name="in" value="now">Bring it back now</button></form>`
     : laterFold(i, evening);
-  const answered = i.answer ? answerCard(i) : asking ? "" : `<p>${status(i)}</p>`;
+  const answered = i.answer ? answerCard(i) : asking || awaited ? "" : `<p>${status(i)}</p>`;
   const talk = asking ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
   const next = !asking && open.length ? `<a class="opt nextq" href="/">Next question</a>` : "";
   const shots = pictures(i, asking);
@@ -652,7 +682,7 @@ export function itemPage(i, { home = false, arrived = false, evening = true, ope
   const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
   return page(i.title || i.id, `${home ? nav("", vapid, false, machines) : nav(back(asking ? "/all" : "/"), vapid)}${toast(sent)}
-<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${deciding ? factsBox(i.facts) : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${talk}${next}${form}
+<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${awaited ? replyLine(i) : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${deciding ? factsBox(i.facts) : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${awaited ? replyForm(i) : ""}${talk}${next}${form}
 <div class="folds">${fold(asking ? "Tell me more" : "Details", (deciding ? "" : factsBox(i.facts)) + (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length, tab: { here: home ? "/" : "/all", needs: needsCount(all), inside: !home } });
 }
 

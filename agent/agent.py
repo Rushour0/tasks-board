@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import checks, sessions, usage
+import checks, replies, sessions, usage
 from board import BASE, BIN, CONF, FILES, H, OWNER, SET, Bell, fetch_files, private
 
 HERE = Path(__file__).resolve().parent
@@ -266,6 +266,16 @@ def main():
             time.sleep(SESSIONS)
 
     threading.Thread(target=report, daemon=True).start()
+
+    def daily():  # the missing replies, once a working day; beside the turns too, so Chat keeps answering
+        while True:
+            try:
+                replies.tick(call, CLAUDE, {**ENV, **ACCOUNT}, str(private(CONF / "replies")), log)
+            except Exception as e:
+                log("replies:", type(e).__name__, e)
+            time.sleep(60)
+
+    threading.Thread(target=daily, daemon=True).start()
     log("ready")
     quiet, looked, rang = 0, 0, 0
     while True:

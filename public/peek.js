@@ -96,5 +96,5 @@ if (list) {
   if (history.state?.peek) history.back(); // came back to a sheet that is no longer drawn
   const was = sessionStorage.getItem("peeked");
   sessionStorage.removeItem("peeked");
-  if (was && /[?&](sent|later)=/.test(location.search)) scrollTo(0, Number(was));
+  if (was && /[?&](sent|later|replied)=/.test(location.search)) scrollTo(0, Number(was));
 }

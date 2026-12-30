@@ -49,7 +49,7 @@ self.addEventListener("push", (event) => event.waitUntil((async () => {
   const old = await remember().catch(() => []);
   const list = n.show.filter((p) => !old.includes(p.key));
   // Someone looking at an empty home page gets the question itself, and the popup makes no sound.
-  const home = list.some((p) => p.tag !== "chat") ? await idlePage() : null;
+  const home = list.some((p) => p.tag !== "chat" && p.tag !== "replies") ? await idlePage() : null;
   const pop = (p, loud) => self.registration.showNotification(p.title, { body: p.body, tag: p.tag, renotify: loud && !home, silent: !!home, icon: "/icon-192.png", data: { url: p.url } });
   if (list.length) for (const p of list) await pop(p, true);
   else await pop(n, n.show.length === 0); // everything was shown already: refresh the last one quietly

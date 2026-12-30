@@ -34,16 +34,16 @@ with sync_playwright() as p:
     heads = lambda g: g.locator(".gh h2").evaluate_all("l => l.map((h) => [h.firstChild.textContent, h.querySelector('b').textContent])")
     try:
         item("q1", "review", options=["Yes", "No"], title="Round the amounts to whole numbers on every monthly page?"); item("y", "building", yes="Put it live")
-        item("w1", "building", "Photo app", session="A"); item("s1", "building"); item("n1", "queued"); item("h1", "queued", wait="hold"); item("s2", "queued", wait="Sam")
+        item("w1", "building", "Photo app", session="A"); item("s1", "building"); item("n1", "queued"); item("h1", "queued", wait="hold"); item("s2", "queued", wait="Sam"); item("s3", "queued", wait="Kim", reply=None)  # s3: a wait from before replies
         for k in range(300): item(f"d{k}", "done", "Photo app" if k % 2 else "Garden")
         api("POST", "sessions", {"machine": {"id": "testmachine1", "name": "Laptop"}, "ended": [{"name": "Old one", "started": 1, "ended": int(time.time() * 1000) - 60_000}],
             "sessions": [{"name": "A", "project": "Photo app", "busy": True, "account": "work", "started": int(time.time() * 1000) - 60_000, "chat": "session_01A"}]})
         for w, h, scheme in ((320, 568, "light"), (390, 844, "dark"), (1280, 800, "light"), (1280, 800, "dark")):
             g = page(w, h, scheme); go(g); name = f"{w} {scheme}"
-            check(f"{name}: the groups in order, with their numbers", heads(g) == [["Needs you", "2"], ["Working", "1"], ["Waiting", "2"], ["Done today", "300"], ["Sessions", "2 open"]], heads(g))
+            check(f"{name}: the groups in order, with their numbers", heads(g) == [["Needs you", "2"], ["Waiting for others", "1"], ["Working", "1"], ["Waiting", "2"], ["Done today", "300"], ["Sessions", "2 open"]], heads(g))
             check(f"{name}: one column, nothing goes sideways", g.evaluate("document.documentElement.scrollWidth <= innerWidth && new Set([...document.querySelectorAll('.lane')].map((l) => Math.round(l.getBoundingClientRect().left))).size === 1"))
             rows = g.evaluate("[...document.querySelectorAll('.lane .card')].filter((c) => c.checkVisibility()).map((c) => [c.getAttribute('href').slice(3), c.getBoundingClientRect().height])")
-            check(f"{name}: of the finished ones only four are drawn", [r[0] for r in rows] == ["q1", "w1", "s1", "n1", "d299", "d298", "d297", "d296"], [r[0] for r in rows])
+            check(f"{name}: of the finished ones only four are drawn", [r[0] for r in rows] == ["q1", "s2", "w1", "s1", "n1", "d299", "d298", "d297", "d296"], [r[0] for r in rows])
             check(f"{name}: rows are 48 high, a question may take two lines", all(47.5 <= t <= (70 if i == "q1" else 49) for i, t in rows), rows)
             yes = g.locator(".lane.ask .yes").bounding_box(); check(f"{name}: the typed yes is on top, with its box", yes["y"] < g.locator(".card[href='/t/q1']").bounding_box()["y"] and g.locator(".lane.ask .yes .word").is_visible())
             r = g.locator(".card[href='/t/w1']"); check(f"{name}: a row says state and project to a screen reader", r.get_attribute("href") == "/t/w1" and "Working: " in r.text_content() and "Photo app" in r.text_content() and r.locator(".tag [aria-hidden]").inner_text() == "PA", r.inner_text())
@@ -55,14 +55,14 @@ with sync_playwright() as p:
             check(f"{name}: everything to tap is at least 44 high", w > 700 or not small, small)
             check(f"{name}: no errors", not g.errs, g.errs); g.context.close()
         g = page(); go(g)
-        g.locator(".lane.next summary").tap(); check("on hold and waiting for someone unfold, each row says why", "On hold" in g.locator(".card[href='/t/h1']").inner_text() and "Waits for Sam" in g.locator(".card[href='/t/s2']").inner_text() and g.locator(".card[href='/t/s2']").is_visible())
+        g.locator(".lane.next summary").tap(); check("on hold and waiting for someone unfold, each row says why", "On hold" in g.locator(".card[href='/t/h1']").inner_text() and "Waits for Kim" in g.locator(".card[href='/t/s3']").inner_text() and g.locator(".card[href='/t/s3']").is_visible())
         g.locator(".lane.done summary", has_text="more").tap(); check("the rest of today unfolds", g.locator(".lane.done .card:visible").count() == 300)
         for k in range(12): item(f"more{k}", "queued")
-        go(g); check("a long Waiting list shows eight rows and counts all", heads(g)[2] == ["Waiting", "14"] and g.locator(".lane.next .card:visible").count() == 8, (heads(g), g.locator(".lane.next .card:visible").count()))
+        go(g); check("a long Waiting list shows eight rows and counts all", heads(g)[3] == ["Waiting", "14"] and g.locator(".lane.next .card:visible").count() == 8, (heads(g), g.locator(".lane.next .card:visible").count()))
         g.locator(".lane.next summary", has_text="6 more").tap(); check("one tap shows the rest", g.locator(".lane.next .card:visible").count() == 14)
         for k in range(12): api("DELETE", f"items/more{k}")
         m = page(); go(m, "/all?project=Garden")
-        check("one project: its numbers, and no sessions", heads(m) == [["Needs you", "2"], ["Working", "0"], ["Waiting", "2"], ["Done today", "150"]], heads(m))
+        check("one project: its numbers, and no sessions", heads(m) == [["Needs you", "2"], ["Waiting for others", "1"], ["Working", "0"], ["Waiting", "2"], ["Done today", "150"]], heads(m))
         for n, what in ((1, "Working"), (2, "Waiting"), (3, "Done")):
             go(m, f"/all#lane{n}"); top = m.locator(f"#lane{n}").bounding_box()["y"]
             check(f"a link to {what} lands on it", 0 <= top < 844 - 60, top)

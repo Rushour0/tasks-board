@@ -81,10 +81,11 @@ with sync_playwright() as p:
         def lane():
             m.goto(BASE + "/all#lane2"); m.wait_for_timeout(300)
             return m.locator("#lane2 .gh b").inner_text(), m.locator("#lane2 summary, #lane2 .card small").evaluate_all("l => l.map((e) => e.textContent)")
-        now = lane(); check("on hold and waiting for someone are folded and not counted", now == ("2", ["2 on hold or waiting for someone", "Waits for Sam", "On hold"]), now)
+        now = lane(); check("on hold is folded and not counted", now == ("2", ["1 on hold or waiting for someone", "On hold"]), now)
+        check("one that waits for a person has a list of its own", m.locator(".lane.rep .card[href='/t/w1'] .who").inner_text() == "Sam")
         check("folded, and one tap opens them", not m.locator(".card[href='/t/h1']").is_visible()); m.locator("#lane2 summary").tap(); check("with the tasks in them", m.locator(".card[href='/t/h1']").is_visible())
         if OUT: m.screenshot(path=f"{OUT}/waiting.png")
-        m.goto(BASE + "/t/w1"); check("the task says whom it waits for", "Waits for Sam" in m.locator(".status").inner_text(), m.locator(".status").inner_text()); m.goto(BASE + "/t/h1"); check("or that it is on hold", "On hold" in m.locator(".status").inner_text())
+        m.goto(BASE + "/t/w1"); check("the task says whom it waits for", "You wait for Sam, today" in m.locator(".status").inner_text(), m.locator(".status").inner_text()); m.goto(BASE + "/t/h1"); check("or that it is on hold", "On hold" in m.locator(".status").inner_text())
         cli("h1", "--state", "queued"); check("a new text keeps the mark", api("GET", "items/h1")["wait"] == "hold")
         cli("h1", "--state", "building"); cli("h1", "--state", "queued"); check("work on it ends it", api("GET", "items/h1").get("wait") == "")
         cli("w1", "--state", "queued", "--for", ""); check("and so does an empty name", api("GET", "items/w1").get("wait") == ""); check("then it counts again", lane()[0] == "4", lane())

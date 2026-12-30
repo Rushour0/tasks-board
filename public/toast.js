@@ -7,7 +7,7 @@ function gone() {
   if (!note.isConnected) return;
   note.remove();
   const u = new URL(location.href);
-  u.searchParams.delete("sent"); u.searchParams.delete("later");
+  for (const k of ["sent", "later", "replied"]) u.searchParams.delete(k);
   history.replaceState(history.state, "", u);
 }
 function away() {

@@ -20,7 +20,7 @@ MEASURE = """(root) => {
   const L = (s) => all(s).forEach((e) => out.left.push([name(e), e.getBoundingClientRect().left])), R = (s) => all(s).forEach((e) => out.right.push([name(e), e.getBoundingClientRect().right]));
   const at = (s) => s.split(',').map((x) => root + ' ' + x.trim()).join(',');
   if (root === 'main') { if (innerWidth >= 700) { L('.tabbar a:first-child'); } L('main>nav .back, main>nav .left-line'); R('main>nav .right'); if (innerWidth >= 700) R('main>nav .checks-line'); }
-  const box = 'h1:not(.sr), h2#pk-title, .sum, .pair, .facts, .answer>.opt, .own, .folds details, .nextq, .yes, .tile.work, .tile.fin, .tile.use, .check';
+  const box = 'h1:not(.sr), h2#pk-title, .sum, .pair, .facts, .answer>.opt, .replied>.opt, .own, .folds details, .nextq, .yes, .tile.work, .tile.fin, .tile.use, .check';
   L(at(box + ', .from .proj, .gh h2, form.later>.opt:first-of-type')); R(at(box.replace('h1:not(.sr), h2#pk-title, .sum, ', '') + ', .card time, .only'));
   all(at('.msg.agent')).forEach((e) => out.left.push([name(e), e.getBoundingClientRect().left])); all(at('.msg.you')).forEach((e) => out.right.push([name(e), e.getBoundingClientRect().right]));
   for (const e of all(at('.opt:not(.later *), .facts dt:first-child, .yes .words, .shot b, .tile h2, .tile>b, .msg'))) out.inner.push([name(e), words(e).left - (e.closest('.opt, .facts, .yes, .shot, .tile, .msg').getBoundingClientRect().left)]);
@@ -49,7 +49,7 @@ def item(i, state, **k): api("PUT", "items/" + i, {"state": state, "project": "G
 
 FACTS = {"tests": "12 of 12 pass", "size": "Small", "risk": "Low", "undo": "One step"}
 ASK = {"options": ["Send the short one", "Send the long list", "Ask first"], "pick": 0, "why": "It takes one tap."}
-made = []
+made = ["r1", "r2"]
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe)
     try:
@@ -81,6 +81,9 @@ with sync_playwright() as p:
             for what, path in (("home with a question", "/"), ("tasks", "/all"), ("question with pictures", "/t/q"), ("long question", "/t/l")): go(path); look(what)
             go("/t/q"); g.evaluate("document.querySelectorAll('.folds details').forEach((d) => (d.open = true))"); look("question, unfolded")
             t = {k: v for k, v in tops.items() if k != "tasks"}; check(f"{w}: every page starts at one height", len(set(t.values())) == 1 and (phone or abs(tops["tasks"] - min(t.values())) <= 6), tops)
+            for k, who, mine in (("r1", "Leo", True), ("r2", "Neighbourhood garden committee", False)): item(k, "queued", title=LONG, reply={"who": who, "mine": mine, "since": now() - 3 * 86400_000})
+            go("/all"); check(f"{w}: the two reply lists are there", g.locator(".lane.rep").count() == 2); look("tasks with replies"); go("/t/r1"); look("a task with a reply")
+            [api("DELETE", "items/" + k) for k in ("r1", "r2")]
             go("/all"); before = g.evaluate("[...document.querySelectorAll('.tabbar a')].map((e) => e.getBoundingClientRect().left)"); row = g.locator(".lane .card[href='/t/q']"); y = row.bounding_box()["y"]; row.click(); g.locator(".peek.in").wait_for(); g.wait_for_timeout(350)
             r = g.locator(".peek").bounding_box(); border = 1 if w >= 1200 else 0; look("quick look", ".peek", r["x"] + 20 + border, r["x"] + r["width"] - 20 - border)
             check(f"{w}: the tabs stay when it opens", before == g.evaluate("[...document.querySelectorAll('.tabbar a')].map((e) => e.getBoundingClientRect().left)"))
