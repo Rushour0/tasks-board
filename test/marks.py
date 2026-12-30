@@ -1,4 +1,4 @@
-"""The quiet marks: the count in the bar with its list, the note above the box, the lines in Chat, the day line and the circles. Needs an empty local board.
+"""The quiet marks: the note above the box, the lines in Chat, the day line and the circles. Needs an empty local board.
 Usage: BASE=http://localhost:8799 python3.14 test/marks.py [screenshot folder]"""
 import hashlib, hmac, json, os, sys, time, urllib.request
 from pathlib import Path
@@ -39,7 +39,7 @@ try:
         def shot(g, name):
             if OUT: g.screenshot(path=f"{OUT}/{name}.png")
         g = phone(); g.goto(BASE + "/"); g.wait_for_timeout(500)
-        check("nothing happened: no count, no note, no day line", not g.locator("nav .count").is_visible() and not g.locator(".note").count() and not g.locator(".day").count())
+        check("nothing happened: no note, no day line", not g.locator(".note").count() and not g.locator(".day").count())
         g.request.post(BASE + "/chat", form={"text": "Start the recipe work"}, headers={"Origin": BASE}, max_redirects=0)
         time.sleep(.05)
         task("a", "building", "Show <b>cooking</b> time", session="A"); task("b", "building", "Export a month", "Budget app", "B"); task("b", "done", "Export a month", "Budget app", "B")
@@ -51,9 +51,7 @@ try:
         g.wait_for_timeout(600); shot(g, "note"); g.wait_for_timeout(4000)
         check("it goes away by itself", not g.locator(".note").count())
         g.reload(); g.wait_for_timeout(700); check("and does not come back", not g.locator(".note").count())
-        n = g.locator("nav .count")
-        check("the count: one started, one ended in the last hour, and one that did both counts once", n.get_attribute("aria-label") == "1 started, 1 ended since you last looked" and n.inner_text().split() == ["1", "1"], (n.get_attribute("aria-label"), n.inner_text()))
-        r = n.bounding_box(); check("it is big enough to tap and the page is not wider", r["height"] >= 44 and r["width"] >= 44 and g.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, r)
+        check("no count in the bar, and no list behind one", not g.locator("nav .count").count() and not g.locator("dialog.sheet").count())
         check("the day line is there, inside the screen", g.locator(".day .rail i").count() >= 1 and g.locator(".day").is_visible())
         dim = lambda: g.evaluate("""() => { const rgb = (c) => { const x = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
             const light = (c) => rgb(c).map((v) => v / 255).map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, n) => s + v * [.2126, .7152, .0722][n], 0);
@@ -67,26 +65,18 @@ try:
         shot(g, "home"); g.locator(".dots a").nth(1).tap(); g.wait_for_timeout(700)
         dots = g.evaluate("[...document.querySelectorAll('.circles label')].map(l => [l.control.value, l.querySelector('.dot')?.textContent ?? ''])")
         check("the circles say which project moved", dict(dots) == {"Recipe site": "1", "p": "", "Budget app": "1"}, dots); shot(g, "circles")
-        n.tap(); s = g.locator("dialog.sheet"); text = s.inner_text()
-        check("the list has both parts, and html stays text", "Started" in text and "Ended" in text and "Show <b>cooking</b> time" in text and "Garden helper" not in text, text); g.wait_for_timeout(200); shot(g, "list")
-        r = s.bounding_box(); check("it sits at the bottom of the screen", abs(r["y"] + r["height"] - 844) <= 1 and r["height"] < 300 and r["width"] == 390, r)
-        g.touchscreen.tap(200, 40); g.wait_for_timeout(200)
-        check("a tap beside it closes it, and the count is gone", not s.is_visible() and not n.is_visible() and not g.locator(".circles .dot").count())
-        g.reload(); g.wait_for_timeout(600); check("also after a reload", not n.is_visible())
         g.goto(BASE + "/chat"); g.wait_for_timeout(700)
         lines = g.locator("#log .ev").all_inner_texts()
         check("Chat has one line with how many, after the message they followed", [" ".join(l.split()) for l in lines] == ["2 started 1 ended"] and g.evaluate("document.querySelector('#log .msg').compareDocumentPosition(document.querySelector('#log .ev')) & 4") == 4, lines); shot(g, "chat")
         for k in range(5): task(f"m{k}", "done", f"Small job {k}")
         g.wait_for_timeout(100); g.reload(); g.wait_for_timeout(600); lines = g.locator("#log .ev").all_inner_texts()
         check("a busy stretch is one line with how many", [" ".join(l.split()) for l in lines] == ["2 started 6 ended"], lines)
-        check("new ones count again", n.get_attribute("aria-label") == "0 started, 5 ended since you last looked", n.get_attribute("aria-label"))
         task("q", "review", "Which colour?", options=["Red", "Blue"], pick=0, why="w")
         for w, h in ((320, 568), (390, 844)):
             for path in ("/", "/all", "/chat", "/t/a"):
                 f = phone(w, h, "light"); f.goto(BASE + path); f.wait_for_timeout(500)
-                m = f.evaluate("({ wide: document.documentElement.scrollWidth - innerWidth, nav: [...document.querySelectorAll('main>nav a, main>nav button')].filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect()).map(r => [r.left, r.right, r.top, r.height]) })")
-                over = [1 for i, x in enumerate(m["nav"][:9]) for y in m["nav"][i + 1:9] if x[2] == y[2] and x[0] < y[1] - .5 and y[0] < x[1] - .5]
-                check(f"{w}, {path}: the bar has room for the count", m["wide"] <= 0 and not over and f.locator("nav .count").is_visible() and f.locator("nav .count").bounding_box()["x"] + f.locator("nav .count").bounding_box()["width"] <= w and not f.errs, (m, f.errs))
+                m = {"wide": f.evaluate("document.documentElement.scrollWidth - innerWidth")}
+                check(f"{w}, {path}: nothing goes sideways, no errors", m["wide"] <= 0 and not f.errs, (m, f.errs))
                 check(f"{w}, {path}: the bar is one line", f.locator("main>nav").first.bounding_box()["height"] <= 60, f.locator("main>nav").first.bounding_box())
                 check(f"{w}, {path}: no note over a question", path != "/" or not f.locator(".note").count())
                 f.context.close()

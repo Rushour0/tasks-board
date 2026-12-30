@@ -328,7 +328,7 @@ console.log(JSON.stringify({ words: wordsOf(r, { note: true }), notes: [ticketNo
         def go(g, path): g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(300)
         shot = lambda g, n: OUT and g.screenshot(path=f"{OUT}/{n}.png")
         wide = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
-        small = "[...document.querySelectorAll('main :is(a, button, summary, input:not([type=hidden]), textarea)')].filter((e) => e.checkVisibility() && !e.matches('.count')).map((e) => [e.textContent.trim().slice(0, 20) || e.getAttribute('aria-label') || e.name, Math.round(e.getBoundingClientRect().height), Math.round(e.getBoundingClientRect().width)]).filter(([, h, w]) => h < 36 || w < 36)"
+        small = "[...document.querySelectorAll('main :is(a, button, summary, input:not([type=hidden]), textarea)')].filter((e) => e.checkVisibility()).map((e) => [e.textContent.trim().slice(0, 20) || e.getAttribute('aria-label') || e.name, Math.round(e.getBoundingClientRect().height), Math.round(e.getBoundingClientRect().width)]).filter(([, h, w]) => h < 36 || w < 36)"
         for w, h in ((320, 568), (390, 844), (1440, 900)):
             for scheme in ("dark", "light"):
                 g = screen(w, h, scheme); name = f"{w} {scheme}"

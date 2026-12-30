@@ -55,7 +55,7 @@ with sync_playwright() as p:
             check(f"{name}: everything to tap is at least 44 high", w > 700 or not small, small)
             check(f"{name}: no errors", not g.errs, g.errs); g.context.close()
         g = page(); go(g)
-        g.locator(".lane.next summary").tap(); check("on hold and waiting for someone unfold, each row says why", "On hold" in g.locator(".card[href='/t/h1']").inner_text() and "Waits for Kim" in g.locator(".card[href='/t/s3']").inner_text() and g.locator(".card[href='/t/s3']").is_visible())
+        g.locator(".lane.next summary").tap(); check("on hold and waiting for someone unfold, each row says why", "On hold" in g.locator(".card[href='/t/h1']").inner_text() and "On hold: Kim" in g.locator(".card[href='/t/s3']").inner_text() and g.locator(".card[href='/t/s3']").is_visible())
         g.locator(".lane.done summary", has_text="more").tap(); check("the rest of today unfolds", g.locator(".lane.done .card:visible").count() == 300)
         for k in range(12): item(f"more{k}", "queued")
         go(g); check("a long Waiting list shows eight rows and counts all", heads(g)[3] == ["Waiting", "14"] and g.locator(".lane.next .card:visible").count() == 8, (heads(g), g.locator(".lane.next .card:visible").count()))

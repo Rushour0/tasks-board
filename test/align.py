@@ -48,11 +48,7 @@ with sync_playwright() as p:
             "checks": [{"id": "c1", "name": "Backup", "problem": "It stopped.", "late": 0, "at": now(), "times": "Every night", "last": now()}]})
         for w, h, scheme in ((320, 568, "dark"), (390, 844, "light"), (390, 844, "dark"), (1440, 900, "light"), (1440, 900, "dark")):
             g = page(w, h, scheme); go(g); name = f"{w} {scheme}"
-            # The smallest phone has no room for Notify me beside two accounts: until it is on, the counts take their own row there.
-            if w == 320: g.evaluate("document.querySelector('#bell').hidden = true")
-            left, right, use = (box(g, s)[0] for s in ("main>nav", "nav .count", "nav .left-line")); L, R = left["x"], left["r"]
-            tabs = box(g, ".tabbar")[0]
-            check(f"{name}: the counts are in line with the {'usage' if w < 700 else 'tabs'}", abs(right["m"] - (use if w < 700 else tabs)["m"]) <= 1, (right, use, tabs))
+            left = box(g, "main>nav")[0]; L, R = left["x"], left["r"]
             check(f"{name}: the top is two rows", left["b"] - left["y"] <= 90, left)
             check(f"{name}: names, rows and times keep the two edges", all(abs(e["x"] - L) <= .5 for e in box(g, ".gh h2")) and all(abs(e["r"] - R) <= .5 for e in box(g, ".card time")), (L, R))
             marks = box(g, ".card>.i, .machines li .i, .learn .i"); check(f"{name}: the marks are in one line, their edge on the edge of the headings", len(marks) > 5 and all(abs(e["x"] + 1.5 - L) <= .5 for e in marks), marks)

@@ -76,6 +76,7 @@ Reply lists with one reminder a working day, days off, a page for code reviews, 
 - **Reply to one message.** Swipe a message in Chat to the right. On a computer, double-click it or press the up arrow in the empty box.
 - **Use the keyboard.** 1 to 6 answer a question, the arrows move, / goes to the text box, v starts and stops the voice, u adds a file, h, e and c open Home,
   Tasks and Chat. ? lists them all.
+- **Follow what you asked for.** It is on top of Tasks with a line on where each one stands, and the assistant asks quiet sessions for news (with Chat on).
 - **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
   project at a time, or for every session with its latest note. At the end of Tasks is a list of the open Claude sessions on your laptop (with Chat on).
 - **Know that your loops still run.** A row at the end of Tasks says your checks are on time, or which one stopped (with Chat on).
@@ -340,6 +341,7 @@ It is off unless you say yes. It works only while the laptop is on and online. O
   Add `"calendar": "<name of a shared calendar of days off>"` and it also looks who is away: no popup on your own days off, and "Off until" on the row of a colleague.
   It needs the Google Calendar connector and can only list calendars and events.
 - Settings: `~/.config/review-board/config.json`. Run `python3 setup.py` again after a change.
+  `"ask": false` stops the assistant asking quiet sessions for updates by itself. The button still works.
 - Your own rules for the Chat assistant: `~/.config/review-board/assistant.md`. What it learned by itself: [Auto learning](#30-dec-2026-auto-learning).
 - Keep the laptop awake on battery too, for Chat: add `"awake_on_battery": true` to the settings and run the setup again. It uses more
   battery, and closing the lid still puts the laptop to sleep.
@@ -385,7 +387,7 @@ your own server. To change it, set `"look"` in the settings to a number of secon
 Run `npm install` once. `python3 test/all.py` runs every test, each on its own empty board, and stops all it started;
 `python3 test/all.py home look` runs only those. To watch one yourself: `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
 `uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py`, `test/hook.py`,
-`test/files_agent.py`, `test/updates.py`, `test/setup.py`, `test/sessions.py`, `test/checks.py`, `test/learn_agent.py` and `test/learn_round.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
+`test/files_agent.py`, `test/updates.py`, `test/setup.py`, `test/sessions.py`, `test/checks.py`, `test/learn_agent.py`, `test/learn_round.py` and `test/asker.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
 port. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
 `test/demo.py` makes the pictures above again.
 
@@ -399,6 +401,7 @@ its answer, and `test/lanes.py` that Tasks opens with something on the screen, a
 `test/review_page.py` the page for a code review, `test/replies.py` who owes a reply: both lists, the working days and the popup, `test/replies_agent.py` the daily look for them, `test/list.py` the list of tasks, `test/align.py` that edges, marks and rows line up, `test/tabs.py` the bar with Home, Tasks and Chat, `test/still.py` that it never moves, `test/column.py` that every page keeps to one column, `test/peek.py` the sheet over the list,
 `test/peek_next.py` that an answer there goes on to the next task, `test/pictures.py` the Now and Proposed pictures, `test/boxes.py` that no page shows a key, and the Waiting list, and `test/take.py` Copy and Save.
 `test/toast.py` checks that nothing on the page moves for the note with Undo, and that it stays away once put away, and
+`test/asked.py` tries "You asked for", why a task waits and the button that asks for updates, `test/asker.py` who is asked and when,
 `test/answers.py` that a question shows every answer and the box for own words. `test/plan.py` tries a question with a plan:
 what `review ask` refuses, the short and the full page, and the switch.
 `test/learn_page.py` tries the Auto learning page, the line in Chat and what is refused; `test/learn_agent.py` the checks on the laptop, and

@@ -269,9 +269,6 @@ try:
         check("over the open project list the page keys wait", here() == "/all" and not g.locator(".keys").count() and g.locator("[aria-expanded=true]").count() == 1, here())
         press("Escape", wait=300); check("Esc closes it and keeps focus there", not g.locator("[aria-expanded=true]").count() and here() == "/all" and focus().startswith("BUTTON"), (here(), focus()))
         press("Escape", wait=500); check("the next Esc goes back", here() == "/", here())
-        go("/all"); g.locator("nav .count").tap(); g.wait_for_selector("dialog.sheet[open]"); press("h", "c", "1")
-        check("over the sheet of marks the keys wait", here() == "/all" and g.locator("dialog.sheet[open]").count() == 1, here())
-        press("Escape", wait=300); check("Esc closes the sheet only", not g.locator("dialog[open]").count() and here() == "/all", here())
         for key, path in (("h", "/"), ("c", "/chat"), ("/", "/chat")):
             go("/all"); press(key, wait=500); check(f"Everything: {key}", here() == path, here())
         go("/all"); press("e", wait=200); check("Everything: e stays", here() == "/all", here())

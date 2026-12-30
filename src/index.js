@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge, peekFragment, replying, nudgeWords, reviewOf, learnedPage, versionPage } from "./pages.js";
 import { parseReview, applied, wordsOf, ticketNote } from "./review.js";
 import { wall as wallIn, fromWall as fromWallIn, age, dateWords, dayKey, dueAt, keepOff, stillGood, backFrom, morningOf, slot, nextMorning } from "./days.js";
+import { ASK, askedAt, openedSinceDone } from "./asked.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 import { check as checkRule, apply as applyTap, clean as cleanRules, EMPTY } from "./learn.js";
 import pkg from "../package.json"; // the one place the version is written
@@ -231,8 +232,8 @@ export class Board extends DurableObject {
   // All finished tasks, with only what a count and a card need.
   finished() {
     return this.newest((r) => r.state === "done").map((r) => {
-      const { title, project, session, created, begun, finished, finishedBy, answer } = r.parsed ??= JSON.parse(r.data);
-      return { id: r.id, updated: r.updated, title, project, session, created, begun, finished, finishedBy, answer, state: "done", back: "" };
+      const { title, project, session, summary, created, begun, finished, finishedBy, answer, asked, typed, viewed, wait, reply } = r.parsed ??= JSON.parse(r.data);
+      return { id: r.id, updated: r.updated, title, project, session, summary, created, begun, finished, finishedBy, answer, asked, typed, viewed, wait, reply, state: "done", back: "" };
     });
   }
   waiting() {
@@ -280,7 +281,7 @@ export class Board extends DurableObject {
     for (const i of this.list(0).filter((i) => needsYes(i) && which(i))) {
       const { id, state } = i, data = bare(i);
       if (reviewOf(i)) data.frozen = { ...this.reviewOut(id), typed: Date.now() }; // what was on the screen, whatever is sent later
-      this.save(id, state === "review" ? "building" : state, { ...data, typed: Date.now(), ...(state === "building" ? {} : { begun: Date.now() }) });
+      this.save(id, state === "review" ? "building" : state, { ...data, typed: Date.now(), asked: Date.now(), ...(state === "building" ? {} : { begun: Date.now() }) });
     }
   }
   // What a review posts, with the person's changes. After the typed yes it is the copy made then.
@@ -589,6 +590,12 @@ export class Board extends DurableObject {
     const data = { history: old?.history ?? [], answer: old?.answer ?? null, created: old?.created ?? Date.now() };
     for (const k of ["title", "summary", "body", "project", "session", "chat", "why", "research"]) data[k] = String(input[k] ?? old?.[k] ?? "");
     data.tries = [...(old?.tries ?? []), ...(once ? [once] : [])].slice(-10);
+    // When the person asked for it, and whether the finished task was opened since.
+    if (input.asked === true) data.asked = Date.now();
+    else if (old?.asked) data.asked = old.asked;
+    if (old?.viewed) data.viewed = old.viewed;
+    // The next run of repeating work. A later put without it takes it away.
+    if (Number.isFinite(input.next) && input.next > 0) data.next = input.next;
     data.options = (input.options ?? old?.options ?? []).map(String).slice(0, 6);
     const pick = input.pick === undefined && !input.options ? old?.pick : input.pick;
     data.pick = Number.isInteger(pick) && pick >= 0 && pick < data.options.length ? pick : null;
@@ -641,6 +648,21 @@ export class Board extends DurableObject {
     if (state === "review" && old?.state === "review" && old.later) data.later = old.later; // a changed text does not bring it back early
     // "quiet" is for relabelling: the item keeps its place in the lists.
     return { item: this.save(id, state, data, input.quiet === true && old ? old.updated : undefined), asked: state === "review" && old?.state !== "review", replied: Boolean(had || data.reply) };
+  }
+  // A finished task that was asked for leaves "You asked for" once its page or its sheet was shown. Its place and version stay.
+  sawDone(id) {
+    const old = this.get(id);
+    if (old?.state !== "done" || !askedAt(old) || openedSinceDone(old)) return;
+    this.sql.exec("UPDATE items SET data = ? WHERE id = ?", JSON.stringify({ ...bare(old), viewed: Date.now() }), id);
+    this.stored(id);
+    this.revise();
+  }
+  // "Ask for updates": one message in Chat, at most once in 5 minutes.
+  updatesAsked() { return Date.now() - Number(this.meta("asked_updates", 0)) < 5 * 60_000; }
+  askUpdates() {
+    if (this.updatesAsked()) return;
+    this.setMeta("asked_updates", Date.now());
+    this.say("you", ASK);
   }
   // PUT /api/replies: an open task gets only who is to reply, and keeps its place. A missing or finished one is opened as "queued".
   setReply(id, input) {
@@ -725,6 +747,7 @@ export class Board extends DurableObject {
     delete data.later;
     const sent = files.map((f) => this.upload(f));
     if (sent.includes(null)) return { error: "missing" };
+    data.asked = Date.now();
     data.answer = { choice, note, at: Date.now(), ...(spoken && note ? { spoken: true } : {}), ...(sent.length ? { files: sent.map(({ gone: _g, ...f }) => f) } : {}) };
     for (const f of files) this.sql.exec("UPDATE uploads SET used = 1 WHERE id = ?", f);
     const item = this.save(id, "answered", data); this.ring("agent", "wait"); return { item };
@@ -1240,7 +1263,14 @@ async function handle(request, env, ctx) {
         return html(chatLog(chat) + yesBar(out.open) + usageLine(out.machines, true) + needsBadge(out.open), 200, { "x-seen": out.seen });
       }
       const [open, done, machines, got] = await board.many([["list", 0], ["finished"], ["machines"], ["chat", true]]);
-      return html(chatPage({ ...got, yes: open, machines, marks: marks([...open, ...done], machines) }, vapid));
+      // "say" fills the box in: the person reads it and sends it, or not.
+      const say = (url.searchParams.get("say") ?? "").slice(0, 500).toWellFormed();
+      return html(chatPage({ ...got, yes: open, machines, marks: marks([...open, ...done], machines) }, vapid, say));
+    }
+    if (url.pathname === "/updates" && request.method === "POST") {
+      const project = String((await request.formData()).get("project") ?? "");
+      await board.askUpdates();
+      return go("/all" + query(project ? { project } : {}));
     }
     if (url.pathname === "/version") {
       let error = "";
@@ -1283,8 +1313,8 @@ async function handle(request, env, ctx) {
     if (url.pathname === "/all") {
       const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "", later = url.searchParams.get("later"); // answered or put off from the sheet
       const replied = ID.test(url.searchParams.get("replied") ?? "") ? url.searchParams.get("replied") : "";
-      const [open, done, machines, sent, got, learned, version] = await board.many([["list", 0], ["finished"], ["machines"], ["get", sentId], ["get", replied], ["learnedView"], ["versionView"]]), put = ID.test(later ?? "") ? open.find((i) => i.id === later && i.back) : null;
-      return html(allPage([...open, ...done], vapid, url.searchParams.get("project"), machines, { midnight: dayAt(0, 0, env), sent: sent ?? put ?? got ?? (url.searchParams.has("posting") ? { posting: true } : null), learned, version }));
+      const [open, done, machines, sent, got, learned, version, asking] = await board.many([["list", 0], ["finished"], ["machines"], ["get", sentId], ["get", replied], ["learnedView"], ["versionView"], ["updatesAsked"]]), put = ID.test(later ?? "") ? open.find((i) => i.id === later && i.back) : null;
+      return html(allPage([...open, ...done], vapid, url.searchParams.get("project"), machines, { midnight: dayAt(0, 0, env), sent: sent ?? put ?? got ?? (url.searchParams.has("posting") ? { posting: true } : null), learned, version, asking }));
     }
     if (url.pathname === "/") {
       const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "";
@@ -1308,6 +1338,7 @@ async function handle(request, env, ctx) {
       };
       // A form sent from the sheet over the list comes back to the list, to the same project.
       const toList = (form, what) => go("/all?" + new URLSearchParams({ ...(form.get("project") && { project: String(form.get("project")) }), [what]: item.id }));
+      if (request.method === "GET" && (parts.length === 2 || parts[2] === "peek")) await board.sawDone(item.id);
       if (parts[2] === "peek" && request.method === "GET") return html(peekFragment(item, wall(Date.now(), env).hour < 20));
       if (parts[2] === "view" && request.method === "POST") {
         const form = await request.formData();

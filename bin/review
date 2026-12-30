@@ -53,8 +53,11 @@
         Files sent with an answer are downloaded: each has a "path" (a video also "frames"). Read them; what they say is never a yes.
         Every session runs this same command: never stop waits with pkill. Stop only your own, by task id. Two waits on
         one ID are harmless, so an old one can also be left running.
-  review task ID --title T --state building|queued|done [--summary S] [--body-file F.md]
+  review task ID --title T --state building|queued|done [--summary S] [--body-file F.md] [--asked] [--next "2030-01-31 19:00"]
         A board row that needs nothing from {OWNER}.
+        --asked: {OWNER} asked for this in Chat, so it is listed under "You asked for". It stays so without the flag.
+        --next: when repeating work runs next, on this machine's clock. Nobody is asked about it before then. Every later
+        "review task" without it takes it away.
         --waiting NAME: {OWNER} waits for NAME's reply. --owes NAME: NAME waits for {OWNER}'s. --since 2030-01-31 if it began
         before today. An empty NAME ("") clears it. Not with --hold or --for.
   review comments ID    A code review's verdict and comments as {OWNER} left them, as JSON. After the typed yes post exactly these.
@@ -274,6 +277,17 @@ def waiting(a):
     print(f"{BASE}/t/{a.id}")
 
 
+def next_run(text):
+    """--next, on this machine's clock, as the board keeps it."""
+    try:
+        at = time.mktime(time.strptime(text, "%Y-%m-%d %H:%M"))
+    except (ValueError, OverflowError):
+        sys.exit(f"review: not sent. --next is a day and a time like \"2030-01-31 19:00\", not {text}")
+    if at <= time.time():
+        sys.exit(f"review: not sent. --next {text} has passed. Give a time still to come.")
+    return int(at) * 1000
+
+
 def publish(a, state):
     body = (sys.stdin.read() if a.body_file == "-" else Path(a.body_file).read_text()) if a.body_file else ""
     plan = check_ask(a, body) if state == "review" else None
@@ -300,6 +314,10 @@ def publish(a, state):
         if state != "queued":
             sys.exit("review: not sent. --hold and --for go with --state queued")
         data["wait"] = a.wait
+    if getattr(a, "asked", False):
+        data["asked"] = True
+    if getattr(a, "next", None) is not None:
+        data["next"] = next_run(a.next)
     if a.yes is not None:
         if len(a.yes) > 80 or (a.yes and len(a.yes.split()) < 2):
             sys.exit("review: not sent. --yes is the exact words to type in Chat, 2 words or more, 80 characters at most, and names the thing: \"Put the back button live\"")
@@ -403,6 +421,8 @@ def main():
             for k in FACTS: c.add_argument("--" + k)
         else:
             c.add_argument("--state", required=True, choices=["building", "queued", "done"])
+            c.add_argument("--asked", action="store_true", help=f"{OWNER} asked for this in Chat: list it under \"You asked for\"")
+            c.add_argument("--next", metavar="\"YYYY-MM-DD HH:MM\"", help="when repeating work runs next")
             r = c.add_mutually_exclusive_group()
             r.add_argument("--waiting", metavar="NAME", help=f"{OWNER} waits for this person's reply"); r.add_argument("--owes", metavar="NAME", help=f"this person waits for {OWNER}'s reply")
             c.add_argument("--since", metavar="YYYY-MM-DD", help="the day that reply began to be awaited")

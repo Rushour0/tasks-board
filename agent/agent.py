@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import checks, learn, replies, sessions, updates, usage
+import asker, checks, learn, replies, sessions, updates, usage
 from board import BASE, BIN, CONF, FILES, H, OWNER, SET, Bell, fetch_files, private
 
 HERE = Path(__file__).resolve().parent
@@ -293,6 +293,21 @@ def main():
     used = usage.Usage(CLAUDE, sessions.homes(), ENV, USAGE, CONF)
     reporter = sessions.Reporter(call, used, checks.Checks(used))
 
+    asking = asker.Asker(CONF / "asker.json", SET.get("ask") is not False)  # "ask": false stops it asking sessions for updates by itself
+
+    def unheard(text):
+        """A turn whose reply does not go to Chat."""
+        reply, sid = run(text, s.get("session"))
+        if reply is None:
+            reply, sid = run(text, None)
+        s["session"] = sid
+        save(s)
+        try:  # only a message clears "busy" by itself, and none is posted
+            call("POST", "/api/agent", {"busy": "", "machine": me})
+        except LOST:
+            pass
+        return reply
+
     looker = updates.Looker(HERE.parent, SET.get("updates") is not False)  # "updates": false turns looking for new versions off
     idle = threading.Lock()  # held by whatever an update must not cut off
 
@@ -370,6 +385,14 @@ def main():
             finally:
                 idle.release()
             continue
+        if not new and not item and reporter.now:
+            try:
+                if asking.tick(call, reporter.now["sessions"], reporter.now.get("usage", []), unheard, busy=updates.busy):
+                    continue
+            except LOST:
+                pass
+            except Exception as e:
+                log("asking:", type(e).__name__, e)
         if not new and not item:
             if bell.on:
                 if bell.wait(LOOK if s.get("open") or time.time() < rang else 60):  # an answer can be taken only after its undo time
@@ -388,6 +411,11 @@ def main():
         tidy = learning(RULES.tidy, count, otherwise=False)
         if tidy:
             text += "\n\n" + learn.TIDY_NOTE
+        if any(m["text"] == asker.ASK for m in new or []):
+            try:
+                text += "\n\n" + asking.pressed(call, reporter.now.get("sessions", []), reporter.now.get("usage", []))
+            except LOST as e:
+                log("asking:", e)
         reply, sid = run(text, s.get("session"))
         if reply is None:
             reply, sid = run(text, None)
