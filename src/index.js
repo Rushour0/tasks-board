@@ -245,13 +245,13 @@ export class Board extends DurableObject {
   waiting() {
     return waitingIn(this.list(0));
   }
-  // Find a task: every word somewhere in the title, the summary, the text or the project, finished ones too. Open ones first, then the
+  // Find a task: every word somewhere in the title, the words for a yes, the summary, the text or the project, finished ones too. Open ones first, then the
   // newest. The folded text is kept with the row in memory, so the next letter reads nothing and folds nothing again.
   find(q) {
     const words = queryWords(q);
     if (!words.length) return { words, total: 0, list: [] };
     const hits = [...this.rows().values()].filter((r) => {
-      const d = r.parsed ??= JSON.parse(r.data), text = r.text ??= fold([d.title || r.id, d.summary, d.body, d.project].join("\n"));
+      const d = r.parsed ??= JSON.parse(r.data), text = r.text ??= fold([d.title || r.id, d.yes, d.summary, d.body, d.project].join("\n"));
       return words.every((w) => text.includes(w));
     }).sort((a, b) => (a.state === "done") - (b.state === "done") || b.updated - a.updated);
     return { words, total: hits.length, list: hits.slice(0, 50).map((r) => this.get(r.id)) };
