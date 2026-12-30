@@ -326,7 +326,7 @@ class Checks:
         out["last"] = self.keep(name, out["ran"], out["found"] or failed, new)
         out["can"] = self.can(entry)
         kicked = self.kicked.get(name, 0)
-        if kicked > out["ran"] and now_ms() - kicked < RENEWAL:
+        if kicked > out["ran"] + 999 and now_ms() - kicked < RENEWAL:
             out["running"] = kicked
         return out
 

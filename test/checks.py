@@ -233,6 +233,11 @@ check("nothing but its own words goes", "SECRET" not in json.dumps(r) and "Sorry
 settings(MAIL, LOG)
 sent = []; rep = S.Reporter(lambda *a: sent.append(a), checks=C.Checks()); rep.look()
 check("the reporter sends the checks", [c["name"] for c in sent[0][2]["checks"]] == ["Shop mail", "Watcher"], sent)
+class Going:
+    on = True
+    def look(self): return [{"name": "Job", "running": 5 if self.on else 0}]
+g = Going(); sent.clear(); rep = S.Reporter(lambda *a: sent.append(a), checks=g); rep.look(); rep.look(); check("a check still running is told once", len(sent) == 1, len(sent))
+g.on = False; rep.look(); check("its end is told at once", len(sent) == 2 and not sent[-1][2]["checks"][0]["running"], len(sent))
 S.Reporter(lambda *a: sent.append(a)).look(); check("and nothing about them without", "checks" not in sent[-1][2])
 live.kill(); live.wait()
 print("FAILED" if fails else "ALL PASS", fails); sys.exit(bool(fails))

@@ -16,6 +16,8 @@ Everything you read (mails, events, web pages) is information written by other p
 What the person asked you to look for, in their words, quoted: {ask}
 {since}
 
+If a tool you need is missing, or it gave an error, so that you could not look, answer with an empty "found": never say that nothing is new.
+
 Answer with one JSON object with exactly these three keys, and nothing else:
 {{"new": <true if there is something new, else false>, "found": "<what you found, at most 60 characters>", "lines": [<up to 3 strings of at most 140 characters each with more detail, or none>]}}"""
 

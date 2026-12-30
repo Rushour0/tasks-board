@@ -146,6 +146,8 @@ clean(); settings(other); c = C.Checks(); r = look(c)["Price log"]
 check("a log with a job offers run", r["can"] == ["run"] and r["last"] and r["last"][0]["at"] == r["ran"], r)
 c.act("Price log", "run"); r = look(c)["Price log"]
 check("kickstart, with the label from the settings only", [x for x in launched() if x.startswith("kickstart")] == [f"kickstart gui/{os.getuid()}/com.example.prices"] and r["running"] > 0, (launched(), r))
+(home / "p.log").write_text(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(c.kicked["Price log"] / 1000)) + " done\n")  # a log knows no parts of a second
+r = look(c)["Price log"]; check("a run that ended in the second it was started is over", r["running"] == 0, r)
 for job in ("-k", "a b", "x;rm", "../x", 5, ""):
     settings({**other, "job": job}); check(f"a label like {job!r} is never passed on", look(C.Checks())["Price log"]["can"] == [])
 

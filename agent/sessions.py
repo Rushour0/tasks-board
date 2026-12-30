@@ -113,7 +113,7 @@ class Reporter:
     def __init__(self, call, usage=None, checks=None):
         self.call, self.usage, self.checks, self.last, self.shape, self.at = call, usage, checks, None, None, 0
         self.now = {}  # what the last look saw, sent or not
-        self.due = False
+        self.due, self.going = False, []
 
     def soon(self):
         """The next look sends, whatever changed: a press on the page waits for it."""
@@ -125,6 +125,8 @@ class Reporter:
         if self.checks:
             now["checks"] = self.checks.look()  # after usage: one of the checks is about its readings
         self.now = now
+        going = [c.get("name") for c in now.get("checks", []) if c.get("running")]
+        force, self.going = force or going != self.going, going  # a check that began or ended is news
         shape = json.dumps([[{k: v for k, v in s.items() if k not in ("busy", "waiting")} for s in now["sessions"]], now["ended"]])
         age = time.time() - self.at
         if force or shape != self.shape or (now != self.last and age > 60) or age > 600:
