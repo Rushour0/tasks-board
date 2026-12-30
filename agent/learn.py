@@ -106,7 +106,16 @@ class Rules:
             text = (self.conf / "assistant.md").read_text()
         except OSError:
             return []
-        return [line[2:].replace("**", "").replace("__", "").strip() for line in text.splitlines() if line.startswith("- ")]
+        rules, going = [], False
+        for line in text.splitlines():
+            if line.startswith("- "):
+                rules.append(line[2:])
+                going = True
+            elif going and line[:1] in " \t" and line.strip():
+                rules[-1] += " " + line.strip()  # a rule may run over several lines, or hold a list of its own
+            else:
+                going = False
+        return [" ".join(re.sub(r"\*\*|__|`", "", r).split()) for r in rules]
 
     def view(self):
         """What the board gets."""

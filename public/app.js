@@ -200,7 +200,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target.matches(".talk textarea") && matchMedia("(pointer:fine)").matches) { e.preventDefault(); e.target.form.requestSubmit(); }
 });
 
-document.querySelector(".only select")?.addEventListener("change", (e) => e.target.form.submit());
+document.addEventListener("change", (e) => e.target.matches(".only select") && e.target.form.submit()); // on the document: the list may be drawn again (peek.js)
 
 // The home page's views: the dots follow the swipe. The page refreshes itself, so this tab remembers the view and the project.
 const views = document.querySelector(".views");

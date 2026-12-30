@@ -1,12 +1,13 @@
 // A box to write in and what hangs on it: voice, files, the kept draft, sending.
-// app.js wires the one on the page, peek.js the one in the sheet; "signal" takes everything off again when the sheet closes.
+// app.js wires the one on the page, peek.js the one in the sheet; "signal" takes everything off again when the sheet closes, and "send" takes
+// the place of sending the form, once its files have arrived.
 import { voice } from "./voice.js";
 import * as outbox from "./outbox.js";
 import * as files from "./files.js";
 
 const outgoing = () => new Set(outbox.list().flatMap((m) => m.files ?? []).map((f) => f.id));
 
-export function wire(form, { signal, after = null, chatting = false } = {}) {
+export function wire(form, { signal, after = null, chatting = false, send = null } = {}) {
   const talk = form.matches(".talk"), at = { signal };
   // The held answers (see .hold) also ignore a press that began before they could be pressed, however late the finger lifts.
   if (form.matches(".hold")) {
@@ -79,7 +80,9 @@ export function wire(form, { signal, after = null, chatting = false } = {}) {
       speech.say("Sending");
       extra("files", list.map((f) => f.id).join(","));
       extra("choice", choice);
-      form.submit();
+      if (!send) return form.submit();
+      going = false;
+      send();
     });
     addEventListener("pageshow", (e) => { if (e.persisted && going) { free(); speech.say(""); } }, at);
   }
