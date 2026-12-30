@@ -45,7 +45,7 @@ def web(path, form=None, origin=BASE, signed=True):
 
 
 get = lambda i: api("GET", "items/" + i)
-ago = lambda days: str(datetime.date.today() - datetime.timedelta(days))
+ago = lambda days: str(datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(days))
 CODE = "def find_member(member_id):\n    # - no club check\n    return Member.get(member_id)"
 
 

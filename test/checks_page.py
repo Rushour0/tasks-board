@@ -90,7 +90,7 @@ try:
         check("the arrows move through the rows and Enter opens one", rows.nth(1).get_attribute("open") is not None and g.locator("details.check[open]").count() == 1)
         g.keyboard.press("Enter"); g.wait_for_timeout(100); check("and closes it", not g.locator("details.check[open]").count())
         text = [words(rows.nth(n).locator("summary")) for n in range(5)]
-        check("name, what it found, when", text[0].startswith("Shop mail 3 new orders ") and text[0].endswith("M") and "Running now" in text[4] and text[3] == "Price log Not run yet", text)
+        check("name, what it found, when", text[0].startswith("Shop mail 3 new orders ") and (text[0].endswith("M") or text[0].endswith("Yesterday")) and "Running now" in text[4] and text[3] == "Price log Not run yet", text)
         check("yesterday and older are said short", text[2].endswith("Yesterday") or text[2].split()[-1] in "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), text[2])
         check("a task link only where the board has the task", g.locator(".check a[href='/t/ship-the-cake']").count() == 1 and g.locator("a[href='/t/no-such-task']").count() == 0 and g.locator(".check a[href^='/t/']").count() == 1)
         link = g.locator(".check a[href='/t/ship-the-cake']")
