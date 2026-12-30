@@ -50,13 +50,12 @@ with sync_playwright() as p:
             g = page(w, h, scheme); go(g); name = f"{w} {scheme}"
             # The smallest phone has no room for Notify me beside two accounts: until it is on, the counts take their own row there.
             if w == 320: g.evaluate("document.querySelector('#bell').hidden = true")
-            left, right, use, warn = (box(g, s)[0] for s in ("main>nav", "nav .count", "nav .left-line", "nav .checks-line")); L, R = left["x"], left["r"]
+            left, right, use = (box(g, s)[0] for s in ("main>nav", "nav .count", "nav .left-line")); L, R = left["x"], left["r"]
             tabs = box(g, ".tabbar")[0]
             check(f"{name}: the counts are in line with the {'usage' if w < 700 else 'tabs'}", abs(right["m"] - (use if w < 700 else tabs)["m"]) <= 1, (right, use, tabs))
-            check(f"{name}: a check that needs a look is {'under' if w < 700 else 'beside'} the usage", warn["y"] >= use["b"] - 1 if w < 700 else abs(warn["m"] - use["m"]) <= 1, (use, warn))
             check(f"{name}: the top is two rows", left["b"] - left["y"] <= 90, left)
             check(f"{name}: names, rows and times keep the two edges", all(abs(e["x"] - L) <= .5 for e in box(g, ".gh h2")) and all(abs(e["r"] - R) <= .5 for e in box(g, ".card time")), (L, R))
-            marks = box(g, ".card>.i, .machines li .i"); check(f"{name}: the marks are in one line, their edge on the edge of the headings", len(marks) > 5 and all(abs(e["x"] + 1.5 - L) <= .5 for e in marks), marks)
+            marks = box(g, ".card>.i, .machines li .i, .learn .i"); check(f"{name}: the marks are in one line, their edge on the edge of the headings", len(marks) > 5 and all(abs(e["x"] + 1.5 - L) <= .5 for e in marks), marks)
             words = {round(x, 1) for x in g.evaluate("[...document.querySelectorAll('.card strong, .older summary')].filter((e) => e.checkVisibility()).map((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects()[0].left; })")}; check(f"{name}: the words beside them too", max(words) - min(words) <= .5, words)
             off = g.evaluate("[...document.querySelectorAll('.machines li')].filter((l) => l.checkVisibility()).map((l) => { const i = l.querySelector('.i').getBoundingClientRect(), t = document.createTreeWalker(l, 4); let n; while ((n = t.nextNode()) && !n.textContent.trim()); const r = document.createRange(); r.selectNodeContents(n); const a = r.getClientRects()[0]; return (i.top + i.bottom - a.top - a.bottom) / 2; })")
             check(f"{name}: the mark of a session is beside its name", off and all(abs(o) <= 1.5 for o in off), off)
@@ -69,7 +68,7 @@ with sync_playwright() as p:
         rows, facts = g.evaluate("""[...document.querySelectorAll('.sessions .row strong')].map((e) => e.getBoundingClientRect().left)"""), g.evaluate("""[...document.querySelectorAll('.sessions>.fact')].filter((e) => e.checkVisibility()).map((e) => { const t = document.createTreeWalker(e, 4).nextNode(), r = document.createRange(); r.selectNodeContents(t); return [r.getClientRects()[0].left, e.querySelector('time')?.getBoundingClientRect().right ?? 370]; })""")
         check("home, sessions: what is finished lines up with the rows above, on both sides", rows and facts and all(abs(x - rows[0]) <= .5 and abs(r - 370) <= .5 for x, r in facts), (rows, facts))
         if OUT: g.screenshot(path=f"{OUT}/align-home-sessions.png")
-        g.context.close(); g = page(safe=True); go(g); g.evaluate("scrollTo(0, 260)"); g.wait_for_timeout(200); tops = [round(e["y"]) for e in box(g, ".gh")]
+        g.context.close(); g = page(safe=True); go(g); g.evaluate("scrollTo(0, 228)"); g.wait_for_timeout(200); tops = [round(e["y"]) for e in box(g, ".gh")]
         check("installed: a heading that stays is under the clock", 59 in tops and not [t for t in tops if 0 <= t < 59], tops)
         check("installed: nothing shows through the clock", g.evaluate("(() => { const s = getComputedStyle(document.body, '::before'); return s.position === 'fixed' && s.height === '59px' && s.backgroundColor === getComputedStyle(document.body).backgroundColor && +s.zIndex > 2; })()"))
         if OUT: g.screenshot(path=f"{OUT}/align-installed.png")

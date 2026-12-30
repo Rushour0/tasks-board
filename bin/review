@@ -32,11 +32,12 @@
                        {"problem": "what is wrong today", "example": "one real case",        60 words together
                         "builds": "exactly what gets built",                                 40 words
                         "ways": [{"gain": "you get", "cost": "it costs", "when": "you ..."}],  one per --option, same order,
-                                                                                             20 words each; "when" ends "Pick it when";
+                                                                                             20 words a part; "when" ends "Pick it when";
                                                                                              {} for one like "Change something"
                         "difference": "why there are two ways",                              30 words
                         "more": [{"title": "If it goes wrong", "text": "..."}]}              4 at most, 120 words each
-                     The reader does not know the work: no log of what you did and no word only insiders know. What you checked
+                     Write for a stranger: no log of what you did, say what each name is the first time, never lean on an earlier
+                     talk or answer, and say so if the example has not really happened. What you checked
                      goes in --research-file.
                      A question back ("choice" is empty and the note asks) means the text did not do its job: write it better
                      and ask again on the same ID.

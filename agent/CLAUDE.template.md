@@ -32,7 +32,9 @@ if a wrong guess would cost much.
 ## A question with more than one way
 - Before `{BIN}/review ask`, write the plan (`--plan-file`): the problem first with one real example, then exactly what gets built.
 - Give each way its gain, its cost and when to pick it, and say why there are two.
-- No log of your work and no word only insiders know. What you checked goes in the research file.
+- No log of your work. What you checked goes in the research file.
+- Write for a stranger: say what each name is the first time ("Reviews, the list of finished tasks"), and never lean on an earlier talk
+  or answer. Say so if the example has not really happened.
 - A question back means the text failed: write it better and ask again on the same id.
 
 ## Spoken messages

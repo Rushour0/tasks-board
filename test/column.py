@@ -19,7 +19,7 @@ MEASURE = """(root) => {
   const name = (e) => (e.className && String(e.className).split(' ').join('.') || e.tagName) + ' ' + e.textContent.trim().slice(0, 24), out = { left: [], right: [], inner: [], over: [], tops: {} };
   const L = (s) => all(s).forEach((e) => out.left.push([name(e), e.getBoundingClientRect().left])), R = (s) => all(s).forEach((e) => out.right.push([name(e), e.getBoundingClientRect().right]));
   const at = (s) => s.split(',').map((x) => root + ' ' + x.trim()).join(',');
-  if (root === 'main') { if (innerWidth >= 700) { L('.tabbar a:first-child'); } L('main>nav .back, main>nav .left-line'); R('main>nav .right'); if (innerWidth >= 700) R('main>nav .checks-line'); }
+  if (root === 'main') { if (innerWidth >= 700) { L('.tabbar a:first-child'); } L('main>nav .back, main>nav .left-line'); R('main>nav .right'); }
   const box = 'h1:not(.sr), h2#pk-title, .sum, .pair, .facts, .answer>.opt, .replied>.opt, .own, .folds details, .nextq, .yes, .tile.work, .tile.fin, .tile.use, .check';
   L(at(box + ', .from .proj, .gh h2, form.later>.opt:first-of-type')); R(at(box.replace('h1:not(.sr), h2#pk-title, .sum, ', '') + ', .card time, .only'));
   all(at('.msg.agent')).forEach((e) => out.left.push([name(e), e.getBoundingClientRect().left])); all(at('.msg.you')).forEach((e) => out.right.push([name(e), e.getBoundingClientRect().right]));

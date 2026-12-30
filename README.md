@@ -78,7 +78,7 @@ Reply lists with one reminder a working day, days off, a page for code reviews, 
   Tasks and Chat. ? lists them all.
 - **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
   project at a time, or for every session with its latest note. At the end of Tasks is a list of the open Claude sessions on your laptop (with Chat on).
-- **Know that your loops still run.** One line says your checks are on time, or how many need a look (with Chat on).
+- **Know that your loops still run.** A row at the end of Tasks says your checks are on time, or which one stopped (with Chat on).
 - **See how much Claude usage is left.** Home, Tasks and Chat show it at the top for each account. Tap it for every limit and when it is full again (with Chat on).
 
 | One question | Tasks | Chat |

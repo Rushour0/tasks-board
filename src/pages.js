@@ -137,11 +137,10 @@ main:has(.from){touch-action:pan-y pinch-zoom}
 nav.tabbed{flex-wrap:wrap;row-gap:0}.tabbed .right{order:1;margin-left:auto}nav.tabbed .left-line{order:-1;flex:0 1 auto;min-height:44px;align-content:center}@media (max-width:699px){nav.tabbed .left-line{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:center;gap:0;line-height:1.45}}.left-line i{font-style:normal}.left-line i+i::before{content:"· "}
 html:has(.tabbar){scrollbar-gutter:stable}.tabbar{position:fixed;z-index:5;justify-content:start;gap:40px}.tabbar a{position:relative}.tabbar a[aria-current]{color:var(--go);font-weight:600}.tabbar .i{display:none}
 .tabbar span[data-name]::after{content:attr(data-name)/"";display:block;height:0;overflow:hidden;visibility:hidden;font-weight:600}
-/* The counts sit beside the tabs, or beside the usage on a phone. A check that needs a look comes under them, so it moves nothing. */
-nav.tabbed .checks-line{order:2}
-/* Wider than a phone the top is two rows on every page: the tabs and the counts, then the usage or Back, with the checks at the right. */
+/* The counts sit beside the tabs, or beside the usage on a phone. */
+/* Wider than a phone the top is two rows on every page: the tabs and the counts, then the usage or Back. */
 @media (min-width:700px){.tabbar{top:max(14px,env(safe-area-inset-top));left:calc(var(--left) + 20px)}body:not(.chat) .tabbar{position:absolute}.tabbar b{position:absolute;left:calc(100% + 6px)}
-main>nav{position:relative;min-height:88px;padding-top:44px}main>nav .right{position:absolute;top:0;right:0}main>nav .checks-line{margin-left:auto}.foot .checks-line{display:none}.chat main>nav .right{top:max(14px,env(safe-area-inset-top));right:20px}}
+main>nav{position:relative;min-height:88px;padding-top:44px}main>nav .right{position:absolute;top:0;right:0}.chat main>nav .right{top:max(14px,env(safe-area-inset-top));right:20px}}
 .tabbar b{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:50%;background:var(--do);color:var(--on-do);font:700 11px/1 system-ui}
 @property --tb{syntax:"<length>";inherits:true;initial-value:0px}
 @media (max-width:699px){
@@ -183,7 +182,7 @@ html.peeking{overflow:hidden}.scrim{position:fixed;inset:0;z-index:10;background
 .pk-foot{flex:none;max-height:70dvh;overflow-y:auto;overscroll-behavior:contain;padding:0 20px}.pk-foot form.talk{margin:0;padding:8px 0 max(14px,env(safe-area-inset-bottom))}.pk-foot>.words{font-weight:600}.pk-foot>a.opt{display:block;margin-bottom:max(14px,env(safe-area-inset-bottom));text-align:center;text-decoration:none}
 /* The panel stands beside the column. Where the screen has no room for both, the list ends sooner; its left edge and the tabs stay. */
 @media (min-width:1200px){.scrim{display:none}html.peeking{overflow:auto}.peeking main{max-width:min(680px,calc(100% - var(--left) - 540px))}.peeking .toast{top:auto;bottom:20px;left:calc((100% - 540px)/2);max-width:min(520px,calc(100% - 580px))}.peek{left:auto;top:16px;right:max(20px,calc(50% - 860px));bottom:16px;width:520px;max-width:none;max-height:none;margin:0;border:1px solid var(--line);border-radius:var(--r-l);box-shadow:none;overflow:hidden;translate:24px 0;opacity:0;transition:translate .22s ease-out,opacity .22s ease-out}.peek.in{translate:0 0;opacity:1}.pk-grab{display:none}.pk-head{padding-top:8px}.card.peeked{background:var(--soft)}}
-@media (min-width:1200px) and (max-width:1719px){.peeking main>nav .checks-line{display:none}.peeking main>nav .left-line{flex-wrap:nowrap;overflow:hidden}}
+@media (min-width:1200px) and (max-width:1719px){.peeking main>nav .left-line{flex-wrap:nowrap;overflow:hidden}}
 @media (prefers-reduced-motion:reduce){.peek,.scrim{transition:none}}
 /* Always in view at the bottom of the screen. It keeps its own room on the page, so it covers nothing, and opens upwards. */
 .right{display:flex;gap:18px;white-space:nowrap}nav .go{gap:6px;color:var(--go);font-weight:600}.nextq{margin-top:12px;min-height:50px;text-decoration:none}
@@ -201,7 +200,7 @@ a.card:active,.learn a:active,.machines li>a:active{background:var(--soft)}@medi
 .only{margin:0}.only select{min-height:44px;max-width:220px;border:0;background:none;color:var(--muted);font:500 13px system-ui}.only .picker{flex:none;max-width:220px}.only .picker>button{min-height:44px;justify-content:flex-end;gap:8px;padding:0 0 0 8px;background:none;color:var(--muted);font:500 13px system-ui}.only .picker>button::after{margin-right:1.5px}
 .machines section.asleep li{opacity:.6}.machines h3{display:grid;margin:8px 0 2px;font-size:15px}.machines h3 small{font-size:13px;font-weight:400;color:var(--muted)}.machines ul{list-style:none;margin:0;padding:0}.machines li span span{line-height:1.4}.machines li>*{align-items:flex-start;padding-block:6px}.machines li .i{margin-top:3px}
 /* A round mark has a little air inside its own box: its edge, not the box, is in line with the headings. */
-:is(.card,.learn a,.machines li>*,.status,.checks-line,#log .ev:not(.rest-of))>.i:first-child{margin-left:-1.5px}
+:is(.card,.learn a,.machines li>*,.status,#log .ev:not(.rest-of))>.i:first-child{margin-left:-1.5px}
 .views{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior:none;scrollbar-width:none;margin:0 -20px}
 /* A view never scrolls up and down: app.js leaves out what does not fit, and then marks it. Without room for even that, it scrolls. */
 .views>section{position:relative;container-type:size;flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden auto;padding:10px 20px 12px}.views>.fits{overflow:hidden}.head{display:flex;align-items:center;justify-content:space-between;gap:10px}.more-of{flex:none;display:flex;align-items:center;min-height:44px;margin:-8px 0;font-size:15px;font-weight:600}.views a{text-decoration:none}.views h2{margin:0}
@@ -238,21 +237,15 @@ ${Array.from({ length: 8 }, (_, n) => `.projects:has(#p${n}:checked) #panel${n}{
 @container (max-height:360px){.day{display:none}}
 @container (max-height:300px){.circles span{display:none}.circles :is(label,a){width:44px}.circles i{width:40px;height:40px;font-size:15px}.circles .dot{top:20px;height:20px;font-size:12px}.circles .dot .i{width:16px;height:16px}.now h2{-webkit-line-clamp:1}}
 .dots{display:flex;justify-content:center;min-height:0}.dots a{display:grid;place-items:center;width:34px;min-height:36px}.dots a::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.4}.dots a[aria-current]::before{background:var(--go);opacity:1}
-/* The checks: one line that is a link, and its page. The line is 32px high and takes a tap on 44. */
-nav:has(.checks-line){flex-wrap:wrap;row-gap:0}.checks-line,nav a.checks-line{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:14px;color:var(--muted);text-decoration:none;white-space:nowrap}.checks-line::after{content:"";position:absolute;inset:-6px 0}.checks-line.warn,nav a.checks-line.warn{color:var(--warn);font-weight:600}.checks-line .i{width:17px;height:17px}
-nav .checks-line{flex:0 0 100%}@media (min-width:700px){nav:has(.checks-line) .left-line{flex:1 1 calc(100% - 220px)}nav .left-line+.checks-line{flex:none}}
-.foot{position:relative}.foot .checks-line{position:absolute;right:0;top:calc(50% - 16px)}
-/* The short note stays clear of the checks: always on a tall screen, and on a small one when a check needs a look. */
-@media (min-height:700px){main:has(.foot) .note{bottom:calc(100% + 56px)}}main:has(.foot .warn) .note{bottom:calc(100% + 56px)}
-@media (max-width:479px){.foot .checks-line{font-size:13px;gap:4px}.foot .checks-line .c{display:none}}
-@media (max-width:359px){.foot .checks-line.warn .c{display:inline}.foot .checks-line :is(.look,.u){display:none}.foot .checks-line .un{display:inline-block}.foot .checks-line .un::first-letter{text-transform:uppercase}.foot .checks-line .i{width:15px;height:15px}}
+/* The checks: a row of Tasks, and its page. */
+.learn .warn :is(.i,time){color:var(--warn)}.learn .warn time{font-weight:600}.learn .t{flex:none}.learn time{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right}.learn+.learn{margin-top:0}
 .check summary{gap:10px;padding:4px 0}.check .words{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;column-gap:10px}.check strong{min-width:0;font-weight:600;color:var(--ink)}.check .found{flex:1 1 auto;min-width:0;display:flex;align-items:center;font-size:15px}.check .found span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.check a.found{min-height:44px;margin:-4px 0;color:var(--go);font-weight:600;text-decoration:none}.check time{flex:none;font-size:15px}.check summary::after{width:14px;flex:none;text-align:right}
 .check .told{color:var(--muted);font-size:15px;padding-bottom:12px}.check .told p{margin:0}
 .check.bad{border-left:2px solid var(--warn);padding:2px 0 0 14px;margin:0 0 14px}.check.bad p{margin:0;font-size:15px}.check.bad a{display:inline-flex;align-items:center;min-height:44px;color:var(--go);font-weight:600;font-size:15px;text-decoration:none}
 .check.unknown{opacity:.65}.lost{margin:16px 0 8px;color:var(--muted);font-size:15px}
 .sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.rest .talk{margin-top:28px;text-align:left}
-:is(.chat,[data-empty]) main{padding-bottom:0}[data-empty] main{height:100dvh}@media (max-width:699px){[data-empty] main>nav .checks-line{display:none}}html:has([data-empty]){overscroll-behavior:none}#log{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px 0}
+:is(.chat,[data-empty]) main{padding-bottom:0}[data-empty] main{height:100dvh}html:has([data-empty]){overscroll-behavior:none}#log{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px 0}
 /* Chat opens at the newest message, so its bar stays on the screen: the way back is always there. */
 .chat main{padding-top:0}.chat main>nav{position:sticky;top:0;z-index:2;background:var(--bg);margin-inline:-20px;padding:max(14px,env(safe-area-inset-top)) 20px 0}@media (min-width:700px){.chat main>nav{padding-top:calc(max(14px,env(safe-area-inset-top)) + 44px)}}.chat .msg{scroll-margin-top:calc(68px + env(safe-area-inset-top))}@media (min-width:700px){.chat .msg{scroll-margin-top:112px}}
 .msg{max-width:88%;border-radius:var(--r-l);padding:11px 16px;overflow-wrap:anywhere}.msg.you{align-self:flex-end;background:var(--do);color:var(--on-do)}.msg.agent{align-self:flex-start;background:var(--soft)}.msg.agent a{color:var(--go)}.msg>:last-child{margin-bottom:0}.msg ul,.msg ol{padding-left:20px;margin:0 0 12px}
@@ -327,9 +320,9 @@ const TABS = [["home", "/", "Home"], ["list", "/all", "Tasks"], ["chat", "/chat"
 const needsMark = (n) => `<b id="needs"${n ? "" : " hidden"}>${n}<span class="sr"> need you</span></b>`;
 const tabBar = ({ here, needs, inside = false }) => `<nav class="tabbar" aria-label="Pages">${TABS.map(([k, href, name]) => `<a href="${href}"${href === here ? ` aria-current="${inside ? "true" : "page"}"` : ""}>${icon(k)}<span data-name="${name}">${name}</span>${k === "list" ? needsMark(needs) : ""}</a>`).join("")}</nav>`;
 const needsCount = (items) => items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length;
-const nav = (left, vapid, setup = false, machines = [], checks = "", first = "") => {
+const nav = (left, vapid, setup = false, machines = [], first = "") => {
   const buttons = `<button id="install" type="button" hidden>Install app</button><button id="bell" type="button" hidden data-key="${esc(vapid)}">${setup ? "Notify me" : "Turn on"}</button>`;
-  return `<nav${left ? "" : ' class="tabbed"'}>${first}${left}<span class="right">${setup ? buttons : ""}</span>${left ? "" : usageLine(machines, true)}${checks}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
+  return `<nav${left ? "" : ' class="tabbed"'}>${first}${left}<span class="right">${setup ? buttons : ""}</span>${left ? "" : usageLine(machines, true)}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
 };
 const undone = (i) => `<div class="toast" role="status"><span>${esc(i.due?.back ? `Back ${i.due.back}` : i.was.reply.mine ? "Marked as replied" : "Got a reply")}</span><form method="post" action="/t/${i.id}/reply"><button name="do" value="undo">Undo</button></form></div>`;
 const toast = (i) => (i?.was && i.was.v === i.version ? undone(i) : i?.back ? `<div class="toast" role="status"><span>Back ${esc(i.back)}</span><form method="post" action="/t/${i.id}/later"><button name="in" value="now">Undo</button></form></div>` : i?.posting ? `<div class="toast" role="status"><span>Posting</span></div>` : i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
@@ -540,9 +533,14 @@ export function peekFragment(i, evening = true) {
 export function allPage(items, vapid, only, machines = [], { midnight = 0, sent = null, learned = null, version = null } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
-  return page("Tasks", nav("", vapid, true, machines, checksLine(machines), outLine(version)) + toast(sent) + `<h1 class="sr">Tasks</h1><div class="calm">${taskList(items, running(items, machines), only, midnight, isOff(machines))}${only ? "" : sessionRows(machines, items) + (learned ? learnedRow(learned) : "")}</div>`, { count: needsCount(items), wide: true, tab: { here: "/all", needs: needsCount(items) } });
+  return page("Tasks", nav("", vapid, true, machines, outLine(version)) + toast(sent) + `<h1 class="sr">Tasks</h1><div class="calm">${taskList(items, running(items, machines), only, midnight, isOff(machines))}${only ? "" : lastRows(machines, items, learned)}</div>`, { count: needsCount(items), wide: true, tab: { here: "/all", needs: needsCount(items) } });
 }
-// The last row of Tasks: the way to what the assistant learned.
+// The end of Tasks: the sessions, the checks and what the assistant learned. A check that stopped comes first.
+const lastRows = (machines, items, learned) => {
+  const { row, bad } = checksRow(machines);
+  return (bad ? row : "") + sessionRows(machines, items) + (bad ? "" : row) + (learned ? learnedRow(learned) : "");
+};
+// The way to what the assistant learned.
 function learnedRow({ off, rules, own }) {
   const n = rules.length + own.length;
   return `<section class="learn"><a href="/learned">${icon("bulb")}<span class="t"><strong>Auto learning</strong></span><time>${off ? "Off" : n ? `${n} ${n === 1 ? "rule" : "rules"}` : ""}</time></a></section>`;
@@ -690,14 +688,12 @@ export function checkState(c, machine, now = Date.now()) {
 }
 const checksOf = (machines, now = Date.now()) => machines.flatMap((m) => (m.checks ?? []).map((c) => ({ c, m, state: checkState(c, m, now) })));
 const stopped = (x) => x.state === "late" || x.state === "failed";
-// One quiet line, a link to the page. On the home page it sits beside the dots, where a narrow screen drops some of the words (see CSS).
-export function checksLine(machines) {
-  const all = checksOf(machines), n = all.filter(stopped).length, some = (count) => `${count} ${count === 1 ? "check" : "checks"}`, word = (count) => `<span class="c">${count === 1 ? "check" : "checks"} </span>`;
-  if (!all.length) return "";
-  const [label, words] = n ? [`${some(n)} ${n === 1 ? "needs" : "need"} a look`, `${n} ${word(n)}<span class="look">${n === 1 ? "needs" : "need"} a look</span>`]
-    : all.some((x) => x.state === "unknown") ? ["Checks unknown", '<span class="u">Checks </span><span class="un">unknown</span>']
-    : [`${some(all.length)} on time`, `${all.length} ${word(all.length)}on time`];
-  return `<a class="checks-line${n ? " warn" : ""}" href="/checks" aria-label="${label}">${n ? icon("warn") : ""}<span>${words}</span></a>`;
+// One row of Tasks, a link to the page. It says that all is well, or what stopped.
+export function checksRow(machines) {
+  const all = checksOf(machines), late = all.filter(stopped), bad = late.length > 0;
+  if (!all.length) return { row: "", bad };
+  const words = late.length === 1 ? `${late[0].c.name} stopped` : bad ? `${late.length} stopped` : all.some((x) => x.state === "unknown") ? "Not known" : "All on time";
+  return { row: `<section class="learn"><a href="/checks"${bad ? ' class="warn"' : ""}>${icon(bad ? "warn" : "done")}<span class="t"><strong>Checks</strong></span><time>${esc(words)}</time></a></section>`, bad };
 }
 const sentence = (s) => `${esc(String(s).replace(/[.\s]+$/, ""))}.`;
 // "tasks" holds the ids the board really has, so a link never leads nowhere.
@@ -720,7 +716,7 @@ export function checksPage(machines, zone, vapid, tasks, items = [], version = "
     const its = all.filter((x) => x.m === m && x.state === "unknown");
     return its.length ? `<p class="lost">${m.online ? `No news from ${esc(m.name)} since ${when(m.sent)}.` : `${esc(m.name)} is offline, so this is not known. Last heard ${when(m.seen)}.`}</p>${its.map(row).join("")}` : "";
   }).join("");
-  return page("Checks", `${nav(back("/"), vapid)}<h1>Checks</h1>${all.length ? all.filter(stopped).map(block).join("") + all.filter((x) => x.state === "ok").map(row).join("") + lost : '<p class="sum">Nothing here yet.</p>'}${versionLine(version)}`, { tab: { needs: needsCount(items) } });
+  return page("Checks", `${nav(back("/all"), vapid)}<h1>Checks</h1>${all.length ? all.filter(stopped).map(block).join("") + all.filter((x) => x.state === "ok").map(row).join("") + lost : '<p class="sum">Nothing here yet.</p>'}${versionLine(version)}`, { tab: { needs: needsCount(items) } });
 }
 // The three ways to look at it. The tiles come first; the others are a swipe or a dot away.
 function tilesView({ work, title, note, today, later, owed, machines, midnight, all }) {
@@ -742,8 +738,6 @@ function sessionsView({ work, title, note, finished, today, midnight, machines }
   return `<div class="head"><h2>${title}</h2>${moreOf(work, 12)}</div>${note ? `<p class="muted">${note}</p>` : ""}${work.slice(0, 12).map((w, n) => `<a class="row" href="${esc(w.href)}" data-row${drop(n && 40 - n)}>${badge(w.project || w.title)}<div><strong class="two">${esc(w.title)}</strong><p><span class="one">${esc(w.note)}</span>${w.at ? `<time>${ago(w.at)}</time>` : ""}</p></div></a>`).join("")}${machines[0]?.assistant ? `<a class="row" href="/chat"${drop(8)}>${badge(ASSISTANT)}<div><strong>${ASSISTANT}</strong><p><span class="one">${machines[0].assistant}</span></p></div></a>` : ""}${
     pic ? `<a class="hero" href="/t/${pic.id}">${picture(pic, 4)}<div class="fact">${icon("done")}<span class="one">${esc(pic.title || pic.id)}</span>${time(doneAt(pic))}</div></a>` : ""}${recent.filter((i) => i !== pic).map((i, n) => fact(i, pic || n ? 3 - n : 0)).join("")}${left > 0 ? `<a class="fact others" href="/all#lane3" data-drop="1">${left} more finished today</a>` : ""}`;
 }
-// The checks line shares the row of the dots, outside their nav and out of its flow, so the dots stay in the middle and nothing gets taller.
-const foot = (dots, line) => (line ? `<div class="foot">${dots}${line}</div>` : dots);
 // Shown when no question is open. "midnight" is when today began on the person's clock.
 export function homePage(items, { sent, vapid, machines = [], midnight = 0, done = items }) {
   const work = running(items, machines), finished = items.filter((i) => i.state === "done").sort(byDone);
@@ -751,7 +745,7 @@ export function homePage(items, { sent, vapid, machines = [], midnight = 0, done
   const about = { work, finished, machines, owed: replying(items).filter((i) => i.reply.mine && !i.due.back), all: [...items.filter((i) => i.state !== "done"), ...done.filter((i) => i.state === "done")], midnight, today: done.filter((i) => i.state === "done" && doneToday(i, midnight)).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
     title: off ? "Laptop offline" : work.length ? `${work.length} ${work.length === 1 ? "session" : "sessions"} working` : "Nothing running", note: off ? `Last seen ${ago(machines[0].seen)}` : "" };
   const views = [["tiles", "Overview", tilesView], ["projects", "Projects", projectsView], ["sessions", "Sessions", sessionsView]];
-  return page("Tasks", `${nav("", vapid, true, machines, checksLine(machines))}${toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div>${foot(`<nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>`, checksLine(machines))}${chatBox("Ask for something")}`, { empty: true, count: waits.length, tab: { here: "/", needs: waits.length } });
+  return page("Tasks", `${nav("", vapid, true, machines)}${toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div><nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>${chatBox("Ask for something")}`, { empty: true, count: waits.length, tab: { here: "/", needs: waits.length } });
 }
 
 // The start of a message as plain text, for a quote.

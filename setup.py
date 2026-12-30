@@ -27,7 +27,8 @@ RULES = """{start}
   real run and the real diff. Leave out what you did not check. A plain question needs none of them.
 - A question with two or more ways needs a plan (`--plan-file`): the problem first with one real example, then exactly what
   gets built. Give each way its gain, its cost and when to pick it, and say why there are two.
-  No work log and no word only insiders know. A small look takes `--small` instead.
+  Write for a stranger: no work log, say what each name is the first time, and never lean on an earlier answer.
+  A small look takes `--small` instead.
   A question back means the text failed: write it better and ask again on the same id.
 - Judge product choices by one rule: the person thinks less and presses less. Keep confirmation for money, sends and deletes.
 - Keep the board current: `review ask` for what needs them, `review task` for what is building or up next,
