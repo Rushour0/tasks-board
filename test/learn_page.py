@@ -104,6 +104,8 @@ with sync_playwright() as p:
         heads = g.locator(".rules h2").all_inner_texts()
         check(f"{kind}: the parts, newest first, with the person's words and date", [" ".join(x.split()) for x in heads] == ["Heard, not sure1", "Learned3", "Written by you2"] or [x.replace("\n", "").replace(" ", "") for x in heads] == ["Heard,notsure1", "Learned3", "Writtenbyyou2"], heads)
         check(f"{kind}: newest first", g.locator(".rules details.r summary:has(small) p").all_inner_texts()[0].startswith("Pages:") and 'You: "too long again", ' in g.locator("summary small").first.inner_text())
+        api("PUT", "learned", {**FULL, "own": ["A long rule. " * 60 + "The very end."]}); g.reload(); g.wait_for_timeout(300); mine = g.locator(".mine"); low = mine.locator("p").first.bounding_box()["height"]; mine.locator("summary").click()
+        check(f"{kind}: a long rule of one's own shows two lines, and all of it after a tap", low < 60 and mine.locator("p").first.bounding_box()["height"] > 200 and "The very end." in mine.inner_text(), low); api("PUT", "learned", FULL); g.reload(); g.wait_for_timeout(300)
         first = g.locator("details.r", has_text="Pages:")
         first.locator("summary").click()
         check(f"{kind}: a tap opens Save, Cancel and Delete in place", all(first.get_by_text(x, exact=True).is_visible() for x in ("Save", "Cancel", "Delete")) and g.url.endswith("/learned"))
