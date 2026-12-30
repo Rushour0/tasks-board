@@ -75,14 +75,14 @@ form.answer{margin-top:auto;display:grid;gap:10px}
 /* A plan: the short page and the full one are both there, and the pressed half of the switch says which shows. So a press changes nothing
    else: what was typed and where the focus is stay. */
 .pl-f{display:none}main:has(.sw [value=full][aria-pressed=true]) .pl-f{display:block}main:has(.sw [value=full][aria-pressed=true]) .pl-s{display:none}
-main:has(.sw [value=full][aria-pressed=true]) form.answer{margin-top:20px}
+main:has(.sw [value=full][aria-pressed=true]) form.answer{margin-top:0}
 .all:not([open])+.parts{display:none}main:has(.sw [value=full][aria-pressed=true]) .parts{display:block}.all[open]+.parts{padding-left:14px}main:has(.sw [value=full][aria-pressed=true]) .parts{padding-left:0}
 .from:has(.sw){display:flex;align-items:center;gap:12px}.from .proj{min-width:0}
 .sw{display:inline-flex;flex:none;margin-left:auto;position:relative;isolation:isolate;padding:0 3px}.sw::before{content:"";position:absolute;inset:1px 0;z-index:-1;border-radius:var(--r-l);background:var(--soft)}
 .sw button{position:relative;isolation:isolate;min-width:44px;min-height:44px;padding:0 14px;border:0;background:none;color:var(--muted);font:600 14px system-ui;cursor:pointer}.sw [aria-pressed=true]{color:var(--ink)}.sw [aria-pressed=true]::before{content:"";position:absolute;inset:4px 0;z-index:-1;border-radius:var(--r-l);background:var(--bg)}
 /* On the home page the switch takes no height of its own: it reaches into the room above and under the project's name. */
 .sw.tight{margin-block:-7px}
-h1+.pt{margin-top:-12px}.pt h2{font-size:15px;font-weight:600;color:var(--muted);margin:18px 0 4px}.pt p{margin:0;font-size:17px;line-height:1.45}.lines{white-space:pre-line}
+h1+.pt{margin-top:-12px}.pt{padding-bottom:20px}.pt h2{font-size:15px;font-weight:600;color:var(--muted);margin:18px 0 4px}.pt p{margin:0;font-size:17px;line-height:1.45}.lines{white-space:pre-line}
 .opt .pl small,.opt small.pl{line-height:1.4;opacity:.92}.opt small b{font-weight:600}
 .opt{width:100%;min-height:56px;text-align:left;font-family:inherit;font-weight:600;font-size:17px;line-height:1.35;color:inherit;background:transparent;border:1.5px solid var(--line);border-radius:var(--r-m);padding:14px 14.5px;cursor:pointer}
 .opt.pick{background:var(--do);border-color:var(--do);color:var(--on-do);font-size:20px;padding-block:18px}
