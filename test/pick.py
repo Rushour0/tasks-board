@@ -1,6 +1,6 @@
 """The project list that takes the place of the native select: keyboard, tap, never cut off, and the select without scripts. Needs an empty local board.
 Usage: BASE=http://localhost:8799 uv run --with playwright==1.58.0 python test/pick.py [screenshot folder]"""
-import hashlib, hmac, json, os, sys, urllib.parse, urllib.request
+import hashlib, hmac, json, os, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -109,6 +109,34 @@ try:
             select.select_option("Photo app"); show.click(); g.wait_for_url("**project=*")
             check(f"{w}, no scripts: it filters", g.locator(".lane .card").count() == 1 and "Photo app" in g.locator(".lane .card").inner_text(), g.url)
             g.context.close()
+        # Nothing is drawn over the open list: what is really on top, at its corners, along its edges and in the middle.
+        TOP = """() => { const l = document.querySelector('.picker [role=listbox]'), r = l.getBoundingClientRect(), bad = [];
+          for (const x of [.04, .3, .5, .7, .96]) for (let y = 12; y < r.height - 6; y += 9) { const e = document.elementFromPoint(r.left + r.width * x, r.top + y); if (!l.contains(e)) bad.push(`${Math.round(x * 100)}% ${Math.round(y)}px: ${e?.className || e?.tagName} ${e?.textContent.slice(0, 20)}`); }
+          return r.height < 60 ? ["no list"] : bad.slice(0, 4); }"""
+        now = int(time.time() * 1000)
+        for n in range(3):
+            for who, mine in (("Leo", True), ("Sam", False)):
+                i = f"r{n}{who.lower()}"; made.append(i); api("PUT", "replies/" + i, {"who": who, "mine": mine, "since": now - 3 * 86400_000, "title": f"A reply to come {n}", "project": "Garden diary"})
+        for i, state in (("build", "building"), ("ask", "review"), ("away", "review"), ("fin", "done")): made.append(i); api("PUT", "items/" + i, {"state": state, "project": "Atlas", "title": "Task " + i, "options": ["Yes", "No"], "pick": 0, "why": "w", "silent": True})
+        for kind in ("long", "short"):
+            if kind == "short":
+                for i in made[2:len(NAMES)]: api("DELETE", "items/" + i)
+                for n in range(3):
+                    for who in ("leo", "sam"): api("PUT", f"items/r{n}{who}", {"project": "Atlas", "title": f"A reply to come {n}", "state": "queued", "quiet": True})
+            for w, h in ((390, 844), (320, 568), (1280, 800), (1440, 500)):
+                g = screen(w, h); box, lst = g.locator(".picker [role=combobox]"), g.locator(".picker [role=listbox]"); tap = lambda loc: loc.tap() if w < 700 else loc.click()
+                for path, scrolled in (("/all", 0), ("/all", 60), ("/all", 400), ("/all?later=away", 0)):
+                    if "later" in path: g.goto(BASE + "/t/away"); g.evaluate("fetch('/t/away/later', {method: 'POST', body: new URLSearchParams({in: 'hour'})})"); g.wait_for_timeout(200)
+                    g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(250); g.evaluate("y => scrollTo(0, y)", scrolled); g.wait_for_timeout(120)
+                    where = f"{w}x{h}, {kind} list, {path}, scrolled {scrolled}"
+                    if g.evaluate("(r => r.bottom < 10 || r.top > innerHeight - 60)(document.querySelector('.picker').getBoundingClientRect())"): continue
+                    tap(box); g.wait_for_timeout(150); over = g.evaluate(TOP); r, bx = lst.bounding_box(), box.bounding_box()
+                    check(f"{where}: nothing covers the list", not over, over)
+                    check(f"{where}: it hangs on its button", r and min(abs(r["y"] - bx["y"] - bx["height"]), abs(r["y"] + r["height"] - bx["y"])) < 6 and bx["x"] < r["x"] + r["width"] and r["x"] < bx["x"] + bx["width"], (r, bx))
+                    g.evaluate("scrollBy(0, 30)"); g.wait_for_timeout(120); r, bx = lst.bounding_box(), box.bounding_box()
+                    check(f"{where}: and still does when the page moves under it", r is None or min(abs(r["y"] - bx["y"] - bx["height"]), abs(r["y"] + r["height"] - bx["y"])) < 6, (r, bx))
+                    if OUT and (w, scrolled, path) == (390, 0, "/all"): g.screenshot(path=f"{OUT}/top-{kind}.png")
+                check(f"{w}x{h}, {kind} list: no script errors", not g.errs, g.errs); g.context.close()
         b.close()
 finally:
     for i in made: api("DELETE", "items/" + i)

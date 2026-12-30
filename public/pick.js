@@ -23,7 +23,7 @@ export function upgrade(root = document) {
     button.type = "button";
     for (const [k, v] of Object.entries({ role: "combobox", "aria-haspopup": "listbox", "aria-expanded": "false", "aria-controls": id, "aria-label": name })) button.setAttribute(k, v);
     list.id = id; list.hidden = true;
-    list.setAttribute("role", "listbox"); list.setAttribute("aria-label", name); list.tabIndex = -1;
+    list.setAttribute("role", "listbox"); list.setAttribute("aria-label", name); list.tabIndex = -1; list.popover = "manual";
     list.append(...[...select.options].map((o, n) => {
       const item = document.createElement("div");
       item.id = `${id}-${n}`; item.setAttribute("role", "option"); item.textContent = o.text;
@@ -42,28 +42,33 @@ function point(pick, n) {
   const list = item.parentElement; // only the list scrolls, never the page under it
   list.scrollTop = Math.min(item.offsetTop, Math.max(list.scrollTop, item.offsetTop + item.offsetHeight - list.clientHeight));
 }
-// Under the button, or over it where there is more room, and never past an edge of the screen.
+// Under the button, or over it where there is more room, and never past an edge of the screen. The open list is in the browser's top layer,
+// so nothing on the page can lie over it or cut it off; its place is given in pixels of the screen, and it moves along with the button.
 function place(pick) {
   const list = listOf(pick), r = buttonOf(pick).getBoundingClientRect();
   const bar = document.querySelector(".tabbar"), covered = bar && getComputedStyle(bar).position === "fixed" ? bar.offsetHeight : 0; // the bar at the bottom of a phone
   const height = (window.visualViewport?.height ?? innerHeight) - covered, width = document.documentElement.clientWidth;
-  list.style.maxHeight = list.style.left = "";
+  list.style.maxHeight = "";
+  list.style.minWidth = r.width + "px";
   const below = height - r.bottom - 12, above = r.top - 12, up = list.scrollHeight > below && above > below;
   list.classList.toggle("up", up);
   list.style.maxHeight = Math.max(52, up ? above : below) + "px";
-  const box = list.getBoundingClientRect(), over = box.right - (width - 8);
-  if (over > 0) list.style.left = -Math.min(over, box.left - 8) + "px";
+  const own = pick.closest(".only") ? r.right - list.offsetWidth : r.left; // the filter stands at the right edge of the column
+  list.style.left = Math.max(8, Math.min(own, width - 8 - list.offsetWidth)) + "px";
+  list.style.top = (up ? r.top - 4 - list.offsetHeight : r.bottom + 4) + "px";
 }
 function open(pick) {
   const button = buttonOf(pick);
   button.scrollIntoView({ block: "nearest" });
   listOf(pick).hidden = false;
+  listOf(pick).showPopover?.();
   button.setAttribute("aria-expanded", "true");
   typed = "";
   place(pick);
   point(pick, selectOf(pick).selectedIndex);
 }
 function close(pick) {
+  if (!listOf(pick).hidden) listOf(pick).hidePopover?.();
   listOf(pick).hidden = true;
   buttonOf(pick).setAttribute("aria-expanded", "false");
   buttonOf(pick).removeAttribute("aria-activedescendant");
@@ -118,7 +123,7 @@ document.addEventListener("click", (e) => {
   if (pick) choose(pick, options(pick).indexOf(item));
 }, true);
 document.addEventListener("mousedown", (e) => { if (e.target.closest?.(".picker [role=listbox]")) e.preventDefault(); }); // focus stays on the button
-addEventListener("resize", () => { const shown = openPick(); if (shown) place(shown); });
+for (const what of ["resize", "scroll"]) addEventListener(what, () => { const shown = openPick(); if (shown) place(shown); }, { passive: true });
 // The page came back from history: show what it was drawn with, not what was picked on the way out.
 addEventListener("pageshow", () => {
   for (const pick of document.querySelectorAll(".picker")) {
