@@ -14,6 +14,7 @@ CONFIG = next(c for c in ("wrangler.local.jsonc", "wrangler.jsonc") if (ROOT / c
 NOT_TESTS = {"all", "demo"}
 ZONE = "Asia/Kolkata"  # any will do, as long as the board and the test have the same one
 EXTRA = {"bell": ["--var", "LOOK:3"], "checks_page": ["--var", "TIMEZONE:" + ZONE], "reads": ["--var", "COUNT_READS:1"], "later": ["--var", "REMIND_MS:6000", "--var", "TIMEZONE:" + ZONE],
+         "peek_next": ["--var", "REPLIES_ALWAYS:1"],
          "replies": ["--var", "REMIND_MS:6000", "--var", "TIMEZONE:" + ZONE, "--var", "REPLIES_ALWAYS:1"]}
 groups, lock, stopping = set(), threading.Lock(), threading.Event()
 
