@@ -2,7 +2,7 @@
 
 **Answer Claude Code from your phone. One tap per question.**
 
-<img src="docs/demo.gif" width="320" alt="A question from Claude arrives on the phone, one tap answers it, and the work carries on">
+<img src="docs/demo.gif" width="480" alt="A question from Claude arrives on the phone, one tap answers it, and the work carries on">
 
 ## Get it
 
