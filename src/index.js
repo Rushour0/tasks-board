@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge, peekFragment, replying, nudgeWords, learnedPage } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge, peekFragment, replying, nudgeWords, reviewOf, learnedPage } from "./pages.js";
+import { parseReview, applied, wordsOf, ticketNote } from "./review.js";
 import { wall as wallIn, fromWall as fromWallIn, age, dateWords, dayKey, dueAt, keepOff, stillGood, backFrom, morningOf, slot, nextMorning } from "./days.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 import { check as checkRule, apply as applyTap, clean as cleanRules, EMPTY } from "./learn.js";
@@ -233,8 +234,10 @@ export class Board extends DurableObject {
   }
   // "yes" typed in the box of a card. It counts for the words that card showed and for nothing else: if they changed since, nothing happens.
   // The assistant gets it with those words.
-  yes(id, words, word) {
+  // "seen" is the version a review page was drawn from: edited text leaves the words as they were, so the words alone are not enough.
+  yes(id, words, word, seen = null) {
     const i = this.get(id);
+    if (i && seen !== null && Number(seen) !== i.version) return "changed";
     if (!/^\s*yes[.!]?\s*$/i.test(word) || !i || !needsYes(i) || i.yes !== words) return false;
     this.markTyped((o) => o.id === id);
     this.say("you", `Yes: ${words}`, id);
@@ -243,8 +246,37 @@ export class Board extends DurableObject {
   markTyped(which) {
     for (const i of this.list(0).filter((i) => needsYes(i) && which(i))) {
       const { id, state } = i, data = bare(i);
+      if (reviewOf(i)) data.frozen = { ...this.reviewOut(id), typed: Date.now() }; // what was on the screen, whatever is sent later
       this.save(id, state === "review" ? "building" : state, { ...data, typed: Date.now(), ...(state === "building" ? {} : { begun: Date.now() }) });
     }
+  }
+  // What a review posts, with the person's changes. After the typed yes it is the copy made then.
+  reviewOut(id) {
+    const i = this.get(id), review = i && !i.frozen && parseReview(i.body);
+    if (i?.frozen) return i.frozen;
+    if (!review) return null;
+    const ticket = review.ticket && { key: review.ticket.text, url: review.ticket.url, note: i.edits?.note ? ticketNote(review, i.edits) : null };
+    return { pr: review.pr, ticket, verdict: review.verdict, words: wordsOf(review, i.edits), typed: 0, comments: applied(review, i.edits).map(({ level, file, line, text }) => ({ level, file, line: line ?? 0, text })) };
+  }
+  // The switch "Also note it on <ticket>" starts as the person last left it, and a review keeps what it was first shown with.
+  showReview(id) {
+    const old = this.get(id), review = old && reviewOf(old);
+    if (review?.ticket && old.edits?.note === undefined) this.changeReview(old, review, { ...old.edits, note: this.meta("note_ticket") === "1" });
+  }
+  changeReview(old, review, edits) {
+    const yes = wordsOf(review, edits);
+    this.save(old.id, old.state, { ...bare(old), edits, yes, ...(yes !== old.yes && { yesAt: Date.now() }) }, old.updated);
+  }
+  // The cross, "Put back", the pen and the ticket switch on a review. The item keeps its place in the lists.
+  editReview(id, n, how, text) {
+    const old = this.get(id), review = old?.state === "review" && !old.typed && parseReview(old.body);
+    if (!review || !(how.startsWith("ticket-") ? review.ticket : review.comments.some((c) => c.n === n))) return false;
+    const edits = { ...old.edits, text: { ...old.edits?.text }, out: (old.edits?.out ?? []).filter((x) => x !== n) };
+    if (how === "out") edits.out.push(n);
+    if (how === "edit") edits.text[n] = text;
+    if (how.startsWith("ticket-")) this.setMeta("note_ticket", (edits.note = how === "ticket-on") ? "1" : "0");
+    this.changeReview(old, review, edits);
+    return true;
   }
   message(id) { return this.sql.exec("SELECT id, who, text, id IN (SELECT message FROM spoken) AS spoken FROM messages WHERE id = ?", id).toArray()[0]; }
   quoteOf(id, files = (of) => this.filesOf(of)) {
@@ -496,10 +528,21 @@ export class Board extends DurableObject {
     data.yes = input.state === "done" ? "" : String(input.yes ?? old?.yes ?? "").trim().slice(0, 80);
     if (data.yes) data.yesAt = input.yes === undefined ? old.yesAt : Date.now();
     if (data.yes && old?.typed && input.yes === undefined) data.typed = old.typed;
+    const state = input.state ?? old?.state ?? "review";
+    // A review that waits: the words come from its body and the person's changes, whatever was sent, and a new body drops the changes.
+    if (old?.edits && old.body === data.body) data.edits = old.edits;
+    const review = state === "review" && parseReview(data.body);
+    if (review) {
+      data.yes = wordsOf(review, data.edits);
+      data.yesAt = old?.yes === data.yes && old.yesAt ? old.yesAt : Date.now();
+      delete data.typed;
+    } else {
+      if (old?.frozen) data.frozen = old.frozen;
+      if (input.yes === undefined && old?.state === "review" && parseReview(old.body)) data.yes = ""; // no longer a review: its words go with it
+    }
     // What a reviewer checks first. An empty set takes the box away; a set with gaps shows them as "Not checked".
     const facts = input.facts ?? old?.facts ?? {};
     data.facts = Object.fromEntries(["tests", "size", "risk", "undo"].filter((k) => facts[k]).map((k) => [k, String(facts[k]).slice(0, 80)]));
-    const state = input.state ?? old?.state ?? "review";
     // Not started, and not next either: "hold" when the person put it off, or the name of whoever it waits for. A new state ends it.
     if (state === "queued") data.wait = String(input.wait ?? (old?.state === "queued" ? old.wait ?? "" : "")).trim().slice(0, 40);
     // A task that waits for a person has that person's reply to come, and loses it with the wait. Asked or finished, it waits for nobody.
@@ -761,6 +804,12 @@ const SECURE = {
 const html = (body, status = 200, extra = {}) => new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8", ...SECURE, ...extra } });
 const json = (body, status = 200) => Response.json(body, { status, headers: SECURE });
 const go = (to, extra = {}) => new Response(null, { status: 303, headers: { location: to, ...SECURE, ...extra } });
+// Where a review stands in its round, "2 of 3": small whole numbers or nothing.
+const placeOf = (params) => {
+  const [at, of] = ["at", "of"].map((k) => (/^[1-9]\d{0,2}$/.test(params.get(k) ?? "") ? Number(params.get(k)) : 0));
+  return at && at <= of ? { at, of } : null;
+};
+const query = (more) => { const q = String(new URLSearchParams(more)); return q && "?" + q; };
 const safeNext = (p) => (/^\/(all|chat|learned|t\/[a-z0-9-]+)?$/.test(p ?? "") ? p : "/");
 
 // iPhones play a video only if the server answers byte ranges.
@@ -841,6 +890,14 @@ async function signIn(env, key, next) {
 }
 async function welcome(env, next) {
   return go(safeNext(next), { "set-cookie": `board=${await cookieValue(env)}; Path=/; Max-Age=${YEAR}; HttpOnly; Secure; SameSite=Lax` });
+}
+
+// A review on its way to the screen: what it is shown with is stored first (showReview).
+async function shownNow(board, i) {
+  const review = i && reviewOf(i);
+  if (!review?.ticket || i.edits?.note !== undefined) return i;
+  await board.showReview(i.id);
+  return board.get(i.id);
 }
 
 // Until the undo time is over, a session still sees the question as open.
@@ -924,6 +981,10 @@ async function api(request, env, ctx, board, parts) {
     if (body.byteLength > MAX_FILE) return json({ error: "file over 25 MB" }, 413);
     return (await board.putFile(id, name, type, body)) ? json({ ok: true }) : json({ error: "no such item" }, 404);
   }
+  if (sub === "review" && !name && request.method === "GET") {
+    const out = await board.reviewOut(id);
+    return out ? json(out) : json({ error: "no such review" }, 404);
+  }
   if (sub) return json({ error: "not found" }, 404);
   if (request.method === "GET") {
     const item = await board.get(id);
@@ -942,7 +1003,7 @@ async function api(request, env, ctx, board, parts) {
   const loud = asked && input.silent !== true;
   if (loud) ctx.waitUntil(notify(env, board, new URL(request.url).origin));
   if (loud || replied) ctx.waitUntil(board.plan());
-  return json(item);
+  return json({ ...item, ...(reviewOf(item)?.long && { long: true }) }); // "review ask" warns
 }
 
 async function move(request, env, board, parts) {
@@ -1060,7 +1121,12 @@ async function handle(request, env, ctx) {
     if (parts[0] === "yes" && request.method === "POST") {
       const form = await request.formData(), f = (k) => String(form.get(k) ?? "");
       if (!ID.test(f("id"))) return html("Not found", 404);
-      return go((await board.yes(f("id"), f("words"), f("word"))) ? "/chat" : `/t/${f("id")}`); // not taken: the task shows what it says now
+      if (!form.has("seen")) return go((await board.yes(f("id"), f("words"), f("word"))) === true ? "/chat" : `/t/${f("id")}`); // not taken: the task shows what it says now
+      // From a review page: on to the next one that waits, in the order of the list. A posted review cannot be taken back, so no Undo.
+      const queue = (await board.waiting()).filter(reviewOf), res = await board.yes(f("id"), f("words"), f("word"), f("seen")), place = placeOf(form);
+      if (res !== true) return go(`/t/${f("id")}${query({ ...place, ...(res === "changed" && { changed: 1 }) })}`);
+      const next = queue[queue.findIndex((i) => i.id === f("id")) + 1];
+      return go(next ? `/t/${next.id}${query({ ...(place && place.at < place.of && { at: place.at + 1, of: place.of }), posting: 1 })}` : "/all?posting=1");
     }
     if (parts[0] === "chat" && parts[1] === "files" && parts.length === 3) {
       if (request.method === "GET" || request.method === "HEAD") return sendUpload(request, board, parts[2]);
@@ -1116,7 +1182,7 @@ async function handle(request, env, ctx) {
       const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "", later = url.searchParams.get("later"); // answered or put off from the sheet
       const replied = ID.test(url.searchParams.get("replied") ?? "") ? url.searchParams.get("replied") : "";
       const [open, done, machines, sent, got, learned] = await board.many([["list", 0], ["finished"], ["machines"], ["get", sentId], ["get", replied], ["learnedView"]]), put = ID.test(later ?? "") ? open.find((i) => i.id === later && i.back) : null;
-      return html(allPage([...open, ...done], vapid, url.searchParams.get("project"), machines, { midnight: dayAt(0, 0, env), sent: sent ?? put ?? got, learned }));
+      return html(allPage([...open, ...done], vapid, url.searchParams.get("project"), machines, { midnight: dayAt(0, 0, env), sent: sent ?? put ?? got ?? (url.searchParams.has("posting") ? { posting: true } : null), learned }));
     }
     if (url.pathname === "/") {
       const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "";
@@ -1124,7 +1190,7 @@ async function handle(request, env, ctx) {
       const put = ID.test(url.searchParams.get("later") ?? "") ? all.find((i) => i.id === url.searchParams.get("later") && i.back) : null;
       const after = open.findIndex((i) => i.id === url.searchParams.get("after"));
       const at = after < 0 ? Number(url.searchParams.get("at")) || 0 : after + 1; // "at" is where the answered one stood
-      const item = open[at % open.length], midnight = dayAt(0, 0, env);
+      const item = await shownNow(board, open[at % open.length]), midnight = dayAt(0, 0, env);
       return html(item ? itemPage(item, { home: true, open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines, midnight, done }).replace('data-empty="1"', `data-empty="1" data-seen="${seen}"`));
     }
     if (parts[0] === "f" && parts.length === 3 && ID.test(parts[1])) {
@@ -1134,6 +1200,7 @@ async function handle(request, env, ctx) {
       const [item] = await board.many([["get", parts[1]]]);
       if (!item) return html("No such item", 404);
       const show = async (more, status) => {
+        await shownNow(board, item);
         const [now, all, machines] = await board.many([["get", item.id], ["list"], ["machines"]]);
         return html(itemPage(now, { open: waitingIn(all), all, machines, midnight: dayAt(0, 0, env), vapid, evening: wall(Date.now(), env).hour < 20, ...more }), status);
       };
@@ -1157,6 +1224,14 @@ async function handle(request, env, ctx) {
         await board.plan();
         return how === "undo" ? go("/t/" + item.id) : form.get("from") === "all" ? toList(form, "replied") : go(`/t/${item.id}?replied=1`);
       }
+      if (parts[2] === "review" && request.method === "POST") {
+        const form = await request.formData(), how = String(form.get("do") ?? ""), n = String(form.get("n") ?? ""), place = placeOf(form);
+        const text = String(form.get("text") ?? "").replace(/\r\n/g, "\n").trim();
+        if (!["ticket-on", "ticket-off"].includes(how) && !(["out", "back", "edit"].includes(how) && /^\d{1,4}$/.test(n))) return show({ error: "That change was not understood.", place }, 400);
+        if (how === "edit" && (!text || text.length > 4000)) return show({ error: "A comment takes 1 to 4000 characters.", place }, 400);
+        if (!(await board.editReview(item.id, Number(n), how, text))) return show({ error: "This review can no longer be changed.", place }, 409);
+        return go(`/t/${item.id}${query(place ?? {})}`);
+      }
       if (parts[2] === "answer" && request.method === "POST") {
         const form = await request.formData();
         const pick = String(form.get("choice") ?? "");
@@ -1171,7 +1246,8 @@ async function handle(request, env, ctx) {
         if (res.error) return show({ error: "This changed while you had it open, so nothing was sent. Read it again, then answer.", note }, 409);
         return done;
       }
-      if (parts.length === 2) return show(url.searchParams.has("replied") ? { sent: item } : {});
+      if (parts.length === 2) return show({ place: placeOf(url.searchParams), ...(url.searchParams.has("replied") && { sent: item }), ...(url.searchParams.has("posting") && { sent: { posting: true } }),
+        ...(url.searchParams.has("changed") && { error: "This changed while you had it open. Read it again, then type yes." }) });
       if (parts[2] === "see" && parts.length === 4 && item.files.includes(parts[3])) return html(picturePage(item, parts[3]));
     }
     return html("Not found", 404);

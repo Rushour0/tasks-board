@@ -40,6 +40,9 @@
         A board row that needs nothing from {OWNER}.
         --waiting NAME: {OWNER} waits for NAME's reply. --owes NAME: NAME waits for {OWNER}'s. --since 2030-01-31 if it began
         before today. An empty NAME ("") clears it. Not with --hold or --for.
+  review comments ID    A code review's verdict and comments as {OWNER} left them, as JSON. After the typed yes post exactly these.
+                        "ticket" with a "note": after the PR review on GitHub worked, and only then, also write that note on the ticket.
+                        Never change the ticket's status.
   review waiting        Who is still to reply, the longest first.
   review waiting ID (--waiting NAME | --owes NAME) [--since D] [--title T] [--summary S] [--project P]
         Mark an open item without changing anything else. A new or finished ID needs --title.
@@ -252,7 +255,8 @@ def publish(a, state):
     for p in images:
         if p.stat().st_size > 25_000_000:
             sys.exit(f"review: {p} is over 25 MB. Shrink it first. Nothing published.")
-    call("PUT", f"/{a.id}", data)
+    if call("PUT", f"/{a.id}", data).get("long"):
+        print("review: sent, but over 150 words before Details: shorten the comments", file=sys.stderr)
     for p in images:
         call("PUT", f"/{a.id}/files/{p.name}", raw=p.read_bytes())
     print(f"{BASE}/t/{a.id}")
@@ -347,6 +351,7 @@ def main():
     s.add_parser("replied", help="the reply came, or was sent").add_argument("id")
     c = s.add_parser("off", help="days off"); c.add_argument("day", nargs="*", metavar="YYYY-MM-DD"); g = c.add_mutually_exclusive_group(); g.add_argument("--list", action="store_true"); g.add_argument("--clear", action="store_true")
     c = s.add_parser("wait"); c.add_argument("id", nargs="+"); c.add_argument("--timeout", type=float, default=43200); c.add_argument("--every", type=float, default=float(SET.get("look", 5)))
+    s.add_parser("comments", help="a code review as it will be posted; after the typed yes post exactly these").add_argument("id")
     for name in ("done", "rm"):
         s.add_parser(name).add_argument("id")
     s.add_parser("list"); s.add_parser("projects"); c = s.add_parser("machine", help="the name this machine has on the board"); c.add_argument("name"); s.add_parser("phones", help="which devices get popups, and what they last showed")
@@ -381,6 +386,7 @@ def main():
             print("The board shows it within ten minutes, or at the next change.")
         elif a.cmd == "phones": print(json.dumps(call("GET", "", path_="push"), indent=1))
         elif a.cmd == "projects": print("\n".join(sorted({i["project"] for i in call("GET", "") if i.get("project")})))
+        elif a.cmd == "comments": print(json.dumps(call("GET", f"/{a.id}/review"), indent=1))
         elif a.cmd == "rm": call("DELETE", f"/{a.id}")
         else:
             for i in call("GET", ""):

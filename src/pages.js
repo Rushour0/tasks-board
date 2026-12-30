@@ -1,5 +1,6 @@
 import { Marked } from "marked";
 import { dateWords } from "./days.js";
+import { parseReview, applied, buttonWords, ticketNote, VERDICT } from "./review.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -139,6 +140,24 @@ body:has(.tabbar) main{min-height:calc(100dvh - var(--tb))}body[data-empty] main
 .tabbar{transition:visibility 0s .25s}body:has(.tabbar){transition:--tb .01s .25s}
 body:has(textarea:focus,.word:focus){--tb:0px;transition:none}body:has(textarea:focus,.word:focus) .tabbar{visibility:hidden;transition:none}
 }
+/* A code review (src/review.js): where it is from, what it does, the comments, and one button that stays above the tabs. */
+.mk{width:15px;height:15px;flex:none;fill:currentColor;color:var(--muted)}.card small .mk{width:13px;height:13px;margin-right:4px;vertical-align:-2px}.lane.rev .card{height:60px}
+.from.src{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;margin:4px 0 0;font-size:15px}.src a{display:inline-flex;align-items:center;gap:6px;min-width:36px;min-height:36px;font-weight:600;text-decoration:none}.from.src+h1{margin-top:2px}
+.n{color:var(--muted);font-size:15px;font-weight:600;white-space:nowrap}.src .n{margin-left:auto}
+.meta{margin:0;font-size:15px;color:var(--muted)}.does{margin:10px 0 0;color:var(--muted)}.verdict{display:flex;gap:9px;margin:14px 0 0;font-weight:600;line-height:1.4}.verdict .i{width:20px;height:20px;margin-top:2px;color:var(--go)}
+.cms{margin-top:20px}.cm{border:1px solid var(--line);border-radius:var(--r-m);padding:12px 14px 6px;margin:0 0 10px}.cm form{margin:0}.cm .top{display:flex;align-items:center;gap:2px;margin:-6px -8px 0 0}.cm .top b{flex:1;font-size:13px;font-weight:600;color:var(--muted)}.cm.must .top b{color:var(--warn)}
+.cm button{display:grid;place-items:center;min-width:36px;min-height:36px;padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted);font:600 15px system-ui;cursor:pointer}.cm .i{width:18px;height:18px}
+.cm>p{margin:0 0 6px;font-size:16px;line-height:1.42;white-space:pre-wrap}.cm details{border:0}.cm summary,.cm>p.at{min-height:36px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;font:13px/1.4 ui-monospace,Menlo,monospace;color:var(--muted)}.cm pre{margin:0 0 8px;padding:10px;font-size:12.5px;line-height:1.5}
+.cm.out{display:flex;align-items:center;gap:8px;padding:4px 8px 4px 14px;color:var(--muted);border-style:dashed}.cm.out>p{flex:1;min-width:0;margin:0;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cm.out button{padding:0 8px;color:var(--go)}
+.cm .ed{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-bottom:6px}.ed textarea{flex:1 0 100%;min-height:80px;font-size:16px}.cm .ed button{padding:0 12px;color:var(--go)}.cm .ed .cancel{color:var(--muted)}
+.tnote{margin:0 0 10px}.tnote label{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;cursor:pointer}.tnote label span{flex:1;min-width:0}.tnote p{margin:0;font-size:15px;color:var(--muted)}.tnote button{min-height:44px;padding:0;border:0;background:none;color:var(--go);font:600 15px system-ui}
+.tnote input{appearance:none;flex:none;position:relative;width:46px;height:44px;margin:0;cursor:pointer}.tnote input::before{content:"";position:absolute;inset:8px 0;border-radius:var(--r-l);background:var(--line)}.tnote input::after{content:"";position:absolute;top:11px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:translate .15s}.tnote input:checked::before{background:var(--do)}.tnote input:checked::after{translate:18px;background:var(--on-do)}
+.rbar .also{margin-left:.4em;font-size:14px;font-weight:400}
+.cms~.folds ul{margin:0 0 14px;padding-left:22px}
+main:has(.rbar){padding-bottom:0}.rbar{position:sticky;bottom:var(--tb,0px);z-index:3;display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;max-height:80dvh;overflow-y:auto;margin:auto -20px 0;padding:10px 20px max(10px,env(safe-area-inset-bottom));background:var(--bg)}@media (max-width:699px){.rbar{padding-bottom:10px}}html:has(.rbar){scroll-padding-bottom:calc(var(--tb,0px) + 90px)}
+.rbar details{min-width:0;border:0}.rbar .go{flex:1}.rbar details[open]{flex:1 0 100%}.rbar summary::after,.rbar details[open]>summary::after{content:none}
+.rbar .go>summary{justify-content:center;min-height:52px;padding:10px 16px;font-size:17px;text-align:center}.rbar .w>summary{justify-content:center;width:52px;min-height:52px;margin-left:auto;border:1.5px solid var(--line);border-radius:var(--r-m);color:inherit}
+.rbar .yes{margin:0}.rbar form.answer{margin:0}.rbar.js details[open]>summary,.rbar.js:has(.go[open]) .w,.rbar.js:has(.w[open]) .go{display:none}
 /* The sheet over the list (peek.js): from the bottom on a phone, a panel beside the list on a wide screen. */
 html.peeking{overflow:hidden}.scrim{position:fixed;inset:0;z-index:10;background:rgb(0 0 0/.55);opacity:0;transition:opacity .22s ease-out}.scrim.in{opacity:1}
 .peek{position:fixed;z-index:11;left:0;right:0;bottom:0;display:flex;flex-direction:column;max-width:680px;max-height:92dvh;margin-inline:auto;border-radius:var(--r-l) var(--r-l) 0 0;background:var(--bg);box-shadow:0 -6px 30px rgb(0 0 0/.3);translate:0 100%;transition:translate .22s ease-out}.peek.in{translate:0 0}.peek:focus{outline:0}
@@ -163,7 +182,7 @@ a.card:active,.learn a:active,.machines li>a:active{background:var(--soft)}@medi
 .lane.ask .card{align-items:flex-start;padding-block:13px}.lane.ask .card strong{font-weight:650;line-height:21px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.lane.ask .card>.i{margin-top:1.5px}.lane.ask .card :is(.tag,time){line-height:21px}
 .card .tag{flex:none;min-width:22px;text-align:right;font-size:12px;font-weight:600;color:var(--muted)}.card .who{max-width:96px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:400}.card time{flex:none;min-width:46px;text-align:right;font-size:13px;color:var(--muted);white-space:nowrap}
 .older{border:0}.older summary{justify-content:flex-start;gap:8px}.older summary::after,.older[open]>summary::after{content:"";width:6px;height:6px;margin-top:-4px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.older[open]>summary::after{margin-top:2px;transform:rotate(225deg)}.calm .older summary{min-height:48px;padding-left:28.5px;font-size:14px;color:var(--muted)}
-.only{margin:0}.only select{min-height:44px;max-width:220px;border:0;background:none;color:var(--muted);font:500 13px system-ui}.only .picker{flex:none;max-width:220px}.only .picker>button{min-height:44px;justify-content:flex-end;gap:8px;padding:0 0 0 8px;background:none;color:var(--muted);font:500 13px system-ui}.only .picker>button::after{margin-right:1.5px}.only .picker [role=listbox]{left:auto;right:0}
+.only{margin:0}.only select{min-height:44px;max-width:220px;border:0;background:none;color:var(--muted);font:500 13px system-ui}.only .picker{flex:none;max-width:220px}.only .picker>button{min-height:44px;justify-content:flex-end;gap:8px;padding:0 0 0 8px;background:none;color:var(--muted);font:500 13px system-ui}.only .picker>button::after{margin-right:1.5px}
 .machines section.asleep li{opacity:.6}.machines h3{display:grid;margin:8px 0 2px;font-size:15px}.machines h3 small{font-size:13px;font-weight:400;color:var(--muted)}.machines ul{list-style:none;margin:0;padding:0}.machines li span span{line-height:1.4}.machines li>*{align-items:flex-start;padding-block:6px}.machines li .i{margin-top:3px}
 /* A round mark has a little air inside its own box: its edge, not the box, is in line with the headings. */
 :is(.card,.learn a,.machines li>*,.status,.checks-line,#log .ev:not(.rest-of))>.i:first-child{margin-left:-1.5px}
@@ -232,7 +251,7 @@ form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.rest .talk{margin-t
 .steps li+li::before{content:"";position:absolute;top:13px;right:50%;width:100%;height:2px;background:var(--line)}.steps .past,.steps .here{color:var(--go)}.steps .here{font-weight:700}.steps li.past+li::before{background:var(--go)}
 /* The list in place of a native select (pick.js). */
 .picker{position:relative;flex:0 1 280px;min-width:0;max-width:280px}.picker>button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px;font:600 16px system-ui;text-align:left;color:inherit;background:var(--soft);border:0;border-radius:var(--r-m);padding:8px 14px;cursor:pointer}.picker>button::after{content:"";flex:none;width:7px;height:7px;margin-top:-4px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
-.picker [role=listbox]{position:absolute;left:0;top:calc(100% + 4px);z-index:4;width:max-content;min-width:100%;max-width:calc(100vw - 40px);overflow-y:auto;overscroll-behavior:contain;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:0 6px 24px rgb(0 0 0/.25)}.picker [role=listbox].up{top:auto;bottom:calc(100% + 4px)}
+.gh:has([aria-expanded=true]){z-index:3}.picker [role=listbox]{position:fixed;inset:auto;margin:0;color:inherit;z-index:4;width:max-content;max-width:calc(100vw - 40px);overflow-y:auto;overscroll-behavior:contain;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:0 6px 24px rgb(0 0 0/.25)}
 .picker [role=option]{display:flex;align-items:center;min-height:44px;padding:6px 12px;border-radius:var(--r-s);font-size:16px;cursor:pointer}.picker [role=option][aria-selected=true]{color:var(--go);font-weight:600}.picker [role=option].at{background:var(--soft)}@media(hover:hover){.picker [role=option]:hover{background:var(--soft)}}
 /* The list of keys (keys.js). */
 .keys dl{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 20px;margin:8px 0 0}.keys dt{display:flex;gap:4px}.keys dd{margin:0}.keys kbd{min-width:28px;text-align:center;font:600 14px/1.6 ui-monospace,Menlo,monospace;background:var(--soft);border-radius:var(--r-xs);padding:1px 7px}
@@ -297,7 +316,7 @@ const nav = (left, vapid, setup = false, machines = [], checks = "") => {
   return `<nav${left ? "" : ' class="tabbed"'}>${left}<span class="right">${setup ? buttons : ""}</span>${left ? "" : usageLine(machines, true)}${checks}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
 };
 const undone = (i) => `<div class="toast" role="status"><span>${esc(i.due?.back ? `Back ${i.due.back}` : i.was.reply.mine ? "Marked as replied" : "Got a reply")}</span><form method="post" action="/t/${i.id}/reply"><button name="do" value="undo">Undo</button></form></div>`;
-const toast = (i) => (i?.was && i.was.v === i.version ? undone(i) : i?.back ? `<div class="toast" role="status"><span>Back ${esc(i.back)}</span><form method="post" action="/t/${i.id}/later"><button name="in" value="now">Undo</button></form></div>` : i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
+const toast = (i) => (i?.was && i.was.v === i.version ? undone(i) : i?.back ? `<div class="toast" role="status"><span>Back ${esc(i.back)}</span><form method="post" action="/t/${i.id}/later"><button name="in" value="now">Undo</button></form></div>` : i?.posting ? `<div class="toast" role="status"><span>Posting</span></div>` : i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
 const ICONS = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
@@ -315,6 +334,10 @@ const ICONS = {
   todo: '<circle cx="12" cy="12" r="9"/>',
   owe: '<path d="M18 6 7 17M7 8v9h9"/>',
   await: '<path d="M6 18 17 7M8 7h9v9"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/>',
+  pen: '<path d="m5 19 1-4L16.5 4.5l3 3L9 18Z"/>',
+  cross: '<path d="m7 7 10 10M17 7 7 17"/>',
+  note: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.1"/>',
   clip: '<path d="m20 11.5-7.8 7.8a5 5 0 0 1-7-7l8.3-8.4a3.3 3.3 0 0 1 4.7 4.7l-8.3 8.3a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/>',
   file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>',
   bulb: '<path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0v3h-7Z"/>',
@@ -322,6 +345,16 @@ const ICONS = {
 // One way back on every page: same place, same word, same look. app.js points it at the list the person came from.
 const back = (href) => `<a href="${href}" class="back">${icon("back")}Back</a>`;
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+// Where a review comes from, filled marks.
+const SOURCES = {
+  github: "M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.6.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2Z",
+  linear: "M2.1 13.6 10.4 21.9A10 10 0 0 1 2.1 13.6ZM2 10.9 13.1 22a10 10 0 0 0 2.6-.7L2.7 8.3A10 10 0 0 0 2 10.9ZM3.6 6.6 17.4 20.4a10 10 0 0 0 1.7-1.4L5 4.9a10 10 0 0 0-1.4 1.7ZM6.3 3.8 20.2 17.7A10 10 0 0 0 6.3 3.8Z",
+  ticket: "M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4Z",
+  jira: "M21.5 11.3 12.7 2.5 12 1.8 5.3 8.5l-2.8 2.8a1 1 0 0 0 0 1.4l6.1 6.1L12 22.2l6.7-6.7 2.8-2.8a1 1 0 0 0 0-1.4ZM12 15.1 8.9 12 12 8.9l3.1 3.1Z",
+};
+const source = (name) => `<svg class="mk" viewBox="0 0 24 24" aria-hidden="true"><path d="${SOURCES[name]}"/></svg>`;
+const host = (url) => { try { return new URL(url).hostname; } catch { return ""; } };
+const trackerOf = (url) => (host(url).endsWith(".atlassian.net") ? "jira" : host(url) === "linear.app" ? "linear" : "ticket");
 // Where an item stands, as an icon and one word.
 const STATUS = { review: ["ask", "Needs you"], answered: ["sent", "Sent"], building: ["working", "Working"], queued: ["next", "Up next"], done: ["done", "Done"] };
 const status = (i) => `<span class="status ${i.state}">${icon(STATUS[i.state][0])}${i.state === "queued" && i.wait ? (i.wait === "hold" ? "On hold" : `Waits for ${esc(i.wait)}`) : STATUS[i.state][1]}</span>`;
@@ -381,11 +414,11 @@ const project = (name, more = "") => (name ? `<span class="proj" style="--h:${hu
 export const needsYes = (i) => Boolean(i.yes) && !i.typed && i.state !== "done" && !i.back && !(i.answer?.at > i.yesAt);
 const oldest = (items) => items.filter(needsYes).sort((a, b) => a.updated - b.updated);
 // A small box takes the typed yes right where the words are. "form" is the id of a form elsewhere on the page: the box in Chat is one itself.
-const yesBox = (i, form = "") => `<${form ? "div" : 'form method="post" action="/yes"'} class="yes-box">${[["id", i.id], ["words", i.yes]].map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}"${form}>`).join("")}<input class="word" name="word" required pattern="\\s*[Yy][Ee][Ss][.!]?\\s*" title="Type yes" placeholder="Type yes" aria-label="Type yes to: ${esc(i.yes)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="send" maxlength="8"${form}><button class="yes-go"${form}>Send</button></${form ? "div" : "form"}>`;
+const yesBox = (i, form = "", more = {}) => `<${form ? "div" : 'form method="post" action="/yes"'} class="yes-box">${Object.entries({ id: i.id, words: i.yes, ...more }).map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}"${form}>`).join("")}<input class="word" name="word" required pattern="\\s*[Yy][Ee][Ss][.!]?\\s*" title="Type yes" placeholder="Type yes" aria-label="Type yes to: ${esc(i.yes)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="send" maxlength="8"${form}><button class="yes-go"${form}>Send</button></${form ? "div" : "form"}>`;
 const yesCard = (i, { title = true } = {}) => `<section class="yes" aria-label="Waiting for your typed yes">${title ? `<a class="two" href="/t/${i.id}">${esc(i.title || i.id)}</a>` : ""}<p class="words">${esc(i.yes)}</p>${yesBox(i)}</section>`;
 // Above the box in Chat: the one that has waited longest. Always there, so that app.js can fill or empty it.
 export function yesBar(items) {
-  const list = oldest(items), i = list[0];
+  const list = oldest(items).filter((i) => !reviewOf(i)), i = list[0]; // nobody should type yes to a review without its comments in view
   return `<div id="yes">${i ? `<div class="yes"><p class="words"><a href="/t/${i.id}">${esc(i.yes)}</a></p>${yesBox(i, ' form="yes-form"')}</div>` : ""}${list.length > 1 ? `<a class="yes-more" href="/all">${list.length - 1} more waiting for a typed yes</a>` : ""}</div>`;
 }
 const LISTED = 1000; // rows in one group
@@ -395,11 +428,25 @@ const SHOWN_DONE = 4, SHOWN_WAITING = 8, SHOWN_REPLIES = 6; // rows before the f
 const doneAt = (i) => i.finished ?? i.finishedBy ?? i.updated;
 const doneToday = (i, midnight) => (i.finished ?? i.created) >= midnight;
 const byDone = (a, b) => doneAt(b) - doneAt(a);
+// A question that waits and whose body is a review. They have a group of their own, a page of their own and no typed-yes card elsewhere.
+export const reviewOf = (i) => (i.state === "review" && !i.back ? parseReview(i.body) : null);
+const toReview = (items) => items.filter(reviewOf).sort((a, b) => a.created - b.created);
+// Calendar days since the PR was opened ("since"), or how long ago the question was asked.
+const opened = (i, r, midnight) => {
+  const days = r.since ? Math.max(0, Math.round((midnight - Date.parse(r.since)) / 86400_000)) : NaN;
+  return Number.isNaN(days) ? ago(i.created).replace(" ago", "") : days === 0 ? "today" : `${days} day${days > 1 ? "s" : ""}`;
+};
+const reviewRow = (i, midnight) => {
+  const r = reviewOf(i);
+  return `<a class="card" href="/t/${i.id}">${icon("eye")}<span class="sr">To review: </span><span class="t"><strong>${esc(i.title || i.id)}</strong><small>${source("github")}${r.ticket ? source(trackerOf(r.ticket.url)) : ""}${esc([r.ticket?.text ?? r.pr.text, r.by].filter(Boolean).join(" · "))}</small></span><time>${opened(i, r, midnight)}</time></a>`;
+};
 // What each lane holds. Every open task is in exactly one. "work" is what running() says, so Working is the same here and on the home page.
-function sort(items, work, midnight) {
+function sort(all, work, midnight) {
+  const review = toReview(all), items = all.filter((i) => !review.some((r) => r.id === i.id));
   const open = items.filter((i) => !needsYes(i)).toSorted((a, b) => b.updated - a.updated), at = (state) => (i) => state.includes(i.state) && !work.some((w) => w.task?.id === i.id);
   const done = items.filter((i) => i.state === "done").sort(byDone), replies = replying(open), due = replies.filter((i) => !i.due.back);
   return {
+    review,
     owes: due.filter((i) => i.reply.mine),
     awaits: due.filter((i) => !i.reply.mine),
     yes: oldest(items),
@@ -440,13 +487,14 @@ function taskList(all, work, only, midnight, off) {
     const show = (some) => rows(some, (i) => ({ reply: true, why: i.due.off && `Off until ${i.due.off}` }));
     return `<section${n ? "" : ' id="replies"'} class="lane rep">${heading(name, list.length)}${show(list.slice(0, SHOWN_REPLIES))}${list.length > SHOWN_REPLIES ? fold(`${list.length - SHOWN_REPLIES} more`, show(list.slice(SHOWN_REPLIES))) : ""}</section>`;
   }).join("");
+  const reviews = l.review.length ? `<section class="lane rev">${heading("To review", l.review.length)}${l.review.map((i) => reviewRow(i, midnight)).join("")}</section>` : "";
   const parts = [
     ["ask", "Needs you", l.yes.length + l.ask.length, l.yes.map((i) => yesCard(i)).join("") + rows(l.ask) || none("Nothing needs you."), filter],
     ["working", "Working", l.working.length, rows(l.working, () => ({ word: "Working" })) || none(off ? "Laptop offline." : "Nothing is being worked on.")],
     ["next", "Waiting", waiting.length, rows(waiting.slice(0, SHOWN_WAITING)) + (waiting.length > SHOWN_WAITING ? fold(`${waiting.length - SHOWN_WAITING} more`, rows(waiting.slice(SHOWN_WAITING))) : "") + (parked.length ? fold(`${parked.length} on hold${parked.some((i) => i.back || i.due) ? ", for later" : ""} or waiting for someone`, rows(parked, (i) => ({ why: why(i), reply: Boolean(i.due) }))) : "") || none("Nothing is waiting.")],
     ["done", today.length ? "Done today" : "Done", today.length, rows(today.slice(0, SHOWN_DONE)) + (today.length > SHOWN_DONE ? fold(`${today.length - SHOWN_DONE} more`, rows(today.slice(SHOWN_DONE))) : "") + (earlier.length ? fold(`Earlier<b>${earlier.length}</b>`, rows(earlier)) : "") || none("Nothing is finished yet.")],
   ];
-  return parts.map(([k, name, n, body, extra], at) => `<section id="lane${at}" class="lane ${k}">${heading(name, n, extra)}${body}</section>${at ? "" : replies}`).join("");
+  return parts.map(([k, name, n, body, extra], at) => `<section id="lane${at}" class="lane ${k}">${heading(name, n, extra)}${body}</section>${at ? "" : reviews + replies}`).join("");
 }
 // The assistant starts for a message and leaves after its reply, so in a list of sessions it would come and go all day. It is there as long
 // as a laptop is online: one steady row for the whole board (here), and never a session that started, works or ended.
@@ -683,7 +731,7 @@ const laterFold = (i, evening) => {
   const b = (value, name) => `<button class="opt" name="in" value="${value}">${name}</button>`;
   return `<details><summary>Remind me later</summary><form class="later" method="post" action="/t/${i.id}/later">${b("1h", "In 1 hour")}${b("8h", "In 8 hours")}${evening ? b("tonight", "Tonight at 20:00") : ""}${b("morning", "Tomorrow at 09:00")}<div><label>Another time<input type="datetime-local" name="at"></label>${b("", "Set")}</div></form></details>`;
 };
-const answerBox = (i, note) => speakBox(`<textarea name="note" rows="1" maxlength="5000" aria-label="Your own answer or a note" placeholder="${i.options.length ? "Say something else" : "Your answer"}">${esc(note)}</textarea>`, ' name="choice" value=""');
+const answerBox = (i, note, hint = i.options.length ? "Say something else" : "Your answer") => speakBox(`<textarea name="note" rows="1" maxlength="5000" aria-label="Your own answer or a note" placeholder="${hint}">${esc(note)}</textarea>`, ' name="choice" value=""');
 const answerStart = (i, arrived) => `<form class="answer${arrived ? " hold" : ""}" method="post" action="/t/${i.id}/answer"><input type="hidden" name="version" value="${i.version}">`;
 // Every answer in view, the suggested one first with its reason, and the box for own words right under them. In the order of the keys 1 to 6.
 function answerForm(i, { arrived, note = "" }) {
@@ -700,11 +748,44 @@ function answerCard(i) {
 <ol class="steps">${steps.map(([name, word], n) => `<li class="${n < at || at === 2 ? "past" : n === at ? "here" : ""}"${n === at ? ' aria-current="step"' : ""}>${icon(n > at ? "todo" : n < at ? "done" : name)}${word}</li>`).join("")}</ol>`;
 }
 
-export function itemPage(i, { home = false, arrived = false, evening = true, open = [], all = [], machines = [], midnight = 0, sent = null, vapid = "", error = "", note = "" } = {}) {
+// A short mark of what the page was drawn from: review.js loads the page again when it differs, instead of swapping parts.
+const stamp = (i) => [...`${i.title}\n${i.body}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const LEVEL = { must: "Must fix", should: "Should fix", small: "Small" };
+const ext = (l, mark) => (l ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${source(mark)}${esc(l.text)}</a>` : "");
+function commentCard(i, c, place) {
+  const out = i.edits?.out?.includes(c.n), text = i.edits?.text?.[c.n] ?? c.text, where = [c.file, c.line && `line ${c.line}`].filter(Boolean).join(", ");
+  const form = (inner, cls = "") => `<form${cls} method="post" action="/t/${i.id}/review">${Object.entries({ n: c.n, ...place }).map(([k, v]) => `<input type="hidden" name="${k}" value="${v}">`).join("")}${inner}</form>`;
+  if (out) return `<div class="cm out" data-n="${c.n}"><p>${esc(text)}</p>${form(`<button name="do" value="back">Put back</button>`)}</div>`;
+  return `<div class="cm ${c.level}" data-n="${c.n}"><div class="top"><b>${LEVEL[c.level]}</b><button type="button" class="pen" aria-label="Change" hidden>${icon("pen")}</button>${form(`<button name="do" value="out" aria-label="Leave out">${icon("cross")}</button>`)}</div><p>${esc(text)}</p>
+${form(`<input type="hidden" name="do" value="edit"><textarea name="text" rows="3" maxlength="4000" required aria-label="Comment">\n${esc(text)}</textarea><button>Save</button><button type="button" class="cancel">Cancel</button>`, ' class="ed" hidden')}${c.code ? `<details><summary>${esc(where || "Code")}</summary><pre>\n${esc(c.code)}</pre></details>` : where ? `<p class="at">${esc(where)}</p>` : ""}</div>`;
+}
+// "Also note it on SHOP-118", right after the comments, with the words the ticket would get.
+function ticketRow(i, r, place) {
+  if (!r.ticket) return "";
+  const on = Boolean(i.edits?.note);
+  return `<form class="tnote" method="post" action="/t/${i.id}/review">${Object.entries(place).map(([k, v]) => `<input type="hidden" name="${k}" value="${v}">`).join("")}<label>${source(trackerOf(r.ticket.url))}<span>Also note it on ${esc(r.ticket.text)}</span><input type="checkbox" role="switch"${on ? " checked" : ""}></label>
+<p>${esc(ticketNote(r, i.edits))}</p><noscript><button name="do" value="ticket-${on ? "off" : "on"}">Turn it ${on ? "off" : "on"}</button></noscript></form>`;
+}
+function reviewPage(i, r, { home, arrived, evening, open, all, midnight, sent, vapid, machines, error, note, near, place, from, past }) {
+  const n = applied(r, i.edits).length, round = `<span class="n">${place.at} of ${place.of}</span>`;
+  const list = (name, lines) => (lines.length ? `<h2>${name}</h2><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : "");
+  const skip = home && open.length > 1 ? `<nav><a href="/?after=${i.id}">Skip for now, ${open.length - 1} more</a></nav>` : "";
+  const details = list("Checked", r.checked) + list("Not checked", r.unchecked) + factsBox(i.facts) + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from + laterFold(i, evening);
+  return page(i.title || i.id, `${home ? nav("", vapid, false, machines) : nav(back("/all") + round, vapid)}${toast(sent)}
+<div class="from src" data-id="${i.id}"${near}>${ext(r.pr, "github")}${r.ticket ? ext(r.ticket, trackerOf(r.ticket.url)) : ""}${home ? round : ""}</div><h1>${esc(i.title || i.id)}</h1>
+<p class="meta">${esc([r.by, `${opened(i, r, midnight)}${opened(i, r, midnight) === "today" ? "" : " ago"}`].filter(Boolean).join(", "))}.${r.size ? ` ${sentence(r.size)}` : ""}</p>${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
+<p class="verdict">${icon(r.verdict === "approve" ? "tick" : "note")}<span>${VERDICT[r.verdict]}.${r.why ? ` ${esc(r.why)}` : ""}</span></p>${r.does ? `<p class="does">${esc(r.does)}</p>` : ""}
+<div class="cms" data-stamp="${stamp(i)}">${heading("Comments", n)}${r.comments.map((c) => commentCard(i, c, place)).join("")}${ticketRow(i, r, place)}</div>
+<div class="folds"><details><summary>Details</summary><div class="body">${details}</div></details>${skip}</div>
+<div class="rbar"><details class="go"><summary class="opt pick">${buttonWords(r, i.edits)}${r.ticket && i.edits?.note ? `<span class="also" hidden>+ ${esc(r.ticket.text)}</span>` : ""}</summary><section class="yes" aria-label="Waiting for your typed yes"><p class="words">${esc(i.yes)}</p>${yesBox(i, "", { seen: i.version, ...place })}</section></details>
+<details class="w"${error && note ? " open" : ""}><summary aria-label="Write to the session">${icon("chat")}</summary>${answerStart(i, arrived)}${answerBox(i, note, "Write to the session")}</form></details></div><script src="/review.js" type="module"></script>`, { count: open.length, tab: { here: home ? "/" : "/all", needs: needsCount(all), inside: !home } });
+}
+
+export function itemPage(i, { place = null, home = false, arrived = false, evening = true, open = [], all = [], machines = [], midnight = 0, sent = null, vapid = "", error = "", note = "" } = {}) {
   const asking = i.state === "review", deciding = asking || needsYes(i);
   // A swipe moves to the neighbour in the same lane, in the order the lane shows.
-  const { yes, ask, working, owes, awaits, next: waiting, done } = sort(all, running(all, machines), midnight), awaited = replying([i]).length > 0;
-  const lane = [[...yes, ...ask], working.filter((o) => o.id), owes, awaits, ...[waiting, done].map((g) => g.flatMap(([, l]) => l))].find((l) => l.some((o) => o.id === i.id)) ?? [];
+  const { review, yes, ask, working, owes, awaits, next: waiting, done } = sort(all, running(all, machines), midnight), awaited = replying([i]).length > 0;
+  const lane = [review, [...yes, ...ask], working.filter((o) => o.id), owes, awaits, ...[waiting, done].map((g) => g.flatMap(([, l]) => l))].find((l) => l.some((o) => o.id === i.id)) ?? [];
   const here = lane.findIndex((o) => o.id === i.id);
   const near = [["prev", lane[here - 1]], ["next", lane[here + 1]]].map(([k, o]) => (o && here >= 0 ? ` data-${k}="/t/${o.id}"` : "")).join("");
   const form = asking ? answerForm(i, { arrived, note }) : "";
@@ -719,6 +800,8 @@ export function itemPage(i, { home = false, arrived = false, evening = true, ope
   const fold = (name, body, isOpen) => (body ? `<details${isOpen ? " open" : ""}><summary>${name}</summary><div class="body">${body}</div></details>` : "");
   const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
+  const r = reviewOf(i);
+  if (r) return reviewPage(i, r, { home, arrived, evening, open, all, midnight, sent, vapid, machines, error, note, near, from, past, place: place ?? { at: Math.max(0, here) + 1, of: Math.max(1, lane.length) } });
   return page(i.title || i.id, `${home ? nav("", vapid, false, machines) : nav(back(asking ? "/all" : "/"), vapid)}${toast(sent)}
 <div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${awaited ? replyLine(i) : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${deciding ? factsBox(i.facts) : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${awaited ? replyForm(i) : ""}${talk}${next}${form}
 <div class="folds">${fold(asking ? "Tell me more" : "Details", (deciding ? "" : factsBox(i.facts)) + (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length, tab: { here: home ? "/" : "/all", needs: needsCount(all), inside: !home } });

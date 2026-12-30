@@ -263,7 +263,7 @@ if (place) {
     if (from) return settle(); // a second finger
     const t = e.touches[0];
     // The screen edges belong to the phone's own Back swipe.
-    if (e.touches.length > 1 || t.clientX < 24 || t.clientX > innerWidth - 24 || visualViewport.scale > 1.01 || !getSelection().isCollapsed || e.target.closest(".own, .tray, select, video[controls]") || scrollsSideways(e.target)) return;
+    if (e.touches.length > 1 || t.clientX < 24 || t.clientX > innerWidth - 24 || visualViewport.scale > 1.01 || !getSelection().isCollapsed || e.target.closest(".own, .tray, .ed, .rbar, select, video[controls]") || scrollsSideways(e.target)) return;
     from = { x: t.clientX, y: t.clientY, at: e.timeStamp, side: false };
   }, { passive: true });
   main.addEventListener("touchmove", (e) => {
