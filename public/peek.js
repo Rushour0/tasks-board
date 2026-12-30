@@ -4,7 +4,7 @@ import { wire } from "./box.js";
 
 const list = document.querySelector(".calm"), main = document.querySelector("main");
 const wide = matchMedia("(min-width:1200px)"), still = matchMedia("(prefers-reduced-motion:reduce)");
-const ROW = ".lane a.card[href^='/t/']";
+const ROW = ".lane:not(.rev) a.card[href^='/t/']"; // a review needs the whole page
 let sheet = null, scrim = null, off = null, row = null, asked = 0;
 
 function close() {
