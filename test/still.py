@@ -44,7 +44,7 @@ with sync_playwright() as p:
         for w, h, scheme in ((320, 568, "light"), (390, 844, "dark"), (699, 900, "dark"), (700, 900, "light"), (820, 1000, "dark"), (1024, 768, "light"), (1280, 800, "dark"), (1440, 900, "light"), (1920, 1080, "dark")):
             phone = w < 500; name = f"{w} {scheme}"
             c = b.new_context(viewport={"width": w, "height": h}, has_touch=phone, is_mobile=phone, color_scheme=scheme, service_workers="block")
-            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); first = None
+            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); first = None
             def look(what, shot=False):
                 global fails
                 m = g.evaluate(PLACE); hits = g.evaluate(OVER)
@@ -74,7 +74,7 @@ with sync_playwright() as p:
             if w < 700: g.evaluate("scrollTo(0, 400)"); g.wait_for_timeout(100); look("Tasks, further down"); g.evaluate("scrollTo(0, 0)")
             g.locator(".lane .card[href='/t/t']").first.click(); g.locator(".peek.in").wait_for(); g.wait_for_timeout(300); m = g.evaluate(PLACE); check(f"{name}: the quick look moves no tab", same(first, m), (first, m))
             check(f"{name}: no errors", not g.errs, g.errs); c.close()
-        c = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, service_workers="block"); c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page()
+        c = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, service_workers="block"); c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page()
         c.new_cdp_session(g).send("Emulation.setSafeAreaInsetsOverride", {"insets": {"top": 59, "bottom": 34}}); first = None
         for path in ("/", "/all", "/chat", "/t/t", "/usage"):
             g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(350); m = g.evaluate(PLACE); first = first or m

@@ -128,7 +128,7 @@ try:
     api("PUT", "replies/r1", {"who": "Leo", "mine": True, "away": away}); time.sleep(1)
     check("one who waits for you still is", nudges()[0]["title"] == "Leo waits for you")
     rows_ = get("r2")["due"]["off"]
-    seen = urllib.request.urlopen(urllib.request.Request(BASE + "/all", headers={"cookie": "board=" + COOKIE})).read().decode() + urllib.request.urlopen(urllib.request.Request(BASE + "/t/r2", headers={"cookie": "board=" + COOKIE})).read().decode()
+    seen = urllib.request.urlopen(urllib.request.Request(BASE + "/all", headers={"cookie": "board=" + COOKIE + "; layout=list"})).read().decode() + urllib.request.urlopen(urllib.request.Request(BASE + "/t/r2", headers={"cookie": "board=" + COOKIE})).read().decode()
     check("the list and the task say until when", seen.count(f"Off until {rows_}") >= 3 and f". Off until {rows_}" in seen, rows_)
     for who, mine_ in (("r1", True), ("r2", False)): api("PUT", "replies/" + who, {"who": get(who)["reply"]["who"], "mine": mine_, "away": None})
     check("back again: the note is gone", "away" not in get("r2")["reply"] and get("r2")["due"]["off"] == "")
@@ -282,7 +282,7 @@ try:
         b = p.chromium.launch(executable_path=exe)
         def page(w=390, h=844, scheme="dark"):
             c = b.new_context(viewport={"width": w, "height": h}, has_touch=w < 700, is_mobile=w < 700, color_scheme=scheme, service_workers="block")
-            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); g.set_default_timeout(8000); return g
+            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); g.set_default_timeout(8000); return g
         def go(g, path="/all"): g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(300); g.evaluate("document.querySelectorAll('.offer').forEach((e) => e.remove())")
         row = lambda g, i: g.locator(f".lane a.card[href='/t/{i}']")
         def open_(g, i): row(g, i).click(); g.locator(".peek.in").wait_for(); g.wait_for_timeout(500)

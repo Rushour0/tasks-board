@@ -52,7 +52,7 @@ try:
         def screen(w=1280, h=800, dark=False, touch=False, js=True):
             c = b.new_context(viewport={"width": w, "height": h}, has_touch=touch, is_mobile=touch, device_scale_factor=2, color_scheme="dark" if dark else "light", service_workers="block", java_script_enabled=js)
             c.set_default_timeout(8000)
-            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}])
+            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}])
             g = c.new_page(); g.errs, g.posts = [], []
             g.on("pageerror", lambda e: g.errs.append(str(e)))
             g.on("request", lambda r: r.method == "POST" and "/answer" in r.url and g.posts.append(r.post_data or ""))

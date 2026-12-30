@@ -225,6 +225,43 @@ document.addEventListener("submit", (e) => {
 });
 document.addEventListener("change", (e) => e.target.matches(".only select") && e.target.form.submit()); // on the document: the list may be drawn again (peek.js)
 
+// The columns on Tasks: the tabs follow the swipe. All of it on the document, because the columns may be drawn again (peek.js).
+const lanes = () => document.querySelector(".lanes");
+const columnAt = (l, n) => l.children[n].offsetLeft - l.children[0].offsetLeft;
+function markTab() {
+  const l = lanes();
+  if (!l) return;
+  const n = [...l.children].findIndex((c) => c.offsetLeft + c.offsetWidth / 2 > l.scrollLeft + l.offsetLeft);
+  document.querySelectorAll(".tabs a").forEach((t, k) => t.classList.toggle("on", k === n));
+}
+document.addEventListener("scroll", (e) => e.target === lanes() && markTab(), { capture: true, passive: true });
+addEventListener("resize", markTab);
+document.addEventListener("click", (e) => {
+  const tab = e.target.closest(".tabs a"), view = e.target.closest(".vsw a");
+  if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  if (view) { e.preventDefault(); return location.replace(view.href); } // the other view takes this one's place: Back leaves Tasks
+  if (!tab) return;
+  e.preventDefault();
+  lanes().scrollTo({ left: columnAt(lanes(), [...tab.parentElement.children].indexOf(tab)), behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "instant" : "smooth" });
+  scrollTo({ top: 0 });
+});
+if (lanes()) {
+  // Nothing in the first column: open on the first one that holds something. A link to one column, or a place the browser put back, stays.
+  const full = [...document.querySelectorAll(".tabs b")].findIndex((b) => b.textContent !== "0");
+  if (full > 0 && !location.hash && !lanes().scrollLeft) lanes().scrollTo({ left: columnAt(lanes(), full), behavior: "instant" });
+  markTab();
+}
+// The sessions unfold over the page: a tap anywhere else closes them and does nothing more, and so does Esc.
+const sessions = () => document.querySelector("details.machines[open]");
+document.addEventListener("click", (e) => { const open = sessions(); if (open && !open.contains(e.target) && !e.target.closest("dialog, .toast")) { e.preventDefault(); e.stopPropagation(); open.open = false; } }, true);
+document.addEventListener("keydown", (e) => {
+  const open = sessions();
+  if (e.key !== "Escape" || e.defaultPrevented || !open || e.target.matches("textarea, input") || document.querySelector("dialog[open]")) return;
+  e.preventDefault();
+  if (open.contains(document.activeElement)) open.querySelector("summary").focus();
+  open.open = false;
+});
+
 // The home page's views: the dots follow the swipe. The page refreshes itself, so this tab remembers the view and the project.
 const views = document.querySelector(".views");
 if (views) {

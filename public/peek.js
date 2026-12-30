@@ -10,9 +10,10 @@ import { wireMail } from "./mail.js";
 
 const list = document.querySelector(".calm"), main = document.querySelector("main");
 const wide = matchMedia("(min-width:1200px)"), still = matchMedia("(prefers-reduced-motion:reduce)");
-const ROW = ".lane:not(.rev) a.card[href^='/t/']"; // a review needs the whole page
+const ROW = ".lane:not(.rev) a.card:not(.pr)[href^='/t/']"; // a review needs the whole page
 const SEE = "#yes a[href^='/t/'], #yes a.yes-more";
-const GROUP = ".lane.ask, .lane.rep"; // where one task leads to the next: questions, and replies that are awaited
+const GROUP = list?.matches(".cols") ? "[data-group]" : ".lane.ask, .lane.rep"; // where one task leads to the next: questions, and replies that are awaited
+const named = (group) => group.dataset.group ?? group.querySelector("h2").firstChild.data;
 const HOLD = 600; // milliseconds in which a tap still belongs to the task before
 let sheet = null, scrim = null, off = null, row = null, asked = 0, busy = false, since = -HOLD, pressed = 0;
 let opener = null; // in Chat: what was pressed to open it
@@ -92,6 +93,7 @@ async function show(link, next = false) {
   const at = link.getBoundingClientRect().top;
   modal();
   scrollBy(0, link.getBoundingClientRect().top - at); // a shorter row may take two lines: the one that was tapped stays under the pointer
+  if (wide.matches && link.closest(".lanes")) link.scrollIntoView({ block: "nearest", inline: "nearest" }); // the columns got narrower
   if (next) {
     since = performance.now();
     const title = sheet.querySelector("#pk-title");
@@ -155,8 +157,8 @@ async function release(form) {
   const next = after(ids, own.slice(3));
   if (next && !released.has(next)) show(linkTo(next), true); else leave();
 }
-const groupOf = (link) => link.closest(GROUP)?.querySelector("h2").firstChild.data;
-const linksIn = (group) => [...list.querySelectorAll(GROUP)].filter((l) => l.querySelector("h2").firstChild.data === group).flatMap((l) => [...l.querySelectorAll("a.card")]).filter((a) => a.matches(ROW));
+const groupOf = (link) => { const group = link.closest(GROUP); return group && named(group); };
+const linksIn = (name) => [...list.querySelectorAll(GROUP)].filter((group) => named(group) === name).flatMap((l) => [...l.querySelectorAll("a.card")]).filter((a) => a.matches(ROW));
 const pathOf = (link) => link.getAttribute("href");
 
 async function send(form, by) {
@@ -195,13 +197,16 @@ async function send(form, by) {
   if (!mine()) return;
   if (next) show(next, true); else leave();
 }
-// The list as the board has it now. What was unfolded stays so, and nothing scrolls.
+// The list as the board has it now. What was unfolded stays so, and nothing scrolls. The columns keep their place too.
 function redraw(doc, fresh) {
-  const at = scrollY, name = (d) => `${d.closest("section")?.querySelector("h2")?.firstChild.data} ${d.querySelector("summary").textContent.replace(/\d+/g, "")}`;
+  if (fresh.className !== list.className) return location.reload(); // the other view was chosen meanwhile, in another tab
+  const at = scrollY, across = list.querySelector(".lanes")?.scrollLeft, name = (d) => `${d.closest("section")?.querySelector("h2")?.textContent} ${d.querySelector("summary").textContent}`.replace(/\d+/g, "");
   const open = new Set([...list.querySelectorAll("details[open]")].map(name)), lit = row && pathOf(row);
   const typed = new Map([...list.querySelectorAll("form[action] input:not([type=hidden])")].map((e) => [e.form.getAttribute("action") + e.name, e.value]));
   list.replaceChildren(...fresh.childNodes);
   for (const d of list.querySelectorAll("details")) if (open.has(name(d))) d.open = true;
+  const lanes = list.querySelector(".lanes");
+  if (lanes) { lanes.scrollLeft = across; lanes.dispatchEvent(new Event("scroll")); } // the tabs are new too (app.js)
   for (const e of list.querySelectorAll("form[action] input:not([type=hidden])")) e.value = typed.get(e.form.getAttribute("action") + e.name) || e.value;
   upgrade(list);
   if (sheet && lit && (row = [...list.querySelectorAll("a.card")].find((a) => pathOf(a) === lit) ?? row)) row.classList.add("peeked");

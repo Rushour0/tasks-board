@@ -31,7 +31,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe)
     def page(w=390, h=844, js=True, motion="no-preference", scheme="dark"):
         c = b.new_context(viewport={"width": w, "height": h}, has_touch=w < 700, is_mobile=w < 700, java_script_enabled=js, reduced_motion=motion, color_scheme=scheme, service_workers="block")
-        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); g.set_default_timeout(8000); return g
+        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); g.set_default_timeout(8000); return g
     def go(g, path="/all"): g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(300)
     def row(g, i): return g.locator(f".lane a.card[href='/t/{i}']")
     def open_(g, i):

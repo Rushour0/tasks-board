@@ -20,11 +20,11 @@ def http(method, path, d=None, **h):
     r = urllib.request.Request(BASE + path, method=method, data=json.dumps(d).encode() if d is not None else None, headers=h)
     return urllib.request.urlopen(r, timeout=20).read().decode()
 def api(method, path, d=None): return json.loads(http(method, "/api/" + path, d, Authorization="Bearer " + PUB) or "null")
-def page(path): return http("GET", path, Cookie=COOKIE)
+def page(path): return http("GET", path, Cookie=COOKIE + "; layout=list")
 
 
 def render(items, machines, midnight, only=""):
-    code = "import {homePage,allPage} from './src/pages.js'; let s='';for await(const c of process.stdin)s+=c; const a=JSON.parse(s); console.log(JSON.stringify([homePage(a.items,{vapid:'',machines:a.machines,midnight:a.midnight}),allPage(a.items,'',a.only,a.machines,{midnight:a.midnight})]))"
+    code = "import {homePage,allPage} from './src/pages.js'; let s='';for await(const c of process.stdin)s+=c; const a=JSON.parse(s); console.log(JSON.stringify([homePage(a.items,{vapid:'',machines:a.machines,midnight:a.midnight}),allPage(a.items,'',a.only,a.machines,{midnight:a.midnight,view:'list'})]))"
     return json.loads(subprocess.run(["node", "--input-type=module", "-e", code], input=json.dumps({"items": items, "machines": machines, "midnight": midnight, "only": only}), capture_output=True, text=True, cwd=ROOT, check=True).stdout)
 
 

@@ -47,7 +47,7 @@ try:
 
         def screen(w=390, h=844):
             c = b.new_context(viewport={"width": w, "height": h}, has_touch=w < 700, is_mobile=w < 700, service_workers="block")
-            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); c.set_default_timeout(8000)
+            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); c.set_default_timeout(8000)
             g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); return g
 
         g = screen()

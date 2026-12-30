@@ -33,7 +33,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe)
     def page(w=390, h=844, scheme="dark", safe=False):
         c = b.new_context(viewport={"width": w, "height": h}, has_touch=w < 700, is_mobile=w < 700, color_scheme=scheme, service_workers="block")
-        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e)))
+        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e)))
         if safe: c.new_cdp_session(g).send("Emulation.setSafeAreaInsetsOverride", {"insets": {"top": 59, "bottom": 34}})
         return g
     def go(g, path="/all"): g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(400)

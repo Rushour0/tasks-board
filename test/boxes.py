@@ -30,7 +30,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe)
     def page(w=1280, h=800, scheme="dark", touch=False):
         c = b.new_context(viewport={"width": w, "height": h}, has_touch=touch, is_mobile=touch, color_scheme=scheme, service_workers="block"); c.add_init_script(VOICE)
-        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); return g
+        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); return g
     # Anything that looks like a key: its own box, a button or link that is only an arrow, or the word Keys.
     hints = lambda g: g.evaluate("[...document.querySelectorAll('kbd, button, a, [title]')].filter((e) => e.checkVisibility() && (e.matches('kbd, [title]') || /^([←→↑↓?]|\\W?\\s*Keys|.*\\bEsc)$/.test(e.textContent.trim()))).map((e) => e.outerHTML.slice(0, 80))")
     heard = lambda g: sorted(g.evaluate("[...document.querySelectorAll('[aria-keyshortcuts]')].map((e) => e.getAttribute('aria-keyshortcuts'))"))

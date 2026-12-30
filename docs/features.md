@@ -18,14 +18,16 @@
   Short shows under each answer what you get and what it costs. Full adds the problem with a real example, what gets built, why there are two
   ways and when to pick each. A session cannot send such a question without that plan: `review ask --plan-file`, see `review --help`.
   Small looks (`--small`), releases and code reviews need none.
-- **See everything in one place.** Tasks is one list: what needs you, what's being worked on, what's waiting, what's done and the open
-  sessions, for all your projects. Home, Tasks and Chat are in a bar at the bottom of a phone, at the
-  same place on every page. On a laptop they are at the top, and every page keeps to one column under them.
+- **See everything in one place.** Tasks shows what needs you, what's being worked on, what's waiting, what's done and the open
+  sessions, for all your projects.
+- **Columns or list.** Two buttons at the top of Tasks switch between them, and each device keeps its own choice. Columns is the start:
+  four side by side on a laptop, one at a time on a phone with a swipe between them. The list is one line for each task. Home, Tasks and Chat are in a bar at the bottom of a phone, at the
+  same place on every page. On a laptop they are at the top, and every page but the columns of Tasks keeps to one column under them.
 - **Find a task.** Find, at the top right of Home, Tasks and Chat, searches titles, summaries, texts and projects while you type,
   finished tasks too. Open ones come first.
 - **See what you say yes to.** In Chat, See task (or See mail) by the yes box opens the task over the chat, with its own box for
   the typed yes. After it comes the next one that waits.
-- **Answer without leaving the list.** A tap on a row opens the task over the list, on a laptop beside it. What waits for a typed yes
+- **Answer without leaving the list.** A tap on a card or row opens the task over Tasks, on a laptop beside it. What waits for a typed yes
   can only be opened from there.
 - **Compare before you choose.** When a question shows how something looks now and how it could look, the two
   pictures stand side by side. Tap one to see it full screen.
@@ -42,7 +44,7 @@
 - **Use the keyboard.** 1 to 6 answer a question, the arrows move, / goes to the text box, v starts and stops the voice, u adds a file, f finds a task, h, t (or e) and c open Home,
   Tasks and Chat. Enter sends, also in the box under a question, and Shift+Enter is a new line. ? lists them all.
 - **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
-  project at a time, or for every session with its latest note. At the end of Tasks is a list of the open Claude sessions on your laptop (with Chat on).
+  project at a time, or for every session with its latest note. At the bottom of Tasks is a list of the open Claude sessions on your laptop (with Chat on).
 - **Know that your loops still run.** One line says your checks are on time, or how many need a look (with Chat on).
 - **See how much Claude usage is left.** Home, Tasks and Chat show it at the top for each account. Tap it for every limit and when it is full again (with Chat on).
 

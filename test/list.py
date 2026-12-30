@@ -29,7 +29,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe)
     def page(w=390, h=844, scheme="dark", js=True):
         c = b.new_context(viewport={"width": w, "height": h}, has_touch=w < 700, is_mobile=w < 700, color_scheme=scheme, service_workers="block", java_script_enabled=js)
-        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); return g
+        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); return g
     def go(g, path="/all"): g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(300)
     heads = lambda g: g.locator(".gh h2").evaluate_all("l => l.map((h) => [h.firstChild.textContent, h.querySelector('b').textContent])")
     try:

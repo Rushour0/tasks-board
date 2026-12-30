@@ -74,7 +74,7 @@ try:
         b = p.chromium.launch()
         def page(w=390, h=844, scheme="dark", js=True):
             c = b.new_context(viewport={"width": w, "height": h}, has_touch=w < 700, is_mobile=w < 700, device_scale_factor=2, color_scheme=scheme, java_script_enabled=js, service_workers="block")
-            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); g.set_default_timeout(8000); return g
+            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); g.set_default_timeout(8000); return g
         shot = lambda g, n: OUT and (g.wait_for_timeout(300), g.screenshot(path=f"{OUT}/{n}.png"))
         def go(g, path): g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(400)
         link = lambda g: g.locator("main>nav a.find")

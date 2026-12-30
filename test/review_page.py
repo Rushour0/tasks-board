@@ -35,7 +35,7 @@ class Stay(urllib.request.HTTPRedirectHandler):
 
 def web(path, form=None, origin=BASE, signed=True):
     """The signed-in browser, without following redirects: status, where it leads, the page."""
-    h = {**({"cookie": "board=" + COOKIE} if signed else {}), **({"origin": origin} if form is not None else {})}
+    h = {**({"cookie": "board=" + COOKIE + "; layout=list"} if signed else {}), **({"origin": origin} if form is not None else {})}
     r = urllib.request.Request(BASE + path, data=None if form is None else urllib.parse.urlencode(form).encode(), headers=h)
     try:
         with urllib.request.build_opener(Stay).open(r, timeout=20) as out:
@@ -324,7 +324,7 @@ console.log(JSON.stringify({ words: wordsOf(r, { note: true }), notes: [ticketNo
         b = p.chromium.launch(executable_path=exe)
         def screen(w=390, h=844, scheme="dark", js=True):
             c = b.new_context(viewport={"width": w, "height": h}, has_touch=w < 700, is_mobile=w < 700, color_scheme=scheme, service_workers="block", java_script_enabled=js)
-            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); return g
+            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); return g
         def go(g, path): g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(300)
         shot = lambda g, n: OUT and g.screenshot(path=f"{OUT}/{n}.png")
         wide = "document.documentElement.scrollWidth - document.documentElement.clientWidth"

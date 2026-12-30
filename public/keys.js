@@ -11,8 +11,8 @@ const shown = (e) => {
   const r = e.getBoundingClientRect(), middle = r.left + r.width / 2; // a view or a list that is swiped away is not on show
   return r.width > 0 && middle > 0 && middle < innerWidth;
 };
-// What the up and down arrows move through.
-const rows = () => $$(".views a[href], main>.yes>a[href], main>a.yes-more, .lane .card, .lane .yes>a, .lane summary, .machines li>a, .machines summary, .learn>a, .check>summary, .check.bad a[href]").filter((e) => shown(e) && !e.closest("[inert]")); // the list under an open sheet does not move
+// What the up and down arrows move through. Unfolded sessions lie over the page, so then it is that list.
+const rows = () => $$($("details.machines[open]") ? "details.machines summary, details.machines li>a" : ".views a[href], main>.yes>a[href], main>a.yes-more, .lane .card, .lane .yes>a, .lane summary, .machines li>a, .machines summary, .learn>a, .check>summary, .check.bad a[href]").filter((e) => shown(e) && !e.closest("[inert]")); // the list under an open sheet does not move
 // Only the answers of a question: never the box for a typed yes, and never its Send button.
 const answers = () => $$("form.answer button.opt[name=choice]").slice(0, 6);
 // The box to write in, with its voice and file buttons: a message, or the person's own answer. Nothing here sends it.
@@ -39,7 +39,7 @@ function keyList() {
   if (upload()) add(["u"], "Add a picture or file");
   if (own("textarea")) add([/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘⇧Enter" : "Ctrl+Shift+Enter"], "Send, do this first");
   for (const [keys, path, name] of PAGES) if (here !== path) add(keys, name);
-  if ($("nav a.back") || up()) add(["Esc"], "Close, or go back"); else if ($(".toast")) add(["Esc"], "Close");
+  if ($("nav a.back") || up()) add(["Esc"], "Close, or go back"); else if ($("details.machines, .toast")) add(["Esc"], "Close");
   add(["?"], "This list");
   return out;
 }

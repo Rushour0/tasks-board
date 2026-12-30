@@ -42,7 +42,7 @@ class Stay(urllib.request.HTTPRedirectHandler):
 
 def web(path, form=None, origin=BASE, signed=True):
     """The signed-in browser, without following redirects: status, where it leads, the page."""
-    h = {**({"cookie": "board=" + COOKIE} if signed else {}), **({"origin": origin} if form is not None else {})}
+    h = {**({"cookie": "board=" + COOKIE + "; layout=list"} if signed else {}), **({"origin": origin} if form is not None else {})}
     r = urllib.request.Request(BASE + path, data=None if form is None else urllib.parse.urlencode(form).encode(), headers=h)
     try:
         with urllib.request.build_opener(Stay).open(r, timeout=30) as out:
@@ -163,7 +163,7 @@ try:
 
         def screen(w=390, h=844, scheme="dark", js=True):
             c = b.new_context(viewport={"width": w, "height": h}, has_touch=w < 700, is_mobile=w < 700, color_scheme=scheme, service_workers="block", java_script_enabled=js, device_scale_factor=2 if OUT else 1)
-            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}])
+            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}])
             # Only what the browser really goes to fetch comes by here: what the rules block never does.
             c.route(lambda url: not url.startswith(BASE), lambda route: (outside.append(route.request.url), route.abort()))
             g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); g.on("dialog", lambda d: (g.errs.append("dialog " + d.message), d.dismiss())); g.set_default_timeout(8000)
