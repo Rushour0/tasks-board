@@ -179,9 +179,11 @@ main:has(.rbar){padding-bottom:0}.rbar{position:sticky;bottom:var(--tb,0px);z-in
 .rbar details{min-width:0;border:0}.rbar .go{flex:1}.rbar details[open]{flex:1 0 100%}.rbar summary::after,.rbar details[open]>summary::after{content:none}
 .rbar .go>summary{justify-content:center;min-height:52px;padding:10px 16px;font-size:17px;text-align:center}.rbar .w>summary{justify-content:center;width:52px;min-height:52px;margin-left:auto;border:1.5px solid var(--line);border-radius:var(--r-m);color:inherit}
 .rbar .yes{margin:0}.rbar form.answer{margin:0}.rbar.js details[open]>summary,.rbar.js:has(.go[open]) .w,.rbar.js:has(.w[open]) .go{display:none}
-/* A mail or message that waits (send.js): only it, white also in the dark, edge to edge on a phone and a sheet on anything wider. */
-main:has(>.mail),.mailed{padding:0}main:has(>.mail),.mailed .mail,.mtop{background:#fff;color:#1f2328;color-scheme:light}
-main:has(>.mail){--ink:#1f2328;--muted:#5f6368;--line:#e4e6e8;--soft:#eef3f0;--go:#1c7350;--warn:#8f4a00;padding-top:env(safe-area-inset-top)}main:has(>.mail)>nav{padding:0 20px}
+/* A mail or message that waits (send.js): only it, white also in the dark, edge to edge on a phone and a sheet on anything wider. On Home the
+   white starts at the mail: the tabs and what stands above it keep the board's own colors. */
+main:has(>.mail):not(:has(>.tabbed)),.mailed{padding:0}main:has(>.mail):not(:has(>.tabbed)),.mail,.mtop{background:#fff;color:#1f2328;color-scheme:light}
+main:has(>.mail):not(:has(>.tabbed)){--ink:#1f2328;--muted:#5f6368;--line:#e4e6e8;--soft:#eef3f0;--go:#1c7350;--warn:#8f4a00;padding-top:env(safe-area-inset-top)}main:has(>.mail):not(:has(>.tabbed))>nav{padding:0 20px}
+main:has(>.tabbed):has(>.mail){padding-bottom:0}.tabbed~:is(.mtop.from,.mail){margin-inline:-20px}.tabbed~.mtop{--line:#e4e6e8;margin-top:8px;border-radius:var(--r-l) var(--r-l) 0 0}.tabbed~.mskip a{color:var(--go)}
 .mail{flex:1;display:flex;flex-direction:column;--ink:#1f2328;--muted:#5f6368;--line:#e4e6e8;--soft:#eef3f0;--go:#1c7350;--warn:#8f4a00;color:var(--ink)}
 .mtop.from{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;margin:0;padding:0 20px}.mtop a{display:grid;place-items:center;width:44px;height:44px;margin-left:-14px;color:#5f6368}.mst{color:#5f6368;font-size:15px}
 .mail h1{margin:6px 16px 12px;font:500 20px/1.35 system-ui,-apple-system,sans-serif;letter-spacing:0}
@@ -207,7 +209,7 @@ main:has(>.mail){--ink:#1f2328;--muted:#5f6368;--line:#e4e6e8;--soft:#eef3f0;--g
 .pop{position:absolute;left:0;right:0;bottom:calc(100% + 8px);max-height:60dvh;overflow-y:auto;padding:14px 16px;border:1px solid var(--mb-line);border-radius:var(--r-l);background:var(--mb-pop);box-shadow:0 6px 24px rgb(0 0 0/.3);font-size:15px;overflow-wrap:anywhere}.pop .opt{display:flex;justify-content:center;gap:8px;margin-top:8px;min-height:48px;padding-block:10px;text-align:center}
 .medit{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.medit p{flex:1 0 100%;margin:0 4px;font-size:15px;overflow-wrap:anywhere}.medit button,.medit a{display:inline-flex;align-items:center;min-height:46px;padding:0 16px;border:0;border-radius:var(--r-m);background:none;color:var(--mb-go);font:600 16px system-ui;text-decoration:none;cursor:pointer}.medit .go{margin-left:auto;background:var(--mb-do);color:#f1f6f3}
 .mskip{margin:0;padding:0 20px 8px;text-align:center}.mskip a{display:inline-block;padding:10px;color:#1c7350}
-@media (min-width:700px){main:has(>.mail){border-inline:1px solid var(--line)}}
+@media (min-width:700px){main:has(>.mail):not(:has(>.tabbed)),.tabbed~:is(.mtop,.mail){border-inline:1px solid var(--line)}.tabbed~.mtop{border-top:1px solid var(--line)}}
 /* The sheet over the list (peek.js): from the bottom on a phone, a panel beside the list on a wide screen. */
 html.peeking{overflow:hidden}.scrim{position:fixed;inset:0;z-index:10;background:rgb(0 0 0/.55);opacity:0;transition:opacity .22s ease-out}.scrim.in{opacity:1}
 .peek{position:fixed;z-index:11;left:0;right:0;bottom:0;display:flex;flex-direction:column;max-width:680px;max-height:min(92dvh,calc(100dvh - 62px - env(safe-area-inset-top)));margin-inline:auto;border-radius:var(--r-l) var(--r-l) 0 0;background:var(--bg);box-shadow:0 -6px 30px rgb(0 0 0/.3);translate:0 100%;transition:translate .22s ease-out}.peek.in{translate:0 0}:is(.peek,#pk-title,.calm):focus{outline:0}.peek.busy form{opacity:.55}.pk-body .error{margin:0 0 12px}
@@ -670,9 +672,10 @@ const stateWords = (i) => (needsYes(i) ? "Needs you" : i.state === "done" ? `Don
 // A line of the text, only when a word shows in neither the title nor the project.
 function around(i, words) {
   const shown = folded(`${i.title || i.id}\n${i.project}`), missing = words.filter((w) => !shown.includes(w));
-  for (const text of missing.length ? [i.summary, i.body] : []) {
+  for (const text of missing.length ? [i.yes ?? "", i.summary, i.body] : []) {
     const plain = plainText(text), at = Math.min(...missing.map((w) => folded(plain).indexOf(w)).filter((n) => n >= 0));
-    if (at < Infinity) return `<small>${at > 30 ? "…" : ""}${marked(plain.slice(at > 30 ? at - 30 : 0, at + 90), words)}</small>`;
+    const start = at > 30 ? Math.min(plain.indexOf(" ", at - 30) + 1 || at, at) : 0; // a whole word first
+    if (at < Infinity) return `<small>${start ? "…" : ""}${marked(plain.slice(start, at + 90), words)}</small>`;
   }
   return "";
 }
@@ -901,7 +904,7 @@ export function homePage(items, { sent, vapid, machines = [], midnight = 0, done
 }
 
 // The start of a message as plain text, for a quote.
-const plainText = (text) => text.replace(/\]\([^)]*\)|^\s*[-#>]+ |[*_`#[]/gm, "").replace(/\s+/g, " ").trim();
+const plainText = (text) => text.replace(/^[ \t]*\|?[ \t]*:?-{3,}[-|: \t]*$/gm, "").replace(/\]\([^)]*\)|^\s*[-#>]+ |[*_`#[]/gm, "").replace(/\|/g, " ").replace(/\s+/g, " ").trim();
 const snippet = (text) => plainText(text).slice(0, 160);
 // The marks between two messages, on one line: what it was, or how many.
 export const needsBadge = (items) => needsMark(needsCount(items));

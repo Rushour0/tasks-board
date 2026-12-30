@@ -400,6 +400,15 @@ try:
         g = screen(); go(g, "/")
         check("home: the mail with its line, above the tabs", g.locator(".mframe").count() == 1 and g.locator(".tabbar").count() == 1 and g.locator(".mbar").bounding_box()["y"] + g.locator(".mbar").bounding_box()["height"] <= 844 - 52, g.locator(".mbar").bounding_box())
         shot(g, "390-dark-home"); g.context.close()
+        # What a person sees behind a spot: the first color up the tree that is no glass.
+        BEHIND = "([x, y]) => { for (let e = document.elementFromPoint(x, y); e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (!/, 0\\)$/.test(c)) return c; } return ''; }"
+        for w, h, scheme in ((390, 844, "dark"), (1440, 900, "dark"), (1440, 900, "light")):
+            g = screen(w, h, scheme); go(g, "/"); own = g.evaluate("getComputedStyle(document.body).backgroundColor"); name = f"home {w} {scheme}"
+            f = g.locator("nav a.find").bounding_box(); m = g.locator(".mtop").bounding_box(); col = g.locator("main").bounding_box()
+            spots = [[col["x"] + 6, 20], [f["x"] - 12, f["y"] + 20], [col["x"] + 6, m["y"] - 6]]
+            check(f"{name}: the board's own color behind the tabs and Find, white from the mail on", all(g.evaluate(BEHIND, x) == own for x in spots) and g.evaluate(BEHIND, [m["x"] + 40, m["y"] + 30]) == "rgb(255, 255, 255)", [g.evaluate(BEHIND, x) for x in spots])
+            check(f"{name}: Find ends where the column's text does", abs(f["x"] + f["width"] - (col["x"] + col["width"] - 20)) <= 1.5 and g.evaluate("document.documentElement.scrollWidth <= innerWidth"), (f, col))
+            g.context.close()
 
         # ---- without scripts ----
         n = screen(js=False); n.goto(BASE + "/t/m"); n.wait_for_timeout(500)
