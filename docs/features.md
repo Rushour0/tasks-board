@@ -28,9 +28,12 @@
   them, and send them with one tap. Chat has to be on for Claude to pick them up.
 - **Show it.** Send pictures, videos, PDFs and text files in Chat or with an answer, 25 MB each at most. Claude on your laptop gets them.
 - **Send and carry on.** Your message shows the moment you send it. If the connection drops, it stays there with one tap to try again.
+- **Do this first.** Once there is something to send, a second button next to Send puts it ahead of what is waiting. On a computer,
+  Cmd+Shift+Enter or Ctrl+Shift+Enter. An open task you sent earlier has the same button on its page. It never stops what is running,
+  and it is no yes to anything.
 - **Reply to one message.** Swipe a message in Chat to the right. On a computer, double-click it or press the up arrow in the empty box.
-- **Use the keyboard.** 1 to 6 answer a question, the arrows move, / goes to the text box, v starts and stops the voice, u adds a file, h, e and c open Home,
-  Tasks and Chat. ? lists them all.
+- **Use the keyboard.** 1 to 6 answer a question, the arrows move, / goes to the text box, v starts and stops the voice, u adds a file, h, t (or e) and c open Home,
+  Tasks and Chat. Enter sends, also in the box under a question, and Shift+Enter is a new line. ? lists them all.
 - **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
   project at a time, or for every session with its latest note. At the end of Tasks is a list of the open Claude sessions on your laptop (with Chat on).
 - **Know that your loops still run.** One line says your checks are on time, or how many need a look (with Chat on).

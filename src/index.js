@@ -43,7 +43,7 @@ const KEEP_DAYS = 30, KEEP_BYTES = 250e6; // a server that copies the whole data
 const COPY_PART = 450_000; // letters of up to 3 bytes: a row stops at 2 MB
 const MOVE_TABLES = {
   items: ["id", "state", "data", "version", "updated"], files: ["item", "name", "type", "body"], parts: ["item", "name", "n", "body"],
-  messages: ["id", "who", "text", "about", "at"], spoken: ["message"], sent: ["message", "cid"], quotes: ["message", "quoted"], seen: ["one", "message"],
+  messages: ["id", "who", "text", "about", "at"], firsts: ["message", "done"], spoken: ["message"], sent: ["message", "cid"], quotes: ["message", "quoted"], seen: ["one", "message"],
   machines: ["id", "at", "data"], reminded: ["item", "round", "at"], uploads: ["id", "name", "type", "size", "w", "h", "at", "used", "gone", "body"],
   attached: ["message", "upload", "n"], noted: ["message", "rule", "short", "heard"], subs: ["endpoint"], pushlog: ["kind", "data"],
 };
@@ -136,6 +136,7 @@ export class Board extends DurableObject {
       CREATE TABLE IF NOT EXISTS parts (item TEXT NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY (item, name, n));
       CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT NOT NULL, text TEXT NOT NULL, about TEXT, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS spoken (message INTEGER PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS firsts (message INTEGER PRIMARY KEY, done INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS sent (message INTEGER PRIMARY KEY, cid TEXT NOT NULL UNIQUE);
       CREATE TABLE IF NOT EXISTS quotes (message INTEGER PRIMARY KEY, quoted INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS noted (message INTEGER PRIMARY KEY, rule TEXT NOT NULL, short TEXT NOT NULL, heard INTEGER NOT NULL);
@@ -242,7 +243,8 @@ export class Board extends DurableObject {
   // "spoken" marks words a phone turned from speech into text: names can be wrong, and they are never a typed yes.
   // "cid" is the phone's own id for a message: a second try with the same one changes nothing.
   // "quote" is the id of the message this one replies to. "files" are ids of uploads; one that is not here saves nothing.
-  say(who, text, about = null, { spoken = false, cid = "", quote = 0, files = [], learned = null } = {}) {
+  // "first": to be done before other work. It also marks the open task it is about. "ahead" (a reply): messages answered before older ones.
+  say(who, text, about = null, { spoken = false, first = false, cid = "", quote = 0, files = [], learned = null, ahead = [] } = {}) {
     if (who === "you" && about && !this.rows().has(about)) about = null;
     if (cid && this.sql.exec("SELECT 1 FROM sent WHERE cid = ?", cid).toArray().length) return;
     const missing = files.filter((f) => !this.upload(f));
@@ -250,6 +252,8 @@ export class Board extends DurableObject {
     this.ctx.storage.transactionSync(() => {
       const { id } = this.sql.exec("INSERT INTO messages (who, text, about, at) VALUES (?, ?, ?, ?) RETURNING id", who, text, about, Date.now()).one();
       if (spoken) this.sql.exec("INSERT INTO spoken (message) VALUES (?)", id);
+      if (first) this.sql.exec("INSERT INTO firsts (message) VALUES (?)", id);
+      for (const done of ahead) this.sql.exec("UPDATE firsts SET done = 1 WHERE message = ?", done);
       if (learned?.id) this.sql.exec("INSERT INTO noted (message, rule, short, heard) VALUES (?, ?, ?, ?)", id, String(learned.id).slice(0, 20), String(learned.short ?? "").slice(0, 60), learned.heard ? 1 : 0);
       if (cid) this.sql.exec("INSERT INTO sent (cid, message) VALUES (?, ?)", cid, id);
       if (quote && this.message(quote)) this.sql.exec("INSERT INTO quotes (message, quoted) VALUES (?, ?)", id, quote);
@@ -257,7 +261,24 @@ export class Board extends DurableObject {
     });
     if (who === "agent") { this.busy = ""; this.sql.exec("UPDATE alive SET busy = '' WHERE busy != ''"); }
     if (who === "you" && !spoken && text) this.typedYes(text);
+    if (who === "you" && first && about) this.mark(about, true);
     this.ring("page", ...(who === "you" ? ["agent"] : []));
+  }
+  // "Goes first" on an open task, until the session changes it, it is done, or the person takes it off. The task keeps its place in time.
+  mark(id, on) {
+    const old = this.get(id);
+    if (!old || old.state === "done" || Boolean(old.first) === on) return false;
+    const data = bare(old);
+    if (on) data.first = Date.now(); else delete data.first;
+    this.save(id, old.state, data, old.updated);
+    return true;
+  }
+  // "Do this first" for a task that was sent earlier: one message about it. Pressed again, only the mark goes.
+  doFirst(id, on) {
+    if (this.get(id)?.state === "review") return false;
+    if (!this.mark(id, on)) return false;
+    if (on) this.say("you", "Do this task first.", id, { first: true });
+    return true;
   }
   // Only the typed words themselves count, whatever the capitals, the quote marks or the full stop. The assistant still reads the message
   // and does the work; this takes the request off the list, so that nobody types it twice.
@@ -406,13 +427,17 @@ export class Board extends DurableObject {
     if (why) this.say("you", `Version ${s.to} did not install. Look at why and tell me.\nThe reason given: ${why}`);
   }
   // The laptop asks this every few seconds, which also tells us it is awake. Kept in memory: no storage used.
-  inbox(after, machine, learn = false, update = false) {
+  inbox(after, machine, learn = false, update = false, first = false) {
     this.here = machine || this.here;
     this.aliveAt(machine, this.busyNow());
     this.prune();
-    const messages = this.sql.exec("SELECT id, text, about, id IN (SELECT message FROM spoken) AS spoken FROM messages WHERE id > ? AND who = 'you' ORDER BY id LIMIT 20", after).toArray()
+    const cols = "id, text, about, id IN (SELECT message FROM spoken) AS spoken, id IN (SELECT message FROM firsts) AS first";
+    const rows = this.sql.exec(`SELECT ${cols} FROM messages WHERE id > ? AND who = 'you' ORDER BY id LIMIT 20`, after).toArray();
+    // One sent first is not held back behind a long queue. "beyond": there are older ones that are not in this answer.
+    if (first && rows.length === 20) rows.push(...this.sql.exec(`SELECT ${cols}, 1 AS beyond FROM messages WHERE id IN (SELECT message FROM firsts WHERE done = 0 AND message > ?) ORDER BY id LIMIT 20`, rows[19].id).toArray());
+    const messages = rows
       .map((m) => ({ ...m, q: this.quoteOf(m.id), files: this.filesOf(m.id) }))
-      .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, files: m.files, quote: m.q && { who: m.q.who, text: m.q.text.slice(0, 6000), spoken: m.q.spoken === 1, files: m.q.files }, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
+      .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, ...(m.first === 1 && { first: true }), ...(m.beyond && { beyond: true }), files: m.files, quote: m.q && { who: m.q.who, text: m.q.text.slice(0, 6000), spoken: m.q.spoken === 1, files: m.q.files }, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
     const taps = learn ? this.taps() : [], press = update ? this.pressed() : null; // in the same answer, so neither costs a request of its own
     return taps.length || press ? { messages, taps, ...(press && { update: press }) } : messages;
   }
@@ -444,7 +469,7 @@ export class Board extends DurableObject {
     if (changed) this.ring("page");
   }
   chat(read) {
-    const rows = this.sql.exec("SELECT *, id IN (SELECT message FROM spoken) AS spoken, (SELECT cid FROM sent WHERE message = messages.id) AS cid FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse();
+    const rows = this.sql.exec("SELECT *, id IN (SELECT message FROM spoken) AS spoken, (SELECT cid FROM sent WHERE message = messages.id) AS cid, (SELECT done FROM firsts WHERE message = messages.id) AS done FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse();
     const first = rows[0]?.id ?? 0, files = rows.length ? this.filesFrom(first) : new Map();
     const quoted = (of) => (of >= first ? files.get(of) ?? [] : this.filesOf(of)); // only an older quoted message costs another look
     const notes = new Map(this.sql.exec("SELECT * FROM noted WHERE message >= ?", first).toArray().map((r) => [r.message, r])), rules = notes.size ? this.learnedView() : EMPTY;
@@ -455,7 +480,8 @@ export class Board extends DurableObject {
     const about = Object.fromEntries(list.filter((m) => m.about && m.who === "you").map((m) => [m.about, this.get(m.about)?.title ?? m.about]));
     // A reply's "about" is the last message it had read, so a message sent meanwhile still counts as waiting.
     const read_ = Math.max(0, ...list.filter((m) => m.who === "agent").map((m) => Number(m.about) || 0));
-    const waiting = list.some((m) => m.who === "you" && m.id > read_);
+    for (const m of list) m.first = m.done === 0 && m.id > read_; // the "First" mark, until it is answered
+    const waiting = list.some((m) => m.who === "you" && m.id > read_ && m.done !== 1);
     return { list, about, waiting, busy: this.busyNow(), awake: this.awake() };
   }
   lastSeen() { return this.sql.exec("SELECT message FROM seen").toArray()[0]?.message ?? 0; }
@@ -647,7 +673,7 @@ export class Board extends DurableObject {
     const old = this.get(id), { who, mine, since, away, title, summary, project, session } = input;
     if (old?.state === "review") return { error: "this is a question that waits for an answer", status: 409 };
     if (old && old.state !== "done") {
-      const data = bare(old); delete data.was;
+      const data = bare(old); delete data.was; delete data.first;
       return { item: this.save(id, old.state, { ...data, reply: replyOf(input, old.reply) }, old.updated) };
     }
     if (!String(title ?? "").trim()) return { error: "a new task needs a title", status: 400 };
@@ -717,23 +743,25 @@ export class Board extends DurableObject {
     const cal = this.cal(), due = this.overdue(now, cal);
     return due.length ? { key: "replies:" + dayKey(at, cal.zone), tag: "replies", ...nudgeWords(due), url: "/all#replies" } : null;
   }
-  answer(id, version, choice, note, spoken = false, files = []) {
+  answer(id, version, choice, note, spoken = false, files = [], first = false) {
     const old = this.get(id);
     if (!old) return { error: 404 };
     if (old.version !== version || old.state !== "review") return { error: 409 };
     const data = bare(old);
     delete data.later;
+    delete data.first;
+    if (first) data.first = Date.now();
     const sent = files.map((f) => this.upload(f));
     if (sent.includes(null)) return { error: "missing" };
-    data.answer = { choice, note, at: Date.now(), ...(spoken && note ? { spoken: true } : {}), ...(sent.length ? { files: sent.map(({ gone: _g, ...f }) => f) } : {}) };
+    data.answer = { choice, note, at: Date.now(), ...(spoken && note ? { spoken: true } : {}), ...(first ? { first: true } : {}), ...(sent.length ? { files: sent.map(({ gone: _g, ...f }) => f) } : {}) };
     for (const f of files) this.sql.exec("UPDATE uploads SET used = 1 WHERE id = ?", f);
     const item = this.save(id, "answered", data); this.ring("agent", "wait"); return { item };
   }
   // Answers nobody has taken yet, past the undo time. Asked every few seconds, so it parses only the answered ones.
   untaken() {
-    return this.newest((r) => r.state === "answered").slice(0, 20)
-      .map((r) => ({ id: r.id, ...JSON.parse(r.data) })).filter((i) => i.answer && Date.now() - i.answer.at >= UNDO_MS)
-      .map((i) => ({ id: i.id, session: i.session, age: Date.now() - i.answer.at }));
+    return this.newest((r) => r.state === "answered").map((r) => ({ id: r.id, ...JSON.parse(r.data) }))
+      .filter((i) => i.answer && Date.now() - i.answer.at >= UNDO_MS).sort((a, b) => Boolean(b.answer.first) - Boolean(a.answer.first)).slice(0, 20)
+      .map((i) => ({ id: i.id, session: i.session, age: Date.now() - i.answer.at, ...(i.answer.first && { first: true }) }));
   }
   // One taker per answer. The same taker may ask again (a lost reply, a restart) and gets the same answer.
   claim(id, by) {
@@ -746,7 +774,9 @@ export class Board extends DurableObject {
   undo(id) {
     const old = this.get(id);
     if (old?.state !== "answered") return false;
-    this.save(id, "review", { ...bare(old), answer: null }); this.ring("wait");
+    const data = bare(old);
+    delete data.first;
+    this.save(id, "review", { ...data, answer: null }); this.ring("wait");
     return true;
   }
   remove(id) {
@@ -979,14 +1009,14 @@ async function shownNow(board, i) {
 }
 
 // Until the undo time is over, a session still sees the question as open.
-const held = (i) => (i.state === "answered" && Date.now() - i.answer.at < UNDO_MS ? { ...i, state: "review", answer: null } : i);
+const held = (i) => (i.state === "answered" && Date.now() - i.answer.at < UNDO_MS ? { ...i, state: "review", answer: null, first: undefined } : i);
 
 async function api(request, env, ctx, board, parts) {
   const bearer = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
   if (!(await same(bearer, env.PUBLISH_KEY))) return json({ error: "bad key" }, 401);
   const [, , id, sub, name] = parts;
   const query = new URL(request.url).searchParams;
-  if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(query.get("after")) || 0, MACHINE.exec(query.get("machine") ?? "")?.[0], query.get("learn") === "1", query.get("update") === "1"));
+  if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(query.get("after")) || 0, MACHINE.exec(query.get("machine") ?? "")?.[0], query.get("learn") === "1", query.get("update") === "1", query.get("first") === "1"));
   if (parts[1] === "version" && parts.length === 2) {
     if (request.method === "GET") return json(await board.versionGet());
     if (request.method !== "PUT") return json({ error: "method" }, 405);
@@ -1027,7 +1057,8 @@ async function api(request, env, ctx, board, parts) {
     if (parts[1] === "agent") { await board.setBusy(String(input.busy ?? "").slice(0, 120), MACHINE.exec(input.machine ?? "")?.[0]); return json({ ok: true }); }
     const text = String(input.text ?? "").trim().slice(0, 20000);
     if (!text) return json({ error: "empty" }, 400);
-    await board.say("agent", text, String(Number(input.upto) || 0), { learned: input.learned });
+    const ahead = (Array.isArray(input.ahead) ? input.ahead : []).map(Number).filter(Number.isInteger).slice(0, 100);
+    await board.say("agent", text, String(Number(input.upto) || 0), { learned: input.learned, ahead });
     ctx.waitUntil(notify(env, board, new URL(request.url).origin));
     return json({ ok: true });
   }
@@ -1229,7 +1260,7 @@ async function handle(request, env, ctx) {
         const text = String(form.get("text") ?? "").trim().slice(0, 10000);
         const about = String(form.get("about") ?? ""), cid = /^[A-Za-z0-9-]{8,64}$/.exec(String(form.get("cid") ?? ""))?.[0];
         const files = fids(form);
-        const res = text || files.length ? await board.say("you", text, ID.test(about) ? about : null, { spoken: form.get("spoken") === "1", cid, quote: Number(form.get("quote")) || 0, files }) : null;
+        const res = text || files.length ? await board.say("you", text, ID.test(about) ? about : null, { spoken: form.get("spoken") === "1", first: form.get("first") === "1", cid, quote: Number(form.get("quote")) || 0, files }) : null;
         if (res?.missing) return json({ missing: res.missing }, 409);
         return cid ? json({ ok: true }) : go("/chat");
       }
@@ -1319,6 +1350,10 @@ async function handle(request, env, ctx) {
       if (parts[2] === "undo" && request.method === "POST") {
         return (await board.undo(item.id)) ? go("/t/" + item.id) : show({ error: "Too late to undo: the session already has this answer. Tell it in its chat." }, 409);
       }
+      if (parts[2] === "first" && request.method === "POST") {
+        await board.doFirst(item.id, (await request.formData()).get("do") === "on");
+        return go("/t/" + item.id);
+      }
       if (parts[2] === "later" && request.method === "POST") {
         const form = await request.formData(), until = laterFrom(form, env);
         if (until !== 0 && !(until > Date.now() && until < Date.now() + 366 * DAY)) return show({ error: "Pick a time that is still to come." }, 400);
@@ -1345,12 +1380,12 @@ async function handle(request, env, ctx) {
         const form = await request.formData();
         const pick = String(form.get("choice") ?? "");
         const choice = pick === "" ? "" : item.options[Number(pick)];
-        const note = String(form.get("note") ?? "").trim().slice(0, 5000), files = fids(form);
+        const note = String(form.get("note") ?? "").trim().slice(0, 5000), files = fids(form), first = form.get("first") === "1";
         if (choice === undefined || (!choice && !note && !files.length)) return show({ error: "Pick an answer or write one first." }, 400);
         const at = Math.max(0, (await board.waiting()).findIndex((i) => i.id === item.id));
         const done = form.get("from") === "all" ? toList(form, "sent") : go(`/?sent=${item.id}&at=${at}`);
-        if (item.answer && item.answer.choice === choice && item.answer.note === note && String((item.answer.files ?? []).map((f) => f.id)) === String(files)) return done; // a double tap
-        const res = await board.answer(item.id, Number(form.get("version")), choice, note, form.get("spoken") === "1", files);
+        if (item.answer && item.answer.choice === choice && item.answer.note === note && Boolean(item.answer.first) === first && String((item.answer.files ?? []).map((f) => f.id)) === String(files)) return done; // a double tap
+        const res = await board.answer(item.id, Number(form.get("version")), choice, note, form.get("spoken") === "1", files, first);
         if (res.error === "missing") return show({ error: "A file did not arrive, so nothing was sent. Add it again.", note }, 409);
         if (res.error) return show({ error: "This changed while you had it open, so nothing was sent. Read it again, then answer.", note }, 409);
         return done;

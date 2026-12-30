@@ -171,6 +171,17 @@ session is the id of a task on your board.
 - Claude is told that pushes, deploys, sent mail and deletes need your typed yes.
 - Never put secrets or customer data on the board. The command blocks common key formats, and nothing catches everything.
 
+## Do this first
+
+- The button with the arrow to a line, left of Send, sends a message or an answer to be done first. So do Cmd+Shift+Enter and
+  Ctrl+Shift+Enter. It also works without scripts.
+- The assistant takes those messages before all others, the newest on top, and the rest right after. What it is doing now goes on.
+- A task you answer or write about this way says "Goes first" and sits on top of its group, until a session changes it, it is done,
+  or you press "Goes first" on its page. A session that waits with `review wait` gets `"first": true` and takes that answer first.
+- "Do this first" on an open task sends the assistant one message about it.
+- It is about order only. It is never your yes to a push, deploy, sent mail or delete.
+- Updating by hand: update the board and the laptop together, as `setup.py` does.
+
 ## Files you send
 
 - They are kept on your board, behind your sign-in, for 30 days and up to 250 MB in all (the oldest go first). After that the message says
@@ -273,6 +284,7 @@ its answer, and `test/lanes.py` that Tasks opens with something on the screen, a
 `test/toast.py` checks that nothing on the page moves for the note with Undo, and that it stays away once put away, and
 `test/answers.py` that a question shows every answer and the box for own words. `test/plan.py` tries a question with a plan:
 what `review ask` refuses, the short and the full page, and the switch.
+`test/first.py` tries Enter in the answer box and everything sent to be done first.
 `test/learn_page.py` tries the Auto learning page, the line in Chat and what is refused; `test/learn_agent.py` the checks on the laptop, and
 `test/learn_round.py` whole rounds with a stand-in assistant.
 `test/updates.py` tries looking for a new version and putting it in, on made-up repositories, and `test/version_page.py` the Version page

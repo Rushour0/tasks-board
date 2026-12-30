@@ -103,6 +103,7 @@ if (chatting) {
     n.dataset.cid = m.cid;
     if (m.about) { const a = make("a", "ref", m.title); a.setAttribute("href", "/t/" + m.about); n.append(a); }
     if (m.quote) n.append(reply.draw(m.quote));
+    if (m.first) n.append(make("span", "ref", clone(".first .i"), "First"));
     if (m.spoken) n.append(make("span", "ref", clone(".mic .i"), "Spoken"));
     if (m.files) n.append(files.drawFiles(m.files, !m.text));
     m.text.split("\n").forEach((t, k) => n.append(...(k ? [document.createElement("br")] : []), ...(t ? [t] : [])));
@@ -162,7 +163,7 @@ if (chatting) {
     e.preventDefault();
     const typed = !talk.elements.spoken.value;
     if (tray.busy && !(await ready())) return;
-    if (!take(reply.take)) return;
+    if (!take(reply.take, e.submitter?.name === "first")) return;
     out.go(true);
     draw();
     down();
@@ -195,9 +196,17 @@ if (document.querySelector("[data-going]")) {
   };
   setTimeout(again, 3000);
 }
-// A computer keyboard sends with Enter; a phone's Enter makes a new line.
+// A computer keyboard sends with Enter, in a message box and in an answer box; a phone's Enter makes a new line.
+// Cmd or Ctrl with Shift and Enter sends it to be done first.
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target.matches(".talk textarea") && matchMedia("(pointer:fine)").matches) { e.preventDefault(); e.target.form.requestSubmit(); }
+  const box = e.target;
+  if (e.key !== "Enter" || e.isComposing || !box.matches(".talk textarea, .answer textarea")) return;
+  const first = e.shiftKey && (e.metaKey || e.ctrlKey);
+  if (!first && (e.shiftKey || !matchMedia("(pointer:fine)").matches)) return;
+  e.preventDefault();
+  // Once for a held key, and never an empty box. The box's own Send button is the one pressed: never a suggested answer.
+  const send = box.form.querySelector(first ? ".first" : ".send");
+  if (!e.repeat && !box.readOnly && !send.disabled && (box.value.trim() || box.form.matches(".with"))) box.form.requestSubmit(send);
 });
 
 // Short or full: both are on the page already, so a press only marks which one shows and tells the board for next time.

@@ -8,6 +8,7 @@ HERE = Path(__file__).resolve().parent.parent
 seen, replies, drops, opened, fails = [], [], [0], [0], 0
 extra = []  # more messages, once the first turn is over
 answers, claims, lose = {}, [], [0]  # id -> {session, age, taken}; every claim asked for; claims whose reply gets lost
+posted = []  # every reply as it was sent
 
 
 class Board(BaseHTTPRequestHandler):
@@ -29,7 +30,7 @@ class Board(BaseHTTPRequestHandler):
         if self.dropped(): return
         seen.append((time.time(), "poll"))
         if self.path == "/api/answers":
-            return self.answer([{"id": i, "session": a["session"], "age": a["age"]} for i, a in answers.items() if not a.get("taken")])
+            return self.answer([{"id": i, "session": a["session"], "age": a["age"], **({"first": True} if a.get("first") else {})} for i, a in answers.items() if not a.get("taken")])
         self.answer([m for m in ([{"id": 1, "text": "hi", "about": None}] if ask[0] else []) + extra if m["id"] > int(self.path.split("after=")[1].split("&")[0])])
     def do_PUT(self):  # the copy of the learned rules: without this the server would close the connection
         self.rfile.read(int(self.headers["Content-Length"])); self.answer({"ok": True})
@@ -42,10 +43,10 @@ class Board(BaseHTTPRequestHandler):
                 self.send_response(409); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b"{}"); return
             a["taken"] = d["by"]
             if lose[0]: lose[0] -= 1; drops[0] = 1; self.dropped(); return
-            return self.answer({"id": d["id"], "title": "Pick a colour", "session": a["session"], "options": ["Green", "Blue"], "answer": {"choice": "Green", "note": "push it", **({"spoken": True} if d["id"] == "young" else {})}})
+            return self.answer({"id": d["id"], "title": "Pick a colour", "session": a["session"], "options": ["Green", "Blue"], "answer": {"choice": "Green", "note": "push it", **({"spoken": True} if d["id"] == "young" else {}), **({"first": True} if a.get("first") else {})}})
         if self.path == "/api/sessions": return self.answer({"ok": True})
         seen.append((time.time(), d.get("busy") or "reply"))
-        if self.path == "/api/messages": replies.append(d["text"])
+        if self.path == "/api/messages": replies.append(d["text"]); posted.append(d)
         self.answer({"ok": True})
 
 
@@ -158,6 +159,44 @@ try:
     conf.chmod(0o755); p = start_agent(); until(lambda: len(replies) > r); p.kill(); p.wait(); p = start_agent(); time.sleep(3)
     check("and it is said once when it can", len(replies) == r + 1 and "Pick a size" in replies[r], replies[r:])
     p.kill(); p.wait(); check("without a setting it is on the usual account", (home / "account").read_text().startswith("usual "))
+
+    # ---- sent first ----
+    state = lambda: json.loads((conf / "agent.json").read_text())
+    idle = lambda: until(lambda: state()["working"] is False)
+    say = lambda i, text, **k: {"id": i, "text": text, "about": None, "spoken": False, **k}
+    for a in answers.values(): a["taken"] = "gone"
+    n, was = len(prompts()), state()["last"]
+    extra += [say(20, "older one"), say(21, "urgent one", first=True), say(22, "older two"), say(23, "urgent two", first=True)]
+    (home / "slow").write_text("6"); p = start_agent()
+    check("those sent first make the first turn", until(lambda: len(prompts()) == n + 1))
+    t = prompts()[-1]
+    check("alone, the newest on top", "urgent one" in t and "older" not in t and t.index("urgent two") < t.index("urgent one"), t)
+    check("told that it goes before other work, and is no yes", 'Do this first: finish the step you are on, then this, then go back' in t and "no yes to a push, deploy, sent mail or delete" in t, t)
+    check("the older ones are kept as open", (state()["last"], state()["ahead"]) == (was, [21, 23]), state())
+    r = len(replies); p.kill(); p.wait(); (home / "slow").write_text("1"); p = start_agent()  # a restart in the middle of it
+    check("after a restart the older ones follow, in their order", until(lambda: len(prompts()) == n + 2) and prompts()[-1] == "older one\n\nolder two", prompts()[n + 1:])
+    idle(); until(lambda: len(replies) >= r + 2); time.sleep(3)
+    check("none is lost and none comes twice", len(prompts()) == n + 2 and (state()["last"], state()["ahead"]) == (23, []), (prompts()[n:], state()))
+    a, b = posted[r], posted[r + 1]
+    check("the board is told what is still open and what was answered ahead", (a["upto"], a["ahead"], b["upto"], b["ahead"]) == (was, [21, 23], 23, []), (a, b))
+    p.kill(); p.wait(); n = len(prompts())
+    answers["plain"] = {"session": "Tasks chat", "age": 0}; answers["urgent"] = {"session": "Tasks chat", "age": 0, "first": True}
+    extra += [say(24, "an ordinary message")]; k = len(claims); p = start_agent()
+    check("an answer sent first is taken before the other answers and before ordinary messages", until(lambda: len(prompts()) == n + 3) and claims[k] == "urgent"
+          and "An answer tapped" in prompts()[n] and "Do this first" in prompts()[n] and prompts()[n + 1] == "an ordinary message" and "Do this first" not in prompts()[n + 2], (claims[k:], prompts()[n:]))
+    idle(); p.kill(); p.wait()
+    sys.path.insert(0, str(HERE / "agent")); sys.dont_write_bytecode = True
+    os.environ.update(HOME=str(home), AGENT_STATE=str(home / "none.json"))
+    import agent
+    s = {"last": 0}
+    window = [say(i, f"m{i}") for i in range(1, 21)] + [say(30, "far", first=True, beyond=True)]
+    batch = agent.turn_of(window, s); agent.mark_taken(window, batch, s)
+    check("one sent first from behind a long queue leaves nothing out", [m["id"] for m in batch] == [30] and (s["last"], s["ahead"]) == (0, [30]), (batch, s))
+    batch = agent.turn_of(window[:20], s); agent.mark_taken(window[:20], batch, s)
+    check("then the queue", [m["id"] for m in batch] == list(range(1, 21)) and (s["last"], s["ahead"]) == (20, [30]), s)
+    later = [say(i, f"m{i}") for i in range(21, 30)] + [say(30, "far", first=True)]
+    batch = agent.turn_of(later, s); agent.mark_taken(later, batch, s)
+    check("and the rest, without the one already answered", [m["id"] for m in batch] == list(range(21, 30)) and (s["last"], s["ahead"]) == (30, []), (batch, s))
 finally:
     p.terminate()
 # Another Claude account for the assistant, and back: on a copy of the code inside the test's home, as it is for a person.

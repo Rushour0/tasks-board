@@ -41,7 +41,7 @@ with sync_playwright() as p:
         for w, h, scheme in ((1280, 800, "dark"), (1280, 800, "light"), (760, 700, "dark")):
             g = page(w, h, scheme); name = f"{w} {scheme}"
             g.goto(BASE + "/t/a"); g.wait_for_timeout(300); g.wait_for_timeout(50)
-            check(f"{name}: a screen reader hears every key of a question", heard(g) == sorted(["Escape", "1", "2", "/", "U", "V", "H", "E", "C"]) and g.get_by_role("button", name="Blue", exact=True).count() == 1, heard(g))
+            check(f"{name}: a screen reader hears every key of a question", heard(g) == sorted(["Escape", "1", "2", "/", "U", "V", "H", "T E", "C", "Meta+Shift+Enter Control+Shift+Enter"]) and g.get_by_role("button", name="Blue", exact=True).count() == 1, heard(g))
             o = g.evaluate("[...document.querySelectorAll('form.answer .opt')].map((e) => { const s = getComputedStyle(e); return [s.paddingLeft, s.paddingRight]; })"); check(f"{name}: an answer keeps no room for a key", o and all(l == r for l, r in o), o)
             c, m = g.locator(".own .clip").bounding_box(), g.locator(".own .mic").bounding_box(); check(f"{name}: the file and voice buttons are as wide as on a phone", c["width"] <= 48 and m["width"] <= 54, (c, m))
             for path in ("/", "/t/a", "/t/t1", "/all", "/chat", "/usage"):

@@ -166,7 +166,7 @@ export function tray(form, say, held, after, signal) {
   const row = form.querySelector(".tray"), clip = form.querySelector(".clip"), pick = form.querySelector(".pick-file"), box = form.elements.text ?? form.elements.note;
   // The same key as voice.js, so files stay with their own task.
   const key = box.name === "note" ? new URL(form.action).pathname : form.elements.about?.value ?? "";
-  const must = box.required;
+  const must = box.required, asks = box.placeholder;
   let items = [], queue = Promise.resolve(), busy = 0, refused = 0, stamp = 0;
   const next = () => (stamp = Math.max(Date.now(), stamp + 1));
   const plus = make("button", { type: "button", class: "plus", "aria-label": "Add a picture or file" });
@@ -175,6 +175,8 @@ export function tray(form, say, held, after, signal) {
     form.classList.toggle("with", !!items.length);
     box.required = must && !items.length;
     row.hidden = !items.length;
+    // With files on it, a phone's box is too narrow for a long hint beside its three buttons.
+    if (!form.querySelector(".live")) box.placeholder = items.length && matchMedia("(max-width:599px)").matches ? "Add words" : asks;
     const want = items.length ? [...items.map((i) => i.node), ...(items.length < MOST ? [plus] : [])] : [];
     [...row.children].forEach((n) => want.includes(n) || n.remove());
     want.forEach((n, k) => row.children[k] === n || row.insertBefore(n, row.children[k] ?? null)); // a video that only stays is not loaded again

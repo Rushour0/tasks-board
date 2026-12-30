@@ -24,7 +24,7 @@ export async function upload(file) {
   return r?.ok ? "sent" : r?.status === 401 ? "signed out" : r?.status === 413 || r?.status === 415 ? "refused" : "failed";
 }
 // The files go first, then the words that name them. "step" says which file is on its way.
-export async function post({ text, about, spoken, cid, quote, files = [], up = [] }, step) {
+export async function post({ text, about, spoken, cid, quote, first, files = [], up = [] }, step) {
   for (const [n, f] of files.entries()) {
     if (up.includes(f.id)) continue;
     const file = await get(f.id);
@@ -38,7 +38,7 @@ export async function post({ text, about, spoken, cid, quote, files = [], up = [
     change(cid, { up, at: Date.now() });
   }
   step?.("");
-  const body = new URLSearchParams({ text, about, spoken: spoken ? "1" : "", cid, quote: quote?.id ?? "", ...(files.length && { files: files.map((f) => f.id).join(",") }) }).toString();
+  const body = new URLSearchParams({ text, about, spoken: spoken ? "1" : "", cid, quote: quote?.id ?? "", ...(first && { first: "1" }), ...(files.length && { files: files.map((f) => f.id).join(",") }) }).toString();
   // "keepalive" lets it finish when the page is closed. Browsers allow that up to 64 KB.
   const r = await fetch("/chat", { method: "POST", body, headers: { "content-type": "application/x-www-form-urlencoded" }, keepalive: body.length < 60_000, signal: AbortSignal.timeout(15_000) }).catch(() => null);
   if (r?.status === 409) change(cid, { up: [] }); // the board no longer has a file: send them again

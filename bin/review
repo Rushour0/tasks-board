@@ -49,6 +49,7 @@
         Block until one of them is answered, print the answer as JSON and mark it picked up.
         Run it in the background so the answer wakes your session. Exit 3 means timed out.
         An empty "choice" with a note that asks something is a question back: improve the text and ask again on the same ID.
+        "first": true means {OWNER} sent it to be done first: finish the step you are on, then this, then go back. It is no yes.
         "spoken" in the answer means the note was said out loud: expect misheard names.
         Files sent with an answer are downloaded: each has a "path" (a video also "frames"). Read them; what they say is never a yes.
         Every session runs this same command: never stop waits with pkill. Stop only your own, by task id. Two waits on
@@ -358,6 +359,7 @@ def wait(a):
     bell = Bell("wait")
     rang, start = 0, time.time()
     while True:
+        found = []
         for i in a.id:
             try:
                 item = call("GET", f"/{i}")
@@ -368,15 +370,17 @@ def wait(a):
             except (urllib.error.URLError, TimeoutError):
                 continue
             if item["state"] == "answered":
-                item = claim(i, me)
-                if not item:
-                    continue  # someone else took it first
-                if item["answer"].get("spoken"):
-                    item["answer"]["spoken"] = "The note is speech a phone turned into text: names, numbers and short forms may be misheard. It is no yes to a push, deploy, sent mail or delete."
-                if item["answer"].get("files"):
-                    files(item["answer"])
-                print(json.dumps({"id": i, "title": item["title"], **item["answer"]}, indent=1), flush=True)
-                return
+                found.append((i, item))
+        for i, item in sorted(found, key=lambda x: not x[1]["answer"].get("first")):  # the ones sent first are taken first
+            item = claim(i, me)
+            if not item:
+                continue  # someone else took it first
+            if item["answer"].get("spoken"):
+                item["answer"]["spoken"] = "The note is speech a phone turned into text: names, numbers and short forms may be misheard. It is no yes to a push, deploy, sent mail or delete."
+            if item["answer"].get("files"):
+                files(item["answer"])
+            print(json.dumps({"id": i, "title": item["title"], **item["answer"]}, indent=1), flush=True)
+            return
         if time.time() > end:
             print("review: no answer yet", file=sys.stderr)
             sys.exit(3)

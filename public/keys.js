@@ -1,7 +1,7 @@
 // The keyboard: single keys for what a tap does, and focus that stays on its row when the board redraws. Pages work without this file.
 // It listens on the window, so every other key handler on the page has had its turn: one that used a key says so (defaultPrevented).
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
-const PAGES = { h: ["/", "Home"], e: ["/all", "Tasks"], c: ["/chat", "Chat"] };
+const PAGES = [[["h"], "/", "Home"], [["t", "e"], "/all", "Tasks"], [["c"], "/chat", "Chat"]];
 const MOVES = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }, SIDES = { ArrowRight: 1, ArrowLeft: -1 };
 
 const CHOICE = "input[type=radio], input[type=checkbox]"; // takes arrows, never letters
@@ -36,7 +36,8 @@ function keyList() {
   add(["/"], $("form.talk textarea") ? "Write a message" : own("textarea") ? "Write your own answer" : "Go to Chat");
   if (voice()) add(["v"], "Speak, and stop");
   if (upload()) add(["u"], "Add a picture or file");
-  for (const [key, [path, name]] of Object.entries(PAGES)) if (here !== path) add([key], name);
+  if (own("textarea")) add([/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘⇧Enter" : "Ctrl+Shift+Enter"], "Send, do this first");
+  for (const [keys, path, name] of PAGES) if (here !== path) add(keys, name);
   if ($("nav a.back") || up()) add(["Esc"], "Close, or go back"); else if ($(".toast")) add(["Esc"], "Close");
   add(["?"], "This list");
   return out;
@@ -83,7 +84,8 @@ function press(e) {
     return box ? box.focus() : location.assign("/chat");
   }
   if (key === "v" || key === "u") { const on = key === "v" ? voice() : upload(); if (on) { e.preventDefault(); on.click(); } return; }
-  if (PAGES[key]) { if (location.pathname !== PAGES[key][0]) location.assign(PAGES[key][0]); return; }
+  const to = PAGES.find(([keys]) => keys.includes(key))?.[1];
+  if (to) { if (location.pathname !== to) location.assign(to); return; }
   if (/^[1-6]$/.test(key)) {
     const button = answers()[key - 1];
     // A question that opened by itself holds its answers for a moment (see .hold in pages.js). A key waits like a finger.
@@ -127,11 +129,11 @@ function tell() {
   const on = (e, name) => e?.setAttribute("aria-keyshortcuts", name);
   answers().forEach((b, n) => on(b, String(n + 1)));
   on($(".tabbar a[href='/']"), "H");
-  on($("nav a[href='/all']:not(.back)"), "E");
+  on($("nav a[href='/all']:not(.back)"), "T E");
   on($(".tabbar a[href='/chat']"), "C");
   on($("nav a.go"), "C");
   on($("nav a.back"), "Escape");
-  on(own("textarea"), "/"); on(own(".mic"), "V"); on(own(".clip"), "U");
+  on(own("textarea"), "/"); on(own(".mic"), "V"); on(own(".clip"), "U"); on(own(".first"), "Meta+Shift+Enter Control+Shift+Enter");
 }
 if (matchMedia("(hover: hover) and (pointer: fine)").matches) tell();
 

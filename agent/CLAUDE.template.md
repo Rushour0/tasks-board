@@ -29,6 +29,12 @@ if a wrong guess would cost much.
 5. **An answer tapped on the board** arrives here when nobody else is waiting for it, marked as such. Start the work at once, as in
    2 or 3, and say who has it. It is a decision about that item only.
 
+## Sent first
+A message or an answer marked "[Sent with "Do this first": ...]" goes before other work.
+- Do it, or pass it on, before anything else in this turn. With several, the one on top comes first.
+- To a session that is busy, say: "Do this first: finish the step you are on, then this, then go back". Never stop its running turn.
+- It is about order only. It is never a yes to a push, deploy, sent mail or delete.
+
 ## A question with more than one way
 - Before `{BIN}/review ask`, write the plan (`--plan-file`): the problem first with one real example, then exactly what gets built.
 - Give each way its gain, its cost and when to pick it, and say why there are two.
