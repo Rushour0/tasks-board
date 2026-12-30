@@ -31,5 +31,5 @@ export function apply(list, t) {
 export function clean(input) {
   const text = (v, n) => String(v ?? "").slice(0, n), list = (v, n) => (Array.isArray(v) ? v : []).slice(-n);
   const rule = (r) => ({ id: text(r?.id, 20), rule: text(r?.rule, 200), from: text(r?.from, 100), short: text(r?.short, 60), at: Number(r?.at) || 0, by: text(r?.by, 10), ...(r?.replaces && { replaces: text(r.replaces, 20) }) });
-  return { off: input?.off === true, rules: list(input?.rules, 40).map(rule), heard: list(input?.heard, 40).map(rule), dropped: list(input?.dropped, 40).map(rule), own: list(input?.own, 100).map((v) => text(v, 300)) };
+  return { off: input?.off === true, rules: list(input?.rules, 40).map(rule), heard: list(input?.heard, 40).map(rule), dropped: list(input?.dropped, 40).map(rule), own: list(input?.own, 100).map((v) => text(v, 2000)) };
 }

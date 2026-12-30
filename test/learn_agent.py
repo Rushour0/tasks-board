@@ -133,12 +133,12 @@ check("kept, it does", rules(r) == ["Answer in one line."] and r.load()["rules"]
 
 # --- the file
 r = fresh()
-(r.conf / "assistant.md").write_text("## Mine\n- Times always say **which** time zone.\nA sentence.\n- Push nothing on Sundays.\n")
+(r.conf / "assistant.md").write_text("## Mine\n- Times always say **which** time zone.\nA sentence.\n- Push nothing on Sundays,\n  and say `why`.\n  - Not even small things.\n\nA note.\n")
 before = (r.conf / "assistant.md").read_bytes()
 one(r, "Keep pages short."); first = r.file.read_bytes(); one(r, "Show pictures first.")
 mode = lambda f: stat.S_IMODE(os.stat(r.conf / f).st_mode)
 check("the file is private, and the version before it is kept", mode("learned.json") == 0o600 and mode("learned.before.json") == 0o600 and (r.conf / "learned.before.json").read_bytes() == first, (mode("learned.json"), os.listdir(r.conf)))
-check("assistant.md is never written, and its list lines are shown as text", (r.conf / "assistant.md").read_bytes() == before and r.view()["own"] == ["Times always say which time zone.", "Push nothing on Sundays."], r.view()["own"])
+check("assistant.md is never written, and its list lines are shown as text", (r.conf / "assistant.md").read_bytes() == before and r.view()["own"] == ["Times always say which time zone.", "Push nothing on Sundays, and say why. - Not even small things."], r.view()["own"])
 r.file.write_text("{broken")
 text, noted = one(r, "Keep it calm.")
 check("a broken file is not saved over, and the mark still comes out", text == "Done." and noted is None and r.file.read_text() == "{broken" and "learning failed: JSONDecodeError" in said, said)
