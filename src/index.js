@@ -1,10 +1,29 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge, peekFragment, replying, nudgeWords, reviewOf, learnedPage } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge, peekFragment, replying, nudgeWords, reviewOf, learnedPage, versionPage } from "./pages.js";
 import { parseReview, applied, wordsOf, ticketNote } from "./review.js";
 import { wall as wallIn, fromWall as fromWallIn, age, dateWords, dayKey, dueAt, keepOff, stillGood, backFrom, morningOf, slot, nextMorning } from "./days.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 import { check as checkRule, apply as applyTap, clean as cleanRules, EMPTY } from "./learn.js";
+import pkg from "../package.json"; // the one place the version is written
 
+const VERSION = pkg.version;
+const PRESS = 600_000; // an older press of Update is dropped, here and on the laptop
+const newer = (a, b) => { const [x, y] = [a, b].map((v) => v.split(".").map(Number)); return x.reduce((d, n, k) => d || n - y[k], 0) > 0; };
+// What the laptop says about versions, cut to size: nothing else is kept.
+const NUMBER = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
+const number = (v) => (NUMBER.test(v) ? v : "");
+const line = (v, n) => String(v ?? "").slice(0, n);
+const linesOf = (v, n, long = 160) => (Array.isArray(v) ? v : []).slice(0, n).map((x) => line(x, long));
+const offered = (o) => (number(o?.version) && /^[0-9a-f]{40,64}$/.test(o.commit) ? { version: o.version, commit: o.commit, notes: linesOf(o.notes, 6), changes: linesOf(o.changes, 20) } : null);
+const blockedBy = (b) => (["changed", "setup"].includes(b?.why) ? { why: b.why, files: linesOf(b.files, 5, 200), line: line(b.line, 300) } : null);
+function stateOf(x) {
+  if (!x || !number(x.to) || !number(x.from)) return null;
+  const at = { to: x.to, from: x.from };
+  if (Number.isInteger(x.step) && x.step > 0 && x.step < 10) return { ...at, step: x.step };
+  if (x.stuck) return { ...at, stuck: line(x.stuck, 200), lines: linesOf(x.lines, 8, 300) };
+  if (x.back) return { ...at, back: line(x.back, 200) };
+  return x.refused ? { ...at, refused: line(x.refused, 300) } : null;
+}
 const device = (agent) => (/iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer");
 const waitingIn = (list) => list.filter((i) => i.state === "review" && !(i.later > Date.now())).sort((a, b) => a.created - b.created);
 const ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -148,13 +167,13 @@ export class Board extends DurableObject {
   aliveAt(machine, busy = "") {
     if (!machine) return;
     const old = this.sql.exec("SELECT * FROM alive WHERE machine = ?", machine).toArray()[0], now = Date.now();
-    if (!old || old.busy !== busy || now - old.at > 45_000) this.sql.exec("INSERT OR REPLACE INTO alive (machine, at, busy) VALUES (?, ?, ?)", machine, now, busy);
+    if (!old || old.busy !== busy || now - old.at > (Number(this.env.AWAY_MS) || 90_000) / 2) this.sql.exec("INSERT OR REPLACE INTO alive (machine, at, busy) VALUES (?, ?, ?)", machine, now, busy);
   }
   // Is a laptop there? A new board gives the first one a moment to call.
   awake() {
     let { at } = this.sql.exec("SELECT max(at) AS at FROM alive").one();
     if (at == null && !(at = Number(this.meta("since", 0)))) this.sql.exec("INSERT INTO meta (k, v) VALUES ('since', ?)", at = Date.now());
-    return Date.now() - Math.max(at, this.socketAt()) < 90_000;
+    return Date.now() - Math.max(at, this.socketAt()) < (Number(this.env.AWAY_MS) || 90_000); // shorter only in tests
   }
   busyNow() { return (this.busy ??= this.sql.exec("SELECT busy FROM alive ORDER BY at DESC LIMIT 1").toArray()[0]?.busy ?? ""); }
   // Every task as it is in storage, read once and then kept in memory. Open pages ask for the whole list every few seconds, and the
@@ -330,16 +349,58 @@ export class Board extends DurableObject {
       }
     });
   }
+  // Versions. The laptop says what it has, what is newer and how an install goes; a press of Update waits here for its next poll.
+  version() { return (this.ver ??= JSON.parse(this.meta("version", "{}"))); }
+  setVersion(v) { this.ver = JSON.parse(JSON.stringify(v)); this.setMeta("version", JSON.stringify(v)); }
+  putVersion(input) {
+    const old = this.version(), v = { ...old };
+    if ("have" in input) Object.assign(v, { have: number(input.have), checked: Date.now() });
+    if ("off" in input) v.off = input.off === true;
+    if ("new" in input) v.new = offered(input.new);
+    if ("blocked" in input) v.blocked = blockedBy(input.blocked);
+    if ("state" in input) { const s = stateOf(input.state); v.state = s && { ...s, at: Date.now() }; delete v.press; }
+    if (v.state && !v.state.step && v.state.to === input.have) delete v.state; // put in by hand meanwhile
+    this.setVersion(v);
+    if (JSON.stringify({ ...old, checked: 0 }) !== JSON.stringify({ ...v, checked: 0 })) this.ring("page");
+  }
+  versionGet() { const v = this.version(); return { board: VERSION, have: v.have ?? "", ago: v.checked ? Date.now() - v.checked : null }; }
+  pressed() {
+    const p = this.version().press, age = p && Date.now() - p.at;
+    return p && age < (Number(this.env.PRESS_MS) || PRESS) ? { id: p.at, age, version: p.version, commit: p.commit } : null;
+  }
+  versionView() {
+    const v = this.version(), now = Date.now(), have = v.have || VERSION, s = v.state;
+    const offer = v.new && newer(v.new.version, have) ? v.new : null;
+    // An install that stops reporting is not shown as running for ever: one step takes 15 minutes at most.
+    // A failed one gives way to a version that is newer still.
+    const state = s && now - s.at < (s.step ? 20 * 60_000 : 7 * DAY) && !(s.back && offer && offer.version !== s.to) ? s : null;
+    return { version: VERSION, have, offer, state, pressed: this.pressed(), blocked: v.blocked, off: v.off === true, hidden: v.hidden === offer?.version, awake: offer ? this.awake() : false };
+  }
+  // "Update", with the version and commit the page showed. Returns why it was not taken, or "".
+  pressVersion(version, commit) {
+    const view = this.versionView();
+    if (view.pressed || view.state?.step) return ""; // a double tap
+    if (view.offer?.version !== version || view.offer.commit !== commit || view.blocked) return "This changed while you had it open. Nothing was done.";
+    if (!view.awake) return "Your laptop is offline. Nothing was done.";
+    this.setVersion({ ...this.version(), press: { version, commit, at: Date.now() }, state: null });
+    this.ring("page", "agent");
+    return "";
+  }
+  notNow(version) { if (number(version)) { this.setVersion({ ...this.version(), hidden: version }); this.ring("page"); } }
+  askClaude() {
+    const s = this.versionView().state, why = s?.back ?? s?.stuck;
+    if (why) this.say("you", `Version ${s.to} did not install. Look at why and tell me.\nThe reason given: ${why}`);
+  }
   // The laptop asks this every few seconds, which also tells us it is awake. Kept in memory: no storage used.
-  inbox(after, machine, learn = false) {
+  inbox(after, machine, learn = false, update = false) {
     this.here = machine || this.here;
     this.aliveAt(machine, this.busyNow());
     this.prune();
     const messages = this.sql.exec("SELECT id, text, about, id IN (SELECT message FROM spoken) AS spoken FROM messages WHERE id > ? AND who = 'you' ORDER BY id LIMIT 20", after).toArray()
       .map((m) => ({ ...m, q: this.quoteOf(m.id), files: this.filesOf(m.id) }))
       .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, files: m.files, quote: m.q && { who: m.q.who, text: m.q.text.slice(0, 6000), spoken: m.q.spoken === 1, files: m.q.files }, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
-    const taps = learn ? this.taps() : []; // in the same answer, so learning costs no request of its own
-    return taps.length ? { messages, taps } : messages;
+    const taps = learn ? this.taps() : [], press = update ? this.pressed() : null; // in the same answer, so neither costs a request of its own
+    return taps.length || press ? { messages, taps, ...(press && { update: press }) } : messages;
   }
   // Auto learning. The laptop's file is the master; this is its last copy, with what was tapped since on top.
   learnedView() { return JSON.parse(this.meta("taps", "[]")).reduce(applyTap, JSON.parse(this.meta("learned", "null")) ?? EMPTY); }
@@ -810,7 +871,7 @@ const placeOf = (params) => {
   return at && at <= of ? { at, of } : null;
 };
 const query = (more) => { const q = String(new URLSearchParams(more)); return q && "?" + q; };
-const safeNext = (p) => (/^\/(all|chat|learned|t\/[a-z0-9-]+)?$/.test(p ?? "") ? p : "/");
+const safeNext = (p) => (/^\/(all|chat|learned|version|t\/[a-z0-9-]+)?$/.test(p ?? "") ? p : "/");
 
 // iPhones play a video only if the server answers byte ranges.
 async function sendFile(request, board, item, name, more = {}) {
@@ -908,7 +969,18 @@ async function api(request, env, ctx, board, parts) {
   if (!(await same(bearer, env.PUBLISH_KEY))) return json({ error: "bad key" }, 401);
   const [, , id, sub, name] = parts;
   const query = new URL(request.url).searchParams;
-  if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(query.get("after")) || 0, MACHINE.exec(query.get("machine") ?? "")?.[0], query.get("learn") === "1"));
+  if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(query.get("after")) || 0, MACHINE.exec(query.get("machine") ?? "")?.[0], query.get("learn") === "1", query.get("update") === "1"));
+  if (parts[1] === "version" && parts.length === 2) {
+    if (request.method === "GET") return json(await board.versionGet());
+    if (request.method !== "PUT") return json({ error: "method" }, 405);
+    const text = await request.text();
+    if (text.length > 20_000) return json({ error: "too long" }, 413);
+    let input;
+    try { input = JSON.parse(text); } catch {}
+    if (!input || typeof input !== "object") return json({ error: "bad json" }, 400);
+    await board.putVersion(input);
+    return json({ ok: true });
+  }
   if (parts[1] === "learned") {
     if (request.method !== "PUT") return json({ error: "method" }, 405);
     const text = await request.text();
@@ -1153,6 +1225,19 @@ async function handle(request, env, ctx) {
       const [open, done, machines, got] = await board.many([["list", 0], ["finished"], ["machines"], ["chat", true]]);
       return html(chatPage({ ...got, yes: open, machines, marks: marks([...open, ...done], machines) }, vapid));
     }
+    if (url.pathname === "/version") {
+      let error = "";
+      if (request.method === "POST") {
+        const form = await request.formData(), what = String(form.get("do") ?? "");
+        if (what === "update") error = await board.pressVersion(String(form.get("version") ?? ""), String(form.get("commit") ?? ""));
+        else if (what === "later") await board.notNow(String(form.get("version") ?? ""));
+        else if (what === "ask") await board.askClaude();
+        else return html("Not found", 404);
+        if (!error) return go(what === "later" ? "/all" : what === "ask" ? "/chat" : "/version");
+      }
+      const [view, all] = await board.many([["versionView"], ["list"]]);
+      return html(versionPage(view, { error, vapid, items: all }), error ? 409 : 200);
+    }
     if (url.pathname === "/learned") {
       let error = "", form = null;
       if (request.method === "POST") {
@@ -1163,7 +1248,7 @@ async function handle(request, env, ctx) {
         if (!error) return go(form.get("from") === "chat" ? "/chat" : "/learned");
       }
       const [view, all] = await board.many([["learnedView"], ["list"]]);
-      return html(learnedPage(view, { error, typed: form, zone: env.TIMEZONE || "UTC", vapid, items: all }), error ? 400 : 200);
+      return html(learnedPage(view, { error, typed: form, zone: env.TIMEZONE || "UTC", vapid, items: all, version: VERSION }), error ? 400 : 200);
     }
     if (url.pathname === "/usage") {
       const [machines, all] = await board.many([["machines"], ["list"]]);
@@ -1171,7 +1256,7 @@ async function handle(request, env, ctx) {
     }
     if (url.pathname === "/checks") {
       const [{ machines, tasks }, all] = await board.many([["checksData"], ["list"]]);
-      return html(checksPage(machines, env.TIMEZONE || "UTC", vapid, new Set(tasks), all));
+      return html(checksPage(machines, env.TIMEZONE || "UTC", vapid, new Set(tasks), all, VERSION));
     }
     if (url.pathname === "/marks") {
       const out = await board.marksLook(url.searchParams.get("seen") ?? "");
@@ -1181,8 +1266,8 @@ async function handle(request, env, ctx) {
     if (url.pathname === "/all") {
       const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "", later = url.searchParams.get("later"); // answered or put off from the sheet
       const replied = ID.test(url.searchParams.get("replied") ?? "") ? url.searchParams.get("replied") : "";
-      const [open, done, machines, sent, got, learned] = await board.many([["list", 0], ["finished"], ["machines"], ["get", sentId], ["get", replied], ["learnedView"]]), put = ID.test(later ?? "") ? open.find((i) => i.id === later && i.back) : null;
-      return html(allPage([...open, ...done], vapid, url.searchParams.get("project"), machines, { midnight: dayAt(0, 0, env), sent: sent ?? put ?? got ?? (url.searchParams.has("posting") ? { posting: true } : null), learned }));
+      const [open, done, machines, sent, got, learned, version] = await board.many([["list", 0], ["finished"], ["machines"], ["get", sentId], ["get", replied], ["learnedView"], ["versionView"]]), put = ID.test(later ?? "") ? open.find((i) => i.id === later && i.back) : null;
+      return html(allPage([...open, ...done], vapid, url.searchParams.get("project"), machines, { midnight: dayAt(0, 0, env), sent: sent ?? put ?? got ?? (url.searchParams.has("posting") ? { posting: true } : null), learned, version }));
     }
     if (url.pathname === "/") {
       const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "";

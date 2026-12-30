@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import checks, learn, replies, sessions, usage
+import checks, learn, replies, sessions, updates, usage
 from board import BASE, BIN, CONF, FILES, H, OWNER, SET, Bell, fetch_files, private
 
 HERE = Path(__file__).resolve().parent
@@ -293,6 +293,9 @@ def main():
     used = usage.Usage(CLAUDE, sessions.homes(), ENV, USAGE, CONF)
     reporter = sessions.Reporter(call, used, checks.Checks(used))
 
+    looker = updates.Looker(HERE.parent, SET.get("updates") is not False)  # "updates": false turns looking for new versions off
+    idle = threading.Lock()  # held by whatever an update must not cut off
+
     def report():  # beside the turns, so a long one does not freeze the list
         while True:
             try:
@@ -301,6 +304,12 @@ def main():
                 pass
             except Exception as e:
                 log("sessions list:", type(e).__name__, e)
+            try:  # the version at the start, then one look a day, over the same connection
+                looker.tick(call)
+            except LOST:
+                pass
+            except Exception as e:
+                log("updates:", type(e).__name__)
             time.sleep(SESSIONS)
 
     threading.Thread(target=report, daemon=True).start()
@@ -308,21 +317,33 @@ def main():
     def daily():  # the missing replies, once a working day; beside the turns too, so Chat keeps answering
         while True:
             try:
-                replies.tick(call, CLAUDE, {**ENV, **ACCOUNT}, str(private(CONF / "replies")), log)
+                if not updates.busy():
+                    with idle:
+                        replies.tick(call, CLAUDE, {**ENV, **ACCOUNT}, str(private(CONF / "replies")), log)
             except Exception as e:
                 log("replies:", type(e).__name__, e)
             time.sleep(60)
 
     threading.Thread(target=daily, daemon=True).start()
     log("ready")
-    quiet, looked, rang, sent = 0, 0, 0, None
+    quiet, looked, rang, sent, updating = 0, 0, 0, None, False
     while True:
-        item = None
+        item, press = None, None
+        if updates.busy() or updating:  # Chat pauses while a new version is put in; the page still sees the laptop
+            updating = updates.busy()
+            try:
+                call("POST", "/api/agent", {"busy": "Updating to a new version" if updating else "", "machine": me})
+            except LOST:
+                pass
+            if updating:
+                time.sleep(EVERY)
+                continue
         try:
-            new = call("GET", f"/api/messages?after={s.get('last', 0)}&machine={me}&learn=1")
-            if isinstance(new, dict):  # something was tapped on the Auto learning page
-                learning(RULES.taps, new["taps"])
-                new = new["messages"]
+            new = call("GET", f"/api/messages?after={s.get('last', 0)}&machine={me}&learn=1&update=1")
+            if isinstance(new, dict):  # something was tapped on the Auto learning or the Version page
+                if new["taps"]:
+                    learning(RULES.taps, new["taps"])
+                press, new = new.get("update"), new["messages"]
             if not new and time.time() - looked >= LOOK:
                 looked = time.time()
                 item = take(s)
@@ -336,6 +357,19 @@ def main():
             time.sleep(min(MOST, EVERY * quiet))
             continue
         sent = publish(sent)
+        if not new and not item and updates.wanted(press, s.get("pressed")) and idle.acquire(blocking=False):
+            try:
+                s["pressed"] = press["id"]
+                save(s)
+                log("update to", press["version"])
+                updates.start(HERE.parent, press["version"], press["commit"])
+                looker.again()
+                updating = True
+            except OSError as e:
+                log("updates:", type(e).__name__)
+            finally:
+                idle.release()
+            continue
         if not new and not item:
             if bell.on:
                 if bell.wait(LOOK if s.get("open") or time.time() < rang else 60):  # an answer can be taken only after its undo time

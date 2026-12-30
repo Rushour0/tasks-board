@@ -9,6 +9,17 @@ on your phone, so you can answer with a tap and the work carries on.
 
 ## What's new
 
+### 1.2.0, 30 Dec 2026: updates
+
+When a newer version is out, Tasks says so in its top row. Its page shows what is new, with one Update button and Not now.
+It never installs by itself. If a step or the last check fails, the version you had comes back.
+
+- **Get it** (older copies, once by hand): `cd ~/tasks-board && git pull && python3 setup.py`. On your own server also `bin/server update`.
+- **What looking sends:** nothing about you or your board. Once a day your laptop asks the repository you cloned for its tags (`git ls-remote`).
+- **Turn it off:** add `"updates": false` to `~/.config/review-board/config.json` and run `python3 setup.py`.
+- **No button?** It needs Chat started by `setup.py` and a copy without changes of your own. The page then shows the line to type.
+  On your own server it also needs `sudo` without a password.
+
 ### 1.1.0, 30 Dec 2026: Auto learning
 
 Tell the Chat assistant "always" or "never", or correct it twice, and it keeps a short rule about tone, length, look or order of work.
@@ -240,6 +251,12 @@ whole conversation again.
 | A section in `~/.claude/CLAUDE.md` | Tells every session how to use the board, and how to save usage if you said yes. |
 | `agent/` (optional) | An always-on assistant behind the Chat box. It answers, passes messages and tapped answers to running sessions, starts new ones, and sends the list of open sessions: names and states, never messages or folder paths. Every 5 minutes it also sends how much is left on each Claude account, in percent, and how your checks are doing. |
 
+## How a version is made
+
+1. The number is `"version"` in `package.json`.
+2. `README.md` gets a "What's new" heading with the same number.
+3. The commit gets the tag `vN.N.N` with a message of its own. Its lines that start with `- ` are shown as what is new (6 at most).
+
 ## Checks
 
 A check is something that pulls information on a loop: a timer inside a Claude session, a job that writes a log, a daily file. The
@@ -364,7 +381,7 @@ your own server. To change it, set `"look"` in the settings to a number of secon
 Run `npm install` once. `python3 test/all.py` runs every test, each on its own empty board, and stops all it started;
 `python3 test/all.py home look` runs only those. To watch one yourself: `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
 `uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py`, `test/hook.py`,
-`test/files_agent.py`, `test/setup.py`, `test/sessions.py`, `test/checks.py`, `test/learn_agent.py` and `test/learn_round.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
+`test/files_agent.py`, `test/updates.py`, `test/setup.py`, `test/sessions.py`, `test/checks.py`, `test/learn_agent.py` and `test/learn_round.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
 port. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
 `test/demo.py` makes the pictures above again.
 
@@ -381,6 +398,8 @@ its answer, and `test/lanes.py` that Tasks opens with something on the screen, a
 `test/answers.py` that a question shows every answer and the box for own words.
 `test/learn_page.py` tries the Auto learning page, the line in Chat and what is refused; `test/learn_agent.py` the checks on the laptop, and
 `test/learn_round.py` whole rounds with a stand-in assistant.
+`test/updates.py` tries looking for a new version and putting it in, on made-up repositories, and `test/version_page.py` the Version page
+(start its board with `--var PRESS_MS:4000 --var AWAY_MS:5000`).
 `test/reads.py` counts the rows each page reads from storage (start its board with `--var COUNT_READS:1`): the free plan stops at 5 million a day.
 `test/budget.py` measures a whole day and fails when it would use a fifth of any free limit. `test/bell.py`, `test/paused.py` and
 `test/move.py` try the bell, a reached limit and a move. `test/server.py` installs the server for real in a Docker container.

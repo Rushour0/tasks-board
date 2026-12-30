@@ -88,6 +88,8 @@ form:not(.with) .own:has(textarea:placeholder-shown) .send,.toss,.live .send,.li
 .answer .mic{background:var(--soft);color:var(--go)}.answer .live .mic{background:var(--do);color:var(--on-do)}.answer .spoken{scroll-margin-bottom:14px}.answer .spoken textarea{max-height:7.4em}
 form .say{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}.answer .say{margin:0}form .say button{min-height:44px;margin:-10px 0;border:0;background:none;color:var(--go);font:600 15px system-ui;cursor:pointer}
 .folds{margin-top:18px}
+.vline{display:inline-flex;align-items:center;gap:6px;min-height:44px;font:600 15px system-ui;color:var(--go);text-decoration:none;white-space:nowrap}.vline .i{width:18px;height:18px}nav a.vline{order:-2;color:var(--go)}.vline.quiet{align-self:flex-start;font-weight:400;color:var(--muted);border:0;background:none;padding:0;cursor:pointer}main>.vline{margin-top:18px}.vline.later-v{font-weight:600}
+.vp ul{margin:8px 0;padding-left:20px}.vp .opt{margin-top:14px}.vp .say{margin:14px 0 0}.vp .q{color:var(--muted);font-size:15px;margin:12px 0 0}.vp .vst{list-style:none;padding:0}.vst li{display:flex;gap:10px;align-items:center;min-height:40px}.vst .i{width:20px;height:20px;color:var(--go)}.vst .w,.vst .w .i{color:var(--muted)}
 details{border-top:1px solid var(--line)}summary{min-height:50px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;color:var(--muted);list-style:none}summary::-webkit-details-marker{display:none}
 summary::after{content:"+";font-size:22px;font-weight:300}details[open]>summary::after{content:"−"}
 .body{padding-bottom:16px;font-size:16px}.body h1,.body h2,.body h3{font-family:inherit;font-weight:650;font-size:17px;line-height:1.3;margin:20px 0 6px;letter-spacing:0}.body a{color:var(--go)}
@@ -311,13 +313,14 @@ const TABS = [["home", "/", "Home"], ["list", "/all", "Tasks"], ["chat", "/chat"
 const needsMark = (n) => `<b id="needs"${n ? "" : " hidden"}>${n}<span class="sr"> need you</span></b>`;
 const tabBar = ({ here, needs, inside = false }) => `<nav class="tabbar" aria-label="Pages">${TABS.map(([k, href, name]) => `<a href="${href}"${href === here ? ` aria-current="${inside ? "true" : "page"}"` : ""}>${icon(k)}<span data-name="${name}">${name}</span>${k === "list" ? needsMark(needs) : ""}</a>`).join("")}</nav>`;
 const needsCount = (items) => items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length;
-const nav = (left, vapid, setup = false, machines = [], checks = "") => {
+const nav = (left, vapid, setup = false, machines = [], checks = "", first = "") => {
   const buttons = `<button id="install" type="button" hidden>Install app</button><button id="bell" type="button" hidden data-key="${esc(vapid)}">${setup ? "Notify me" : "Turn on"}</button>`;
-  return `<nav${left ? "" : ' class="tabbed"'}>${left}<span class="right">${setup ? buttons : ""}</span>${left ? "" : usageLine(machines, true)}${checks}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
+  return `<nav${left ? "" : ' class="tabbed"'}>${first}${left}<span class="right">${setup ? buttons : ""}</span>${left ? "" : usageLine(machines, true)}${checks}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
 };
 const undone = (i) => `<div class="toast" role="status"><span>${esc(i.due?.back ? `Back ${i.due.back}` : i.was.reply.mine ? "Marked as replied" : "Got a reply")}</span><form method="post" action="/t/${i.id}/reply"><button name="do" value="undo">Undo</button></form></div>`;
 const toast = (i) => (i?.was && i.was.v === i.version ? undone(i) : i?.back ? `<div class="toast" role="status"><span>Back ${esc(i.back)}</span><form method="post" action="/t/${i.id}/later"><button name="in" value="now">Undo</button></form></div>` : i?.posting ? `<div class="toast" role="status"><span>Posting</span></div>` : i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
 const ICONS = {
+  up: '<path d="M12 19V6M6 11.5 12 5.5l6 6"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   home: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',
@@ -520,10 +523,10 @@ export function peekFragment(i, evening = true) {
   return `<div class="pk-head">${project(i.project, asking ? " asks" : "") || "<span></span>"}<a href="/t/${i.id}">Open</a></div>
 <div class="pk-body"><h2 id="pk-title">${esc(i.title || i.id)}</h2>${i.answer ? answerCard(i) : ""}${awaited ? replyLine(i) : i.answer || asking ? "" : `<p>${status(i)}</p>`}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${pictures(i, asking)}${deciding ? factsBox(i.facts) : ""}${needsYes(i) || !asking ? "" : i.back ? `<p class="muted">This comes back ${esc(i.back)}.</p>` : answerForm(i, { arrived: true }) + laterFold(i, evening)}${awaited ? replyForm(i) : ""}</div>${foot && `\n<div class="pk-foot">${foot}</div>`}`;
 }
-export function allPage(items, vapid, only, machines = [], { midnight = 0, sent = null, learned = null } = {}) {
+export function allPage(items, vapid, only, machines = [], { midnight = 0, sent = null, learned = null, version = null } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
-  return page("Tasks", nav("", vapid, true, machines, checksLine(machines)) + toast(sent) + `<h1 class="sr">Tasks</h1><div class="calm">${taskList(items, running(items, machines), only, midnight, isOff(machines))}${only ? "" : sessionRows(machines, items) + (learned ? learnedRow(learned) : "")}</div>`, { count: needsCount(items), wide: true, tab: { here: "/all", needs: needsCount(items) } });
+  return page("Tasks", nav("", vapid, true, machines, checksLine(machines), outLine(version)) + toast(sent) + `<h1 class="sr">Tasks</h1><div class="calm">${taskList(items, running(items, machines), only, midnight, isOff(machines))}${only ? "" : sessionRows(machines, items) + (learned ? learnedRow(learned) : "")}</div>`, { count: needsCount(items), wide: true, tab: { here: "/all", needs: needsCount(items) } });
 }
 // The last row of Tasks: the way to what the assistant learned.
 function learnedRow({ off, rules, own }) {
@@ -534,7 +537,7 @@ const REFUSED = { long: "Not kept: one line, 120 characters at most.", content: 
   limit: "Not kept: rules about pushing, deploying, mail, deleting, permissions, keys or limits are not learned. Write that one in assistant.md on your laptop.",
   gone: "That rule has changed since. This is the list now.", off: "Auto learning is off." };
 // What the assistant learned. Every button is a plain form, and a row opens in place without any script.
-export function learnedPage({ off, rules, heard, dropped, own }, { error = "", typed = null, zone = "UTC", vapid = "", items = [] } = {}) {
+export function learnedPage({ off, rules, heard, dropped, own }, { error = "", typed = null, zone = "UTC", vapid = "", items = [], version = "" } = {}) {
   const newest = (list) => list.toSorted((a, b) => b.at - a.at), date = (at) => dateWords(at, zone).replace(/^\w+ /, "");
   const why = (r) => ({ page: "You added it", changed: "You changed it", tidy: "Tidied", kept: "Spoken, you kept it", heard: "Spoken" })[r.by] ?? (r.from ? `You: "${r.from}"` : "You");
   const small = (r) => `<small>${esc(why(r))}, ${date(r.at)}</small>`;
@@ -548,7 +551,43 @@ ${error ? `<p class="error" role="alert">${REFUSED[error] ?? REFUSED.gone}</p>` 
     rules.length ? group("Learned", rules.length, newest(rules).map(rule).join("")) : heard.length ? "" : `<p class="sum">Nothing yet. Correct me in Chat and I remember it.</p>`}${
     own.length ? group("Written by you", own.length, own.map((r) => `<details class="r"><summary><span><p>${esc(r)}</p></span></summary><p class="muted">Change this one in assistant.md on your laptop.</p></details>`).join("")) : ""}${
     dropped.length ? `<div class="folds"><details><summary>Dropped, ${dropped.length}</summary>${newest(dropped).map((r) => `<div class="r"><p>${esc(r.rule)}</p>${form(r.id, `<div class="b">${button("back", "Put back")}</div>`)}</div>`).join("")}</details></div>` : ""}`;
-  return page("Auto learning", `${nav(back("/all"), vapid)}<h1>Auto learning</h1><div class="rules">${lists}</div>`, { count: needsCount(items), tab: { here: "/all", needs: needsCount(items), inside: true } });
+  return page("Auto learning", `${nav(back("/all"), vapid)}<h1>Auto learning</h1><div class="rules">${lists}</div>${versionLine(version)}`, { count: needsCount(items), tab: { here: "/all", needs: needsCount(items), inside: true } });
+}
+// Versions. The quiet way to the page, and the one line on top of Tasks while a newer one is out and was not put away.
+const versionLine = (v) => (v ? `<a class="vline quiet" href="/version">Version ${esc(v)}</a>` : "");
+const outLine = (v) => (v?.offer && !v.hidden ? `<a class="vline" href="/version">${icon("up")}Version ${esc(v.offer.version)} is out</a>` : "");
+const STEPS = (to) => [`Got version ${to}`, "Saved the way back", "Updating the board", "Restarting Chat", "Checking that all works"];
+export function versionPage({ version, have, offer, state, pressed, blocked, off, hidden, awake }, { error = "", vapid = "", items = [] } = {}) {
+  const post = (what, inner, more = "") => `<form method="post" action="/version">${more}<input type="hidden" name="do" value="${what}">${inner}</form>`;
+  const which = offer ? `<input type="hidden" name="version" value="${esc(offer.version)}"><input type="hidden" name="commit" value="${esc(offer.commit)}">` : "";
+  const fold = (words, inner) => `<div class="folds"><details><summary>${words}</summary><div class="body">${inner}</div></details></div>`;
+  const list = (l) => `<ul>${l.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  const typed = (text) => `<div class="copy"><pre><code>${esc(text)}</code></pre></div>`;
+  const ask = post("ask", `<button class="opt">Ask Claude to look at it</button>`);
+  const going = state?.step ? state : pressed ? { to: pressed.version, step: 1 } : null;
+  const can = offer && awake && !blocked;
+  let title = `Version ${version}`, inner;
+  if (going) {
+    title = `Updating to ${going.to}`;
+    inner = `<ul class="vst" data-going>${STEPS(going.to).map((words, k) => { const n = k + 1; return `<li${n > going.step ? ' class="w"' : ""}>${icon(n < going.step ? "tick" : n === going.step ? "working" : "todo")}${esc(words)}<span class="sr">, ${n < going.step ? "done" : n === going.step ? "now" : "to come"}</span></li>`; }).join("")}</ul>
+<p class="q">You can close this page. A popup tells you when it is done.</p><noscript><meta http-equiv="refresh" content="5"></noscript>`;
+  } else if (state?.stuck) {
+    title = `Version ${state.to} did not work`;
+    inner = `<p class="sum">Going back to ${esc(state.from)} did not work either. On your laptop, type these lines:</p>${typed(state.lines.join("\n"))}${ask}${fold("What went wrong", `<p>${esc(state.stuck)}</p>`)}`;
+  } else if (state?.back) {
+    title = `You are back on ${state.from}`;
+    inner = `<p class="sum">Version ${esc(state.to)} did not start on your laptop. Nothing is lost.</p>${can ? post("update", `<button class="opt pick">Try again</button>`, which) : ""}${ask}${fold("What went wrong", `<p>${esc(state.back)}</p>`)}`;
+  } else if (offer) {
+    title = `Version ${offer.version} is out`;
+    const why = blocked && (blocked.why === "changed" ? `Your copy has changes of its own${blocked.files.length ? `: ${blocked.files.join(", ")}` : ""}. So there is no button.` : "Chat on your laptop was not started by setup.py, so there is no button.");
+    inner = `<p class="sum">You have ${esc(have)}.</p>${offer.notes.length ? list(offer.notes) : ""}${state?.refused && !error ? `<p class="error" role="alert">${esc(state.refused)}</p>` : ""}${
+      why ? `<p class="say">${esc(why)} Type this on your laptop:</p>${typed(blocked.line)}` : !awake ? `<p class="say">Your laptop is offline, so there is no button yet. Open this again when it is awake.</p>`
+        : `${post("update", `<button class="opt pick">Update<small>About 2 minutes. Chat pauses for that time.</small></button>`, which)}<p class="q">Your tasks, settings and rules stay as they are. If a check fails, ${esc(have)} comes back by itself.</p>`}${
+      hidden ? "" : post("later", `<button class="vline quiet later-v">Not now</button>`, which)}${offer.changes.length ? fold("What changed in the code", list(offer.changes)) : ""}`;
+  } else {
+    inner = `<p class="sum">${off ? "Looking for new versions is off." : "This is the newest version."}</p>`;
+  }
+  return page("Version", `${nav(back("/all"), vapid)}<h1>${esc(title)}</h1><div class="vp">${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${inner}</div>`, { count: needsCount(items), tab: { here: "/all", needs: needsCount(items), inside: true } });
 }
 // The line under a reply that learned something.
 function notedLine({ id, short, state }) {
@@ -648,7 +687,7 @@ export function checksLine(machines) {
 }
 const sentence = (s) => `${esc(String(s).replace(/[.\s]+$/, ""))}.`;
 // "tasks" holds the ids the board really has, so a link never leads nowhere.
-export function checksPage(machines, zone, vapid, tasks, items = []) {
+export function checksPage(machines, zone, vapid, tasks, items = [], version = "") {
   const now = Date.now(), t = clockIn(zone), all = checksOf(machines, now);
   const when = (at) => { const d = t.day(at); return d === "today" ? t.time(at) : /^(tomorrow|yesterday)$/.test(d) ? `${t.time(at)} ${d}` : `${t.time(at)} on ${d}`; };
   const row = ({ c, state }) => {
@@ -667,7 +706,7 @@ export function checksPage(machines, zone, vapid, tasks, items = []) {
     const its = all.filter((x) => x.m === m && x.state === "unknown");
     return its.length ? `<p class="lost">${m.online ? `No news from ${esc(m.name)} since ${when(m.sent)}.` : `${esc(m.name)} is offline, so this is not known. Last heard ${when(m.seen)}.`}</p>${its.map(row).join("")}` : "";
   }).join("");
-  return page("Checks", `${nav(back("/"), vapid)}<h1>Checks</h1>${all.length ? all.filter(stopped).map(block).join("") + all.filter((x) => x.state === "ok").map(row).join("") + lost : '<p class="sum">Nothing here yet.</p>'}`, { tab: { needs: needsCount(items) } });
+  return page("Checks", `${nav(back("/"), vapid)}<h1>Checks</h1>${all.length ? all.filter(stopped).map(block).join("") + all.filter((x) => x.state === "ok").map(row).join("") + lost : '<p class="sum">Nothing here yet.</p>'}${versionLine(version)}`, { tab: { needs: needsCount(items) } });
 }
 // The three ways to look at it. The tiles come first; the others are a swipe or a dot away.
 function tilesView({ work, title, note, today, later, owed, machines, midnight, all }) {

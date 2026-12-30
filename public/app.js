@@ -19,7 +19,7 @@ if (navigator.setAppBadge && "count" in document.body.dataset) (count ? navigato
 
 // Back on a task, the usage page or the checks page goes to the list the person came from. Without this file it goes to the page it was drawn with.
 try {
-  const link = document.querySelector("nav .back"), task = document.querySelector(".from"), usage = /^\/(usage|checks|learned)$/.test(location.pathname);
+  const link = document.querySelector("nav .back"), task = document.querySelector(".from"), usage = /^\/(usage|checks|learned|version)$/.test(location.pathname);
   if (location.pathname === "/" || (!task && !usage)) sessionStorage.setItem("list", location.pathname + (new URLSearchParams(location.search).get("project") ? location.search : ""));
   else if (link) {
     const last = document.referrer && new URL(document.referrer), list = sessionStorage.getItem("list");
@@ -183,6 +183,17 @@ if (chatting) {
   draw();
   down();
   watch(load, () => log.dataset.waiting);
+}
+// An update on its way: the steps move on by themselves. While the board restarts it does not answer, so this asks again.
+if (document.querySelector("[data-going]")) {
+  const again = async () => {
+    const r = await fetch("/version", { cache: "no-store" }).catch(() => null);
+    const next = r?.ok ? new DOMParser().parseFromString(await r.text(), "text/html").querySelector("main") : null;
+    if (next && !next.querySelector("[data-going]")) return location.reload();
+    if (next) document.querySelector("main").replaceWith(next);
+    setTimeout(again, 3000);
+  };
+  setTimeout(again, 3000);
 }
 // A computer keyboard sends with Enter; a phone's Enter makes a new line.
 document.addEventListener("keydown", (e) => {
