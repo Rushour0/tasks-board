@@ -1,6 +1,6 @@
 """"You asked for" in Tasks and on the home page, why a task waits, the button that asks for updates and "Start it again". Needs an empty local board.
 Usage: BASE=http://localhost:8799 uv run --with playwright==1.58.0 python test/asked.py   (OUT=<folder> keeps pictures)"""
-import glob, hashlib, hmac, json, os, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import glob, hashlib, hmac, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -126,7 +126,13 @@ try:
     task("yes", "queued", "Release it", yes="Put the list live")
     web("/chat", {"text": "Put the list live"})
     check("a typed yes sets it", api("GET", "items/yes").get("asked", 0) > 0, api("GET", "items/yes"))
-    api("DELETE", "items/ans"); api("DELETE", "items/yes")
+    mail = task("mail", "review", "A note to Leo", yes="Send the note to Leo", send={"kind": "mail", "from": "mia@example.org", "to": ["leo@example.org"], "subject": "Seeds", "text": "The seeds came."})
+    text = web("/t/mail")[1]
+    check("a mail that waits was not asked for yet", "asked" not in api("GET", "items/mail"), (mail, api("GET", "items/mail")))
+    hidden = lambda name: re.search(rf'name="{name}" value="([^"]*)"', text)[1]
+    web("/t/mail/mail", {"note": "yes", "version": hidden("version"), "hash": hidden("hash")})
+    check("a typed yes on a mail sets it", api("GET", "items/mail").get("asked", 0) > 0, api("GET", "items/mail"))
+    api("DELETE", "items/ans"); api("DELETE", "items/yes"); api("DELETE", "items/mail")
 
     # ---- the pages ----
     with sync_playwright() as p:
@@ -186,6 +192,44 @@ try:
                 small = f.evaluate("[...document.querySelectorAll('.tile.asked a')].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect()).filter((r) => r.height < 44 || r.width < 44).length")
                 check(f"{name}: the tile's targets are big enough", not small, small)
                 f.context.close()
+        # ---- columns: no group of its own, so what was asked for leads the group it is in ----
+        for i, state, k in (("old", "queued", {}), ("ask1", "queued", {"asked": True}), ("ask2", "queued", {"asked": True}), ("late", "queued", {}),
+                            ("fin1", "done", {"asked": True}), ("fin2", "done", {})):
+            task(i, state, f"Column {i}", session="Painter", **k); time.sleep(.02)
+        def lanes(w=1440, h=900, view="columns"):
+            c = page(w, h); c.context.add_cookies([{"name": "layout", "value": view, "url": BASE}]); go(c); return c
+        f, l = lanes(), lanes(view="list")
+        order = f.evaluate("[...[...document.querySelectorAll('.lane.next .set')].find((s) => s.querySelector('h3').firstChild.textContent === 'Next').querySelectorAll('a.card strong')].map((e) => e.textContent)")
+        mine = [t for t in order if t.startswith("Column")]
+        check("columns: no extra group, and no button or row of it", not f.locator("#asked").count() and f.locator(".lane").count() == 4)
+        check("columns: asked for first, newest first, the others in their order", mine == ["Column ask2", "Column ask1", "Column late", "Column old"] and order[:2] == ["Column ask2", "Column ask1"] and order.index("User stats") < order.index("Column late"), order)
+        done = titles(f, ".lane.done .set>a.card strong")
+        check("columns: in Done too", done.index("Column fin1") < done.index("Column fin2"), done)
+        everywhere = titles(f, ".lanes .card strong")
+        check("columns: no row twice", len(everywhere) == len(set(everywhere)), everywhere)
+        check("columns: the same rows as the list", sorted(everywhere) == sorted(titles(l, ".calm .card strong")), (sorted(everywhere), sorted(titles(l, ".calm .card strong"))))
+        counts = [int(x) for x in f.locator(".tabs b").all_inner_texts()]
+        group = titles(l, "#asked .card")
+        lane = lambda k: int(l.locator(f".lane.{k} h2 b").first.inner_text())
+        mine = dict((s, sum(1 for i in api("GET", "items") if i["title"] in titles(l, "#asked .card strong") and i["state"] == s)) for s in ("building", "queued", "answered", "done"))
+        check("the numbers are equal in both views, with what was asked for counted where it stands",
+              counts == [lane("ask"), lane("working") + mine["building"], lane("next") + mine["queued"] + mine["answered"] + int(l.locator(".lane.rep h2 b").first.inner_text() if l.locator(".lane.rep").count() else 0), lane("done") + mine["done"]], (counts, mine, len(group)))
+        why = dict(f.locator(".lane.next .set>a.card").evaluate_all("l => l.map((e) => [e.querySelector('strong').textContent, e.querySelector('small')?.textContent ?? ''])"))
+        check("columns: each waiting card says why", why.get("Column ask1") == "Painter has not started it" and why.get("Plain waiting row") == "Next in line at Builder", why)
+        ups = f.locator(".lane.working .lh .ups button")
+        head, lane_box, button = f.locator(".lane.working h2").bounding_box(), f.locator(".lane.working").bounding_box(), ups.bounding_box()
+        tops = f.evaluate("[...document.querySelectorAll('.cols .lane h2')].map((e) => Math.round(e.getBoundingClientRect().y))")
+        check("wide columns: the button ends the Working heading, 44 px, and the headings stay in line", ups.is_visible() and button["height"] >= 44 and button["width"] >= 44 and abs(button["x"] + button["width"] - lane_box["x"] - lane_box["width"]) <= 1
+              and abs(button["y"] + button["height"] / 2 - head["y"] - head["height"] / 2) <= 1 and len(set(tops)) == 1, (button, head, lane_box, tops))
+        shot(f, "columns-1440")
+        for w, h in ((320, 568), (390, 844)):
+            n = lanes(w, h)
+            n.locator(".tabs a").nth(1).click(); n.wait_for_timeout(700); u, c = n.locator(".ups button").bounding_box(), n.locator(".lane.working .card").first.bounding_box()
+            check(f"{w} columns: the button stands over the Working cards, at their right end", n.locator(".ups button:visible").count() == 1 and u["height"] >= 44 and abs(u["x"] + u["width"] - c["x"] - c["width"]) <= 1 and u["y"] + u["height"] <= c["y"] + 1 and sideways(n) <= 0 and not n.errs, (u, c, sideways(n), n.errs))
+            shot(n, f"columns-{w}"); n.context.close()
+        f.context.close(); l.context.close()
+        for i in ("old", "ask1", "ask2", "late", "fin1", "fin2"): api("DELETE", "items/" + i)
+
         go(g, "/")
         check("the tile takes the place of the sessions tile", g.locator(".tile.asked").count() == 1 and not g.locator(".tile.work").count())
         check("three rows, newest first, and All", titles(g, ".tile.asked .r strong") == ["Your newest tasks on top", "User stats", "Clean up old sessions"] and g.locator(".tile.asked .more-of").get_attribute("href") == "/all#asked", titles(g, ".tile.asked .r strong"))

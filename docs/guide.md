@@ -235,6 +235,7 @@ It is off unless you say yes. It works only while the laptop is on and online. O
   It needs the Google Calendar connector and can only list calendars and events.
 - Settings: `~/.config/review-board/config.json`. Run `python3 setup.py` again after a change.
   `"ask": false` stops the assistant asking quiet sessions for updates by itself. The button still works.
+  It asks from 8 in the morning to 11 at night; `"askHours": [0, 24]` is day and night.
 - Your own rules for the Chat assistant: `~/.config/review-board/assistant.md`. What it learned by itself: [Auto learning](#auto-learning).
 - Keep the laptop awake on battery too, for Chat: add `"awake_on_battery": true` to the settings and run the setup again. It uses more
   battery, and closing the lid still puts the laptop to sleep.

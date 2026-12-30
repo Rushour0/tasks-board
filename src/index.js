@@ -331,7 +331,7 @@ export class Board extends DurableObject {
     if (filesOf(copy).some((f) => !this.fileInfo(mailBox(id), f.sha))) return "missing";
     const data = bare(i), now = Date.now();
     delete data.claimed; delete data.taker; delete data.sendBefore; delete data.later;
-    this.save(id, "building", { ...data, frozen: { ...copy, typed: now }, typed: now, begun: now });
+    this.save(id, "building", { ...data, frozen: { ...copy, typed: now }, typed: now, begun: now, asked: now });
     this.say("you", `Yes: ${i.yes}`, id);
     return true;
   }

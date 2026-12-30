@@ -12,6 +12,13 @@ ASK = "Ask all sessions for an update"  # the board's button posts exactly this
 ASSISTANT = "Tasks chat"
 EVERY, SILENT, AGAIN, SOON, LOW = 5 * 60, 60 * 60, 30 * 60, 5 * 60, 10
 OPEN = ("building", "answered", "queued")
+DAY = (8, 23)  # from and to, on this machine's clock: at night nobody reads the news, and every ask costs usage
+
+
+def hours(setting):
+    """"askHours" in config.json: [8, 23]. Anything that is no such pair is the usual day."""
+    ok = isinstance(setting, list) and len(setting) == 2 and all(type(h) is int and 0 <= h <= 24 for h in setting) and setting[0] < setting[1]
+    return tuple(setting) if ok else DAY
 
 
 def quoted(text):
@@ -52,8 +59,8 @@ def words(found, button=False):
 
 
 class Asker:
-    def __init__(self, path, on=True, clock=time.time):
-        self.path, self.on, self.clock, self.looked = Path(path), on, clock, 0
+    def __init__(self, path, on=True, clock=time.time, day=(0, 24)):
+        self.path, self.on, self.clock, self.day, self.looked = Path(path), on, clock, day, 0
 
     def load(self):
         s = sessions.read(self.path, {})
@@ -73,6 +80,8 @@ class Asker:
         if not self.on or not here or now - self.looked < EVERY or busy():  # no open session: nobody to ask
             return False
         self.looked = now
+        if not self.day[0] <= time.localtime(now).tm_hour < self.day[1]:
+            return False
         items, kept = call("GET", "/api/items"), self.load()
 
         def due(r):

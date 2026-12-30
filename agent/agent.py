@@ -320,7 +320,7 @@ def main():
     used = usage.Usage(CLAUDE, sessions.homes(), ENV, USAGE, CONF)
     reporter = sessions.Reporter(call, used, checks.Checks(used))
 
-    asking = asker.Asker(CONF / "asker.json", SET.get("ask") is not False)  # "ask": false stops it asking sessions for updates by itself
+    asking = asker.Asker(CONF / "asker.json", SET.get("ask") is not False, day=asker.hours(SET.get("askHours")))  # "ask": false stops it asking sessions for updates by itself
 
     def unheard(text):
         """A turn whose reply does not go to Chat."""

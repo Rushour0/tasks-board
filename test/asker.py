@@ -1,6 +1,6 @@
 """Asking sessions for news: who, when, and in what words. A fake clock and a fake call, no board.
 Usage: python3 test/asker.py"""
-import json, os, sys, tempfile
+import json, os, sys, tempfile, time
 from pathlib import Path
 
 home = Path(tempfile.mkdtemp()); os.environ["HOME"] = str(home)
@@ -107,6 +107,15 @@ later(24 * 60); tick(a); check("and again the next day", len(posts) == 2, posts)
 a = fresh(); reply[0] = "unreached: Builder"; items[:] = [row("a")]; tick(a); reply[0] = ""; later(30); tick(a); reply[0] = "unreached: Builder"; later(30); tick(a)
 check("a session reached in between starts over", not posts, posts)
 a = fresh(); reply[0] = "unreached: Somebody else"; tick(a); later(30); tick(a); check("a name that was not asked is nothing", not posts, posts)
+
+# At night nobody is asked, and nothing is noted as asked, so the morning starts with it
+at = lambda h, m=0: time.mktime((2027, 1, 15, h, m, 0, 0, 0, -1))
+for h, m, want in ((7, 59, 0), (8, 0, 1), (22, 59, 1), (23, 0, 0), (3, 0, 0)):
+    now[0] = at(h, m); (conf / "asker.json").unlink(missing_ok=True); turns.clear(); items[:] = [row("a")]
+    asker.Asker(conf / "asker.json", clock=lambda: now[0], day=asker.hours(None)).tick(call, open_("Builder"), [], turn); check(f"{h}:{m:02}: {'asked' if want else 'nobody is asked'}", len(turns) == want, turns)
+check("the night leaves no note", not (conf / "asker.json").exists())
+check("the button works at night", "id a" in fresh().pressed(call, open_("Builder"), []))
+check("the hours can be set, and nonsense is the usual day", asker.hours([0, 24]) == (0, 24) and all(asker.hours(x) == (8, 23) for x in (None, [23, 8], [8], "8-23", [8.5, 20], [True, 9], [0, 25])))
 
 print("FAILED" if fails else "ALL PASS", fails)
 sys.exit(bool(fails))

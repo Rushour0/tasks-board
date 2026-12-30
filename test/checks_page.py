@@ -104,6 +104,11 @@ try:
 
         report(*CHECKS(), LATE, FAILED, usage=usage)
         g.goto(BASE + "/all"); check("Tasks: two stopped, with the warning look, before the sessions", words(line) == "Checks 2 stopped" and line.get_attribute("class") == "warn" and g.evaluate(ORDER) == ["/checks", "sessions", "/learned"], (line.all_inner_texts(), g.evaluate(ORDER)))
+        g.context.add_cookies([{"name": "layout", "value": "columns", "url": BASE}]); g.goto(BASE + "/all")
+        check("columns: a stopped check stands above them, once", line.count() == 1 and line.is_visible() and line.bounding_box()["y"] < g.locator(".tabs").bounding_box()["y"], line.all_inner_texts()); shot(g, "columns-stopped-390")
+        report(*CHECKS(), usage=usage); g.goto(BASE + "/all")
+        check("columns: when all is well it ends the Done column, before Auto learning", g.evaluate("[...document.querySelectorAll('.lane.done .learn a')].map((e) => e.getAttribute('href'))") == ["/checks", "/learned"] and line.count() == 1)
+        g.context.add_cookies([{"name": "layout", "value": "list", "url": BASE}])
         report(*CHECKS(), LATE, usage=usage); g.goto(BASE + "/all"); check("Tasks: one stopped has its name", words(line) == "Checks Garden mail stopped", line.all_inner_texts()); shot(g, "all-stopped-390")
         g.goto(BASE + "/"); check("home: still nothing about it", not line.count()); report(*CHECKS(), LATE, FAILED, usage=usage)
         g.goto(BASE + "/checks"); blocks = g.locator(".check.bad")

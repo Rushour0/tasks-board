@@ -341,6 +341,7 @@ html:has(.calm){scroll-padding:48px 0 8px}@media (max-width:699px){html:has(.cal
 .cols .yes{margin:0}.cols .yes-box{flex-wrap:wrap}.cols .word{flex:1 1 100px}.cols .yes-go{margin-left:auto}.cols .older:not(.parked)[open],.cols .parked[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.cols .older:not(.parked) summary{padding-left:2px}
 .cols .parked{border-top:1px solid var(--line)}.cols .parked summary{justify-content:space-between;min-height:50px;padding:0;font-size:15px;font-weight:600;color:var(--ink)}.cols .parked summary b{margin-left:8px}.cols .parked summary::after,.cols .parked[open]>summary::after{content:"+";width:auto;height:auto;margin:0;border:0;transform:none;font-size:22px;font-weight:300;color:var(--muted)}.cols .parked[open]>summary::after{content:"−"}
 .cols .learn{margin-top:8px}
+.lh{display:flex;justify-content:flex-end;margin:-8px 0}@media (min-width:1000px){.lh{align-items:center;justify-content:space-between;gap:8px;margin:8px 0 2px}.cols .lh h2{margin:0}.lh .ups{margin:-11px 0}}
 /* The sessions stay at the bottom of the screen, folded. They keep their own room on the page, so they cover nothing, and open upwards. */
 main:has(details.machines){padding-bottom:0}details.machines{position:sticky;bottom:var(--tb,0px);z-index:3;margin:0 -20px;padding:0 20px;background:var(--bg)}
 details.machines .list{max-height:60dvh;overflow-y:auto;overscroll-behavior:contain;margin:0 -20px;padding:0 20px 14px}details.machines[open]{box-shadow:0 -6px 24px rgb(0 0 0/.14)}details.machines .n{margin-left:auto;margin-right:10px;font-size:15px}
@@ -545,11 +546,13 @@ const reviewRow = (i, midnight) => {
 const goes = (i) => (i.state === "done" ? 0 : i.first ?? 0);
 const onTop = (list) => list.toSorted((a, b) => goes(b) - goes(a));
 // What each lane holds. Every open task is in exactly one. "work" is what running() says, so Working is the same here and on the home page.
-// What the person asked for is in its own group of the list and in no other. The columns have no such group.
+// What the person asked for is in its own group of the list and in no other. The columns have no such group: there it leads the
+// group it is in, the newest asked first.
 function sort(all, running_, midnight, grouped = true) {
   const asked = grouped ? askedList(all) : [], theirs = new Set(asked.map((i) => i.id)), work = running_.filter((w) => !theirs.has(w.task?.id));
   const review = toReview(all), items = all.filter((i) => !theirs.has(i.id) && !review.some((r) => r.id === i.id));
   const open = items.filter((i) => !needsYes(i) || i.send).toSorted((a, b) => b.updated - a.updated), at = (state) => (i) => state.includes(i.state) && !work.some((w) => w.task?.id === i.id);
+  const rank = new Map(grouped ? [] : askedList(all).map((i, n) => [i.id, n])), lead = (list) => list.toSorted((a, b) => (rank.get(a.id) ?? rank.size) - (rank.get(b.id) ?? rank.size));
   const done = items.filter((i) => i.state === "done").sort(byDone), replies = replying(open), due = replies.filter((i) => !i.due.back);
   return {
     asked,
@@ -558,11 +561,11 @@ function sort(all, running_, midnight, grouped = true) {
     awaits: onTop(due.filter((i) => !i.reply.mine)),
     yes: onTop(oldest(items).filter((i) => !i.send)),
     ask: onTop(open.filter((i) => i.state === "review" && !i.back).sort((a, b) => a.created - b.created)),
-    working: onTop(work.map((w) => w.task ?? { id: "", href: w.href, state: "building", project: w.project, title: w.title })),
+    working: onTop(lead(work.map((w) => w.task ?? { id: "", href: w.href, state: "building", project: w.project, title: w.title }))),
     // The third entry folds a group and leaves it out of the count: nothing in it moves until someone else does, or the person says so.
     next: [["Started", open.filter((i) => !i.due && at(["answered", "building"])(i))], ["Next", open.filter((i) => !i.due && i.state === "queued" && !i.wait)], ["Waits for someone", open.filter((i) => !i.due && i.state === "queued" && i.wait && i.wait !== "hold"), true],
-      ["On hold", open.filter((i) => !i.due && i.state === "queued" && i.wait === "hold"), true], ["Back later", open.filter((i) => i.state === "review" && i.back), true], ["Put off", replies.filter((i) => i.due.back), true]],
-    done: [["Today", done.filter((i) => doneToday(i, midnight))], ["Earlier", done.filter((i) => !doneToday(i, midnight))]],
+      ["On hold", open.filter((i) => !i.due && i.state === "queued" && i.wait === "hold"), true], ["Back later", open.filter((i) => i.state === "review" && i.back), true], ["Put off", replies.filter((i) => i.due.back), true]].map(([name, list, folded]) => [name, lead(list), folded]),
+    done: [["Today", lead(done.filter((i) => doneToday(i, midnight)))], ["Earlier", lead(done.filter((i) => !doneToday(i, midnight)))]],
   };
 }
 // One row: a mark for where it stands (and a word for it, for a screen reader), the title, the project's two letters and how long ago.
@@ -590,7 +593,7 @@ const tile = (i, { word, why = "", reply = false, review = null } = {}) => {
   return `<a class="card ${state}${review ? " pr" : ""}${first ? " goes" : ""}" href="${esc(i.href ?? `/t/${i.id}`)}"><span class="sr">${word ?? (MARKS[state] ?? MARKS.queued)[1]}: </span>${project(i.project)}<strong>${esc(i.title || i.id)}</strong>${first ? '<small class="gf">Goes first</small>' : ""}${i.answer && state !== "review" ? `<span class="ans">${icon("tick")}<span>${esc(said(i.answer))}</span></span>` : ""}${more}</a>`;
 };
 // Side by side: one column at a time under tabs on a narrow screen, all four on a wide one. The groups are the list's own (sort).
-function columns(l, midnight, off, last) {
+function columns(l, midnight, off, last, reason, button) {
   const none = (text) => `<p class="none">${text}</p>`;
   const some = (list, cap, more = () => ({})) => {
     const draw = (part) => part.map((i) => tile(i, more(i))).join("");
@@ -606,12 +609,14 @@ function columns(l, midnight, off, last) {
       + group("To review", l.review, l.review.map((i) => tile(i, { word: "To review", review: { ...reviewOf(i), age: opened(i, reviewOf(i), midnight) } })).join("")) + replies("Waiting for you", l.owes, ' id="replies"') || none("Nothing needs you.")],
     ["working", "Working", l.working.length, some(l.working, LISTED, () => ({ word: "Working" })) || none(off ? "Laptop offline." : "Nothing is being worked on.")],
     ["next", "Waiting", l.awaits.length + waits, replies("Waiting for others", l.awaits, l.owes.length ? "" : ' id="replies"')
-      + unfolded.map(([name, list]) => group(name, list, some(onTop(list), SHOWN_WAITING))).join("")
+      + unfolded.map(([name, list]) => group(name, list, some(onTop(list), SHOWN_WAITING, reason))).join("")
       + l.next.filter(([, , folded]) => folded).map(([name, list]) => parked(name, list, some(list, LISTED, (i) => ({ reply: Boolean(i.due), why: i.wait === "hold" && !i.due ? "" : why(i) })))).join("") || none("Nothing is waiting.")],
     ["done", "Done", today.length, group("Today", today, some(today, SHOWN_DONE)) + parked("Earlier", earlier, some(earlier, LISTED)) || none("Nothing is finished yet.")],
   ];
-  return `<nav class="tabs" aria-label="Columns">${cols.map(([k, name, n], at) => `<a href="#lane${at}">${icon(k)}<b>${n}</b><span>${name}</span></a>`).join("")}</nav>
-<div class="lanes">${cols.map(([k, name, , body], at) => `<section id="lane${at}" class="lane ${k}"><h2>${icon(k)}${name}</h2>${at ? "" : last.top}${body}${at === 3 ? last.end : ""}</section>`).join("")}</div>`;
+  // The button stands at the right of the Working heading. A narrow screen has no headings and no room beside the switch: the list has it.
+  const head = (k, name) => { const h = `<h2>${icon(k)}${name}</h2>`; return k === "working" && button ? `<div class="lh">${h}${button}</div>` : h; };
+  return `${last.top}<nav class="tabs" aria-label="Columns">${cols.map(([k, name, n], at) => `<a href="#lane${at}">${icon(k)}<b>${n}</b><span>${name}</span></a>`).join("")}</nav>
+<div class="lanes">${cols.map(([k, name, , body], at) => `<section id="lane${at}" class="lane ${k}">${head(k, name)}${body}${at === 3 ? last.end : ""}</section>`).join("")}</div>`;
 }
 // What needs the person, what is being worked on, what waits and what is done. The ids are what links from elsewhere land on.
 function taskList(all, work, only, midnight, machines, view, last, asking) {
@@ -622,14 +627,14 @@ function taskList(all, work, only, midnight, machines, view, last, asking) {
   const mine = (l) => (only ? l.filter((i) => i.project === only) : l);
   const filter = names.length > 1 ? `<form class="only" action="/all"><label><select name="project" aria-label="Project" data-pick><option value="">All projects</option>${names.map((n) => `<option${n === only ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label><noscript><button>Show</button></noscript></form>` : "";
   const l = sort(mine(all), mine(work), midnight, view !== "columns");
-  if (view === "columns") return viewBar(view, only, filter) + columns(l, midnight, off, last);
-  const none = (text) => `<p class="none">${text}</p>`;
-  const rows = (list, more = () => ({})) => list.slice(0, LISTED).map((i) => card(i, more(i))).join("") + (list.length > LISTED ? none(`Only the last ${LISTED} are listed.`) : "");
-  const folded = (list, shown, more) => rows(list.slice(0, shown), more) + (list.length > shown ? fold(`${list.length - shown} more`, rows(list.slice(shown), more)) : "");
   const waits = (i) => ({ why: whyWaiting(i, all, machines) });
   // The button stands there only while somebody can be asked about something.
   const open = all.some((i) => ["answered", "building", "queued"].includes(i.state) && !i.wait && !i.reply && !needsYes(i));
   const button = open && machines.some((m) => m.online) ? `<form class="ups" method="post" action="/updates">${only ? `<input type="hidden" name="project" value="${esc(only)}">` : ""}<button${asking ? " disabled" : ""}>${asking ? "Asked" : "Ask for updates"}</button></form>` : "";
+  if (view === "columns") return viewBar(view, only, filter) + columns(l, midnight, off, last, waits, button);
+  const none = (text) => `<p class="none">${text}</p>`;
+  const rows = (list, more = () => ({})) => list.slice(0, LISTED).map((i) => card(i, more(i))).join("") + (list.length > LISTED ? none(`Only the last ${LISTED} are listed.`) : "");
+  const folded = (list, shown, more) => rows(list.slice(0, shown), more) + (list.length > shown ? fold(`${list.length - shown} more`, rows(list.slice(shown), more)) : "");
   const asked = l.asked.length ? `<section id="asked" class="lane mine">${heading("You asked for", l.asked.length, button)}${folded(l.asked, SHOWN_ASKED, (i) => ({ why: askedLine(i, all, machines), mark: ASKED[i.state]?.[0], word: ASKED[i.state]?.[1] }))}</section>` : "";
   // A folded group is left out of the count: nothing in it moves until someone else does, or the person says so.
   const waiting = onTop(l.next.filter(([, , folded]) => !folded).flatMap(([, list]) => list)), parked = l.next.filter(([, , folded]) => folded).flatMap(([, list]) => list);
@@ -698,7 +703,7 @@ export function allPage(items, vapid, only, machines = [], { midnight = 0, sent 
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
   const docked = view === "columns", { row, bad } = checksRow(machines), learn = learned ? learnedRow(learned) : "";
-  // A check that stopped comes first. Under the columns it heads the first one, and the rest ends the last.
+  // A check that stopped comes first: above the columns, so a phone shows it whichever column it is on. The rest ends the last column.
   const last = only || !docked ? { top: "", end: "" } : { top: bad ? row : "", end: (bad ? "" : row) + learn };
   const rest = only ? "" : docked ? sessionRows(machines, items, true) : (bad ? row : "") + sessionRows(machines, items) + (bad ? "" : row) + learn;
   return page("Tasks", nav("", vapid, true, machines, outLine(version)) + toast(sent) + `<h1 class="sr">Tasks</h1><div class="calm${docked ? " cols" : ""}">${taskList(items, running(items, machines), only, midnight, machines, view, last, asking)}${rest}</div>`, { count: needsCount(items), wide: true, tab: { here: "/all", needs: needsCount(items) } });
