@@ -174,6 +174,19 @@ with sync_playwright() as p:
                 open_(g, "n1"); g.keyboard.press("Escape"); check(f"{name}: a card further on closes to its own column", closed(g) and g.evaluate(ON) == 2 and g.evaluate("document.activeElement.getAttribute('href')") == "/t/n1", g.evaluate(ON))
             check(f"{name}: no errors", not g.errs, g.errs); g.context.close()
 
+        # The tabs and Find stand in one place on every page, and the columns spread out around them, never under the panel
+        SPOTS = "[...document.querySelectorAll('.tabbar a, main>nav .right')].map((e) => { const r = e.getBoundingClientRect(); return [Math.round(e.matches('a') ? r.left : r.right), Math.round(r.top)]; })"
+        for w in (1000, 1200, 1440, 1920, 2560):
+            g = page(w, 900); spots = []
+            for path in ("/", "/all?view=list", "/all?view=columns"): go(g, path); spots.append(g.evaluate(SPOTS))
+            check(f"{w}: Home, Tasks, Chat and Find do not move between the pages and the two views", len(spots[0]) == 4 and spots[0] == spots[1] == spots[2], spots)
+            l = g.locator(".cols").bounding_box(); check(f"{w}: the columns stand in the middle and use the width", abs(l["x"] - (g.evaluate("document.documentElement.clientWidth") - l["x"] - l["width"])) <= 2 and l["width"] >= min(1280, w - 80) and g.evaluate(SIDEWAYS), l)
+            if w >= 1200:
+                g.locator(".lane a.card[href^='/t/']").first.click(); g.locator(".peek.in").wait_for(); g.wait_for_timeout(700)
+                r, k = g.locator(".peek").bounding_box(), g.locator(".cols").bounding_box()
+                check(f"{w}: with the panel open the columns end before it and start where they did", k["x"] + k["width"] <= r["x"] and abs(k["x"] - l["x"]) <= 1 and k["width"] >= 540 and g.evaluate(SIDEWAYS), (k, r)); OUT and g.screenshot(path=f"{OUT}/{w}-panel.png")
+            check(f"{w}: no errors", not g.errs, g.errs); g.context.close()
+
         # Sessions, keys and no scripts
         g = page(); go(g); g.locator("details.machines summary").tap(); check("sessions unfold", g.locator("details.machines li a").first.is_visible())
         g.keyboard.press("Escape"); check("Esc folds them", not g.locator("details.machines[open]").count()); g.context.close()

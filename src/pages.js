@@ -183,7 +183,7 @@ main:has(.rbar){padding-bottom:0}.rbar{position:sticky;bottom:var(--tb,0px);z-in
    white starts at the mail: the tabs and what stands above it keep the board's own colors. */
 main:has(>.mail):not(:has(>.tabbed)),.mailed{padding:0}main:has(>.mail):not(:has(>.tabbed)),.mail,.mtop{background:#fff;color:#1f2328;color-scheme:light}
 main:has(>.mail):not(:has(>.tabbed)){--ink:#1f2328;--muted:#5f6368;--line:#e4e6e8;--soft:#eef3f0;--go:#1c7350;--warn:#8f4a00;padding-top:env(safe-area-inset-top)}main:has(>.mail):not(:has(>.tabbed))>nav{padding:0 20px}
-main:has(>.tabbed):has(>.mail){padding-bottom:0}.tabbed~:is(.mtop.from,.mail){margin-inline:-20px}.tabbed~.mtop{--line:#e4e6e8;margin-top:8px;border-radius:var(--r-l) var(--r-l) 0 0}.tabbed~.mskip a{color:var(--go)}
+main:has(>.tabbed):has(>.mail){padding-bottom:0}.tabbed~:is(.mtop.from,.mail){margin-inline:-20px}.tabbed~.mtop.from{--line:#e4e6e8;margin-top:8px;border-radius:var(--r-l) var(--r-l) 0 0}.tabbed~.mskip a{color:var(--go)}
 .mail{flex:1;display:flex;flex-direction:column;--ink:#1f2328;--muted:#5f6368;--line:#e4e6e8;--soft:#eef3f0;--go:#1c7350;--warn:#8f4a00;color:var(--ink)}
 .mtop.from{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;margin:0;padding:0 20px}.mtop a{display:grid;place-items:center;width:44px;height:44px;margin-left:-14px;color:#5f6368}.mst{color:#5f6368;font-size:15px}
 .mail h1{margin:6px 16px 12px;font:500 20px/1.35 system-ui,-apple-system,sans-serif;letter-spacing:0}
@@ -350,9 +350,10 @@ details.machines .list{max-height:60dvh;overflow-y:auto;overscroll-behavior:cont
 /* A focused or linked card is scrolled clear of the tabs at the top and the sessions at the bottom. */
 html:has(.cols){scroll-padding:84px 0 60px}@media (max-width:699px){html:has(.cols){scroll-padding-bottom:115px}}
 @media (max-width:374px){.tabs{grid-template-columns:1.2fr 1fr 1fr 1fr;gap:2px}}
-@media (min-width:1000px){body:has(.cols){--left:max(0px,calc(50% - 660px))}body:has(.cols) main{max-width:1320px}body:has(.cols) dialog.find{margin-left:max(0px,calc(50% - 340px))}.cols .lane{flex:1 1 0}.cols .lane h2{display:flex}.lanes{padding-top:6px}.tabs{display:none}html:has(.cols){scroll-padding-top:8px}}
+/* Four columns reach out past the page's column on both sides, up to 1280px. The tabs and Find stay where they are on every page. */
+@media (min-width:1000px){.cols{--out:calc((min(1280px,100vw - 60px) - 640px)/2);margin-inline:calc(-1*var(--out))}.cols .lane{flex:1 1 0}.cols .lane h2{display:flex}.lanes{padding-top:6px}.tabs{display:none}html:has(.cols){scroll-padding-top:8px}}
 /* Beside the panel the columns get narrower, and then move sideways in their own box. */
-@media (min-width:1200px){html.peeking body:has(.cols) main{max-width:calc(100% - var(--left) - 540px)}.peeking .cols .lane{flex:1 0 180px}}
+@media (min-width:1200px){html.peeking .cols{margin-right:0;width:calc(100vw - max(20px,50vw - 860px) - 555px - (50vw - 320px - var(--out)))}.peeking .cols .lane{flex:1 0 180px}}
 /* A small phone: the words in the empty box stay on one line beside the buttons. */
 @media (max-width:374px){.own{gap:4px}.own textarea{padding-left:10px;padding-right:10px}.own:not(.live) .mic{min-width:44px;padding:0 10px}.own .send{padding:0 10px}.own .clip{margin:0 -6px}.with .own textarea{padding-left:6px;padding-right:4px}.with .own .send{padding:0 6px}.own .first{margin:0 -4px}.own:has(textarea:not(:placeholder-shown)) .clip{display:none}}
 /* Pictures and files (files.js): the button, the row above the box, and how a message shows them. */
