@@ -63,7 +63,7 @@ try:
     md = "## Look\n\n<script>alert(1)</script>\n\n[bad](javascript:alert(1)) [good](https://example.com)\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n![pic](shot.png)\n"
     research = png.with_name("research.md")
     research.write_text("Checked [the docs](https://example.com). " + "Evidence line. " * 30)
-    ask = ("ask", ID, "--title", "Check <b>me</b>", "--summary", "S", "--project", "Board test", "--body-file", "-", "--option", "No", "--option", "Yes", "--pick", "2", "--why", "It is <i>safe</i>", "--research-file", str(research), "--image", str(png))
+    ask = ("ask", ID, "--small", "--title", "Check <b>me</b>", "--summary", "S", "--project", "Board test", "--body-file", "-", "--option", "No", "--option", "Yes", "--pick", "2", "--why", "It is <i>safe</i>", "--research-file", str(research), "--image", str(png))
     lazy = cli("ask", ID, "--title", "Do it?", "--option", "Yes", "--option", "No")
     check("ask without a pick and research is refused", lazy.returncode != 0 and "--pick" in lazy.stderr and "--research-file" in lazy.stderr)
     r = cli(*ask, stdin=md)
@@ -88,7 +88,7 @@ try:
     check("asking again drops the old facts, and a missing one says so", facts() == [("Tests", "risk", "35 of 36 pass"), ("Size", "none", "Not checked"), ("Risk", "", "Nothing found"), ("Undo", "none", "Not checked")])
     bad = [cli(*ask, *f, stdin=md) for f in (("--tests", "all good"), ("--tests", "37 of 36 pass"), ("--tests", "0 of 0 pass"), ("--undo", "x" * 33), ("--risk", " "))]
     check("vague or long facts are refused", all(r.returncode and "not sent" in r.stderr for r in bad))
-    hint = lambda *f: cli("ask", ID, "--title", "Merge the new search?", *ask[4:], *f, stdin=md)
+    hint = lambda *f: cli("ask", ID, "--title", "Merge the new search?", "--small", *ask[5:], *f, stdin=md)
     check("a change with no facts is still sent, with a reminder", hint().stdout.strip() == f"{BASE}/t/{ID}" and "--undo" in hint().stderr and "--undo" not in hint("--tests", "No tests").stderr)
     cli(*ask, stdin=md)
     check("asking again without facts removes the box", 'class="facts"' not in look())

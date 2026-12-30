@@ -72,6 +72,18 @@ dialog{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding
 .facts{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:-4px 0 16px;padding:9px 15px;border:1px solid var(--line);border-radius:var(--r-m);font-size:15px;line-height:1.35}.facts dt{color:var(--muted)}.facts dd{margin:0;min-width:0;font-weight:600}
 .facts .good{color:var(--go)}.facts .risk{color:var(--warn)}.facts .none{color:var(--muted);font-weight:400}
 form.answer{margin-top:auto;display:grid;gap:10px}
+/* A plan: the short page and the full one are both there, and the pressed half of the switch says which shows. So a press changes nothing
+   else: what was typed and where the focus is stay. */
+.pl-f{display:none}main:has(.sw [value=full][aria-pressed=true]) .pl-f{display:block}main:has(.sw [value=full][aria-pressed=true]) .pl-s{display:none}
+main:has(.sw [value=full][aria-pressed=true]) form.answer{margin-top:20px}
+.all:not([open])+.parts{display:none}main:has(.sw [value=full][aria-pressed=true]) .parts{display:block}.all[open]+.parts{padding-left:14px}main:has(.sw [value=full][aria-pressed=true]) .parts{padding-left:0}
+.from:has(.sw){display:flex;align-items:center;gap:12px}.from .proj{min-width:0}
+.sw{display:inline-flex;flex:none;margin-left:auto;position:relative;isolation:isolate;padding:0 3px}.sw::before{content:"";position:absolute;inset:1px 0;z-index:-1;border-radius:var(--r-l);background:var(--soft)}
+.sw button{position:relative;isolation:isolate;min-width:44px;min-height:44px;padding:0 14px;border:0;background:none;color:var(--muted);font:600 14px system-ui;cursor:pointer}.sw [aria-pressed=true]{color:var(--ink)}.sw [aria-pressed=true]::before{content:"";position:absolute;inset:4px 0;z-index:-1;border-radius:var(--r-l);background:var(--bg)}
+/* On the home page the switch takes no height of its own: it reaches into the room above and under the project's name. */
+.sw.tight{margin-block:-7px}
+h1+.pt{margin-top:-12px}.pt h2{font-size:15px;font-weight:600;color:var(--muted);margin:18px 0 4px}.pt p{margin:0;font-size:17px;line-height:1.45}.lines{white-space:pre-line}
+.opt .pl small,.opt small.pl{line-height:1.4;opacity:.92}.opt small b{font-weight:600}
 .opt{width:100%;min-height:56px;text-align:left;font-family:inherit;font-weight:600;font-size:17px;line-height:1.35;color:inherit;background:transparent;border:1.5px solid var(--line);border-radius:var(--r-m);padding:14px 14.5px;cursor:pointer}
 .opt.pick{background:var(--do);border-color:var(--do);color:var(--on-do);font-size:20px;padding-block:18px}
 .opt small{display:block;font-size:15px;font-weight:400;margin-top:4px}
@@ -523,7 +535,7 @@ export function peekFragment(i, evening = true) {
   const asking = i.state === "review", deciding = asking || needsYes(i), awaited = replying([i]).length > 0;
   const foot = needsYes(i) ? `<p class="words">${esc(i.yes)}</p><a class="opt" href="/t/${i.id}">Open</a>` : asking || awaited ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
   return `<div class="pk-head">${project(i.project, asking ? " asks" : "") || "<span></span>"}<a href="/t/${i.id}">Open</a></div>
-<div class="pk-body"><h2 id="pk-title">${esc(i.title || i.id)}</h2>${i.answer ? answerCard(i) : ""}${awaited ? replyLine(i) : i.answer || asking ? "" : `<p>${status(i)}</p>`}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${pictures(i, asking)}${deciding ? factsBox(i.facts) : ""}${needsYes(i) || !asking ? "" : i.back ? `<p class="muted">This comes back ${esc(i.back)}.</p>` : answerForm(i, { arrived: true }) + laterFold(i, evening)}${awaited ? replyForm(i) : ""}</div>${foot && `\n<div class="pk-foot">${foot}</div>`}`;
+<div class="pk-body"><h2 id="pk-title">${esc(i.title || i.id)}</h2>${i.answer ? answerCard(i) : ""}${awaited ? replyLine(i) : i.answer || asking ? "" : `<p>${status(i)}</p>`}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${pictures(i, asking)}${deciding ? factsBox(i.facts) : ""}${needsYes(i) || !asking ? "" : i.back ? `<p class="muted">This comes back ${esc(i.back)}.</p>` : answerForm(i, { arrived: true, long: false }) + laterFold(i, evening)}${awaited ? replyForm(i) : ""}</div>${foot && `\n<div class="pk-foot">${foot}</div>`}`;
 }
 export function allPage(items, vapid, only, machines = [], { midnight = 0, sent = null, learned = null, version = null } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
@@ -772,13 +784,30 @@ const laterFold = (i, evening) => {
   const b = (value, name) => `<button class="opt" name="in" value="${value}">${name}</button>`;
   return `<details><summary>Remind me later</summary><form class="later" method="post" action="/t/${i.id}/later">${b("1h", "In 1 hour")}${b("8h", "In 8 hours")}${evening ? b("tonight", "Tonight at 20:00") : ""}${b("morning", "Tomorrow at 09:00")}<div><label>Another time<input type="datetime-local" name="at"></label>${b("", "Set")}</div></form></details>`;
 };
-const answerBox = (i, note, hint = i.options.length ? "Say something else" : "Your answer") => speakBox(`<textarea name="note" rows="1" maxlength="5000" aria-label="Your own answer or a note" placeholder="${hint}">${esc(note)}</textarea>`, ' name="choice" value=""');
+const answerBox = (i, note, hint = i.plan ? "Ask, or say something else" : i.options.length ? "Say something else" : "Your answer") => speakBox(`<textarea name="note" rows="1" maxlength="5000" aria-label="Your own answer or a note" placeholder="${hint}">${esc(note)}</textarea>`, ' name="choice" value=""');
 const answerStart = (i, arrived) => `<form class="answer${arrived ? " hold" : ""}" method="post" action="/t/${i.id}/answer"><input type="hidden" name="version" value="${i.version}">`;
 // Every answer in view, the suggested one first with its reason, and the box for own words right under them. In the order of the keys 1 to 6.
-function answerForm(i, { arrived, note = "" }) {
+function answerForm(i, { arrived, note = "", long = true }) {
   const pick = pickOf(i), order = i.options.map((_, n) => n).sort((a, b) => (b === pick) - (a === pick));
-  return `${answerStart(i, arrived)}${order.map((n) => `<button class="opt${n === pick ? " pick" : ""}" name="choice" value="${n}">${esc(plain(i.options[n]))}${n === pick ? `<small>${esc(i.why ? `Suggested: ${i.why}` : "Suggested")}</small>` : ""}</button>`).join("")}\n${answerBox(i, note)}</form>`;
+  const under = (n) => (i.plan?.ways[n].gain ? wayLines(i, i.plan.ways[n], n === pick, long) : n === pick ? `<small>${esc(i.why ? `Suggested: ${i.why}` : "Suggested")}</small>` : "");
+  return `${answerStart(i, arrived)}${order.map((n) => `<button class="opt${n === pick ? " pick" : ""}" name="choice" value="${n}">${esc(plain(i.options[n]))}${under(n)}</button>`).join("")}\n${answerBox(i, note)}</form>`;
 }
+// A plan is read two ways. Short: one line under each answer, what it gives and what it costs. Full: the problem first, then each answer
+// with its gain, its cost and when to take it. The cost is in both.
+const stop = (s) => (/[.!?]$/.test(s) ? esc(s) : `${esc(s)}.`);
+const wayLines = (i, way, picked, long) => {
+  const why = picked && i.why ? stop(i.why) : "", line = (name, text) => `<small><b>${name}</b> ${text}</small>`;
+  return `<small class="pl pl-s">${picked ? (why ? `Suggested: ${why} ` : "Suggested. ") : ""}${stop(way.gain)} ${stop(way.cost)}</small>${long ? `<span class="pl pl-f">${
+    picked ? (why ? line("Suggested:", why) : "<small><b>Suggested</b></small>") : ""}${line("You get:", stop(way.gain))}${line("It costs:", stop(way.cost))}${line("Pick it when", stop(way.when))}</span>` : ""}`;
+};
+const COUNTS = ["no", "one", "two", "three", "four", "five", "six"];
+const waysOf = (p) => p.ways.filter((w) => w.gain).length; // "Change something" is an answer, but no way
+const planWords = (p) => `<h2>The problem</h2><p>${stop(p.problem)} ${stop(p.example)}</p><h2>What gets built</h2><p>${stop(p.builds)}</p><h2>Why ${COUNTS[waysOf(p)]} ${waysOf(p) === 1 ? "way" : "ways"}</h2><p>${stop(p.difference)}</p>`;
+// Once it is answered there is no switch, so the whole plan is under Details.
+const planKept = (i) => `${planWords(i.plan)}${i.plan.ways.map((w, n) => !w.gain ? "" : `<h3>${esc(plain(i.options[n]))}</h3><p>You get: ${stop(w.gain)} It costs: ${stop(w.cost)} Pick it when ${stop(w.when)}</p>`).join("")}${i.plan.more.map((m) => `<h3>${esc(m.title)}</h3><p class="lines">${esc(m.text)}</p>`).join("")}`;
+// Short or full, remembered for every page. A plain form; app.js presses it without loading anything.
+const lengthSwitch = (i, home) => `<form class="sw${home ? " tight" : ""}" method="post" action="/t/${i.id}/view" role="group" aria-label="How much to read">${home ? '<input type="hidden" name="home" value="1">' : ""}${
+  [["short", "Short"], ["full", "Full"]].map(([v, name]) => `<button name="view" value="${v}" aria-pressed="${(v === "full") === Boolean(i.full)}">${name}</button>`).join("")}</form>`;
 
 // Your answer, then how far it has got.
 function answerCard(i) {
@@ -841,11 +870,18 @@ export function itemPage(i, { place = null, home = false, arrived = false, eveni
   const fold = (name, body, isOpen) => (body ? `<details${isOpen ? " open" : ""}><summary>${name}</summary><div class="body">${body}</div></details>` : "");
   const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
-  const r = reviewOf(i);
+  const r = reviewOf(i), planned = asking && i.plan;
+  const checked = i.research ? markdown(i.research, i.id) : "", earlier = past ? `<h2>Earlier answers</h2>${past}` : "";
+  // With a plan each part has its own name, and what was checked comes last. On the short page one row stands for all of them.
+  const about = planned
+    ? `<details class="all pl-s"><summary>Tell me more</summary></details><div class="parts">` + i.plan.more.map((m) => fold(esc(m.title), `<p class="lines">${esc(m.text)}</p>`)).join("") + fold("Pictures and more", i.body ? markdown(i.body, i.id) : "") + fold("What was checked", checked + earlier + from) + "</div>"
+    : fold(asking ? "Tell me more" : "Details", (deciding ? "" : factsBox(i.facts)) + (i.plan ? planKept(i) : "") + (i.body ? markdown(i.body, i.id) : "") + (checked ? `<h2>What was checked</h2>${checked}` : "") + earlier + from);
+  const top = `<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}${planned ? lengthSwitch(i, home) : ""}</div>`;
+  const summary = i.summary ? `<p class="sum${planned ? " pl-s" : ""}">${esc(i.summary)}</p>` : "";
   if (r) return reviewPage(i, r, { home, arrived, evening, open, all, midnight, sent, vapid, machines, error, note, near, from, past, place: place ?? { at: Math.max(0, here) + 1, of: Math.max(1, lane.length) } });
   return page(i.title || i.id, `${home ? nav("", vapid, false, machines) : nav(back(asking ? "/all" : "/"), vapid)}${toast(sent)}
-<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}</div><h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${awaited ? replyLine(i) : ""}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${shots}${deciding ? factsBox(i.facts) : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${awaited ? replyForm(i) : ""}${talk}${next}${form}
-<div class="folds">${fold(asking ? "Tell me more" : "Details", (deciding ? "" : factsBox(i.facts)) + (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (past ? `<h2>Earlier answers</h2>${past}` : "") + from)}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length, tab: { here: home ? "/" : "/all", needs: needsCount(all), inside: !home } });
+${top}<h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${awaited ? replyLine(i) : ""}${planned ? `<div class="pt pl-f">${planWords(i.plan)}</div>` : ""}${summary}${shots}${deciding ? factsBox(i.facts) : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${awaited ? replyForm(i) : ""}${talk}${next}${form}
+<div class="folds">${about}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length, tab: { here: home ? "/" : "/all", needs: needsCount(all), inside: !home } });
 }
 
 export const downPage = (answering, note, at) => page("Board is paused", `<h1>The board is paused until ${at}</h1>

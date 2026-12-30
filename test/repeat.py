@@ -51,7 +51,7 @@ research.write_text("Evidence line. " * 30)
 
 
 def ask(url):
-    return subprocess.run([CLI, "ask", ID, "--title", "Keep the colour?", "--summary", "S", "--project", "Board test", "--option", "Yes", "--option", "No", "--pick", "1", "--why", "W",
+    return subprocess.run([CLI, "ask", ID, "--small", "--title", "Keep the colour?", "--summary", "S", "--project", "Board test", "--option", "Yes", "--option", "No", "--pick", "1", "--why", "W",
         "--research-file", str(research)], capture_output=True, text=True, env={**os.environ, "REVIEW_BOARD_URL": url, "REVIEW_SILENT": "1"})
 
 

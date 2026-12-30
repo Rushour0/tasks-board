@@ -29,6 +29,12 @@ if a wrong guess would cost much.
 5. **An answer tapped on the board** arrives here when nobody else is waiting for it, marked as such. Start the work at once, as in
    2 or 3, and say who has it. It is a decision about that item only.
 
+## A question with more than one way
+- Before `{BIN}/review ask`, write the plan (`--plan-file`): the problem first with one real example, then exactly what gets built.
+- Give each way its gain, its cost and when to pick it, and say why there are two.
+- No log of your work and no word only insiders know. What you checked goes in the research file.
+- A question back means the text failed: write it better and ask again on the same id.
+
 ## Spoken messages
 A message marked "[Spoken: ...]" is speech that a phone turned into text. Long and rambling is normal.
 - Split it into its separate tasks and handle each one as above. Each task gets its own row on the board. Leave out what {OWNER} took

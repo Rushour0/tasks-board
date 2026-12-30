@@ -200,6 +200,13 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target.matches(".talk textarea") && matchMedia("(pointer:fine)").matches) { e.preventDefault(); e.target.form.requestSubmit(); }
 });
 
+// Short or full: both are on the page already, so a press only marks which one shows and tells the board for next time.
+document.addEventListener("submit", (e) => {
+  if (!e.target.matches("form.sw") || !e.submitter) return;
+  e.preventDefault();
+  for (const b of e.target.querySelectorAll("button")) b.setAttribute("aria-pressed", b === e.submitter);
+  fetch(e.target.action, { method: "POST", body: new URLSearchParams({ view: e.submitter.value }), redirect: "manual", keepalive: true }).catch(() => {});
+});
 document.addEventListener("change", (e) => e.target.matches(".only select") && e.target.form.submit()); // on the document: the list may be drawn again (peek.js)
 
 // The home page's views: the dots follow the swipe. The page refreshes itself, so this tab remembers the view and the project.

@@ -56,6 +56,10 @@ Reply lists with one reminder a working day, days off, a page for code reviews, 
   a box for your own words under them. "Remind me later" and the details are there if you want them.
 - **Say yes without opening the code.** A question about a change shows a small box of facts above the answers: tests, size, what could go
   wrong and how to undo it. Failed tests and any risk that is not low stand out. Anything the session did not check says so.
+- **Decide without knowing the work.** A question with more than one way comes short or full, and one switch at the top is remembered.
+  Short shows under each answer what you get and what it costs. Full adds the problem with a real example, what gets built, why there are two
+  ways and when to pick each. A session cannot send such a question without that plan: `review ask --plan-file`, see `review --help`.
+  Small looks (`--small`), releases and code reviews need none.
 - **See everything in one place.** Tasks is one list: what needs you, what's being worked on, what's waiting, what's done and the open
   sessions, for all your projects. Home, Tasks and Chat are in a bar at the bottom of a phone, at the
   same place on every page. On a laptop they are at the top, and every page keeps to one column under them.
@@ -395,7 +399,8 @@ its answer, and `test/lanes.py` that Tasks opens with something on the screen, a
 `test/review_page.py` the page for a code review, `test/replies.py` who owes a reply: both lists, the working days and the popup, `test/replies_agent.py` the daily look for them, `test/list.py` the list of tasks, `test/align.py` that edges, marks and rows line up, `test/tabs.py` the bar with Home, Tasks and Chat, `test/still.py` that it never moves, `test/column.py` that every page keeps to one column, `test/peek.py` the sheet over the list,
 `test/peek_next.py` that an answer there goes on to the next task, `test/pictures.py` the Now and Proposed pictures, `test/boxes.py` that no page shows a key, and the Waiting list, and `test/take.py` Copy and Save.
 `test/toast.py` checks that nothing on the page moves for the note with Undo, and that it stays away once put away, and
-`test/answers.py` that a question shows every answer and the box for own words.
+`test/answers.py` that a question shows every answer and the box for own words. `test/plan.py` tries a question with a plan:
+what `review ask` refuses, the short and the full page, and the switch.
 `test/learn_page.py` tries the Auto learning page, the line in Chat and what is refused; `test/learn_agent.py` the checks on the laptop, and
 `test/learn_round.py` whole rounds with a stand-in assistant.
 `test/updates.py` tries looking for a new version and putting it in, on made-up repositories, and `test/version_page.py` the Version page

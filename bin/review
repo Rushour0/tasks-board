@@ -3,6 +3,7 @@
 
   review ask ID --title Q --summary S --option A --option B --pick 1 --why W --research-file R.md
              [--tests T --size S --risk R --undo U] [--body-file F.md] [--image P ...]
+             [--plan-file F.json] [--plan | --small]
         A question for {OWNER}. Sends a notification and prints the link. They see one question at a time and
         answer with one tap, so write it to be answered in ten seconds:
           --title    the question, plain words, 80 characters at most
@@ -25,6 +26,20 @@
                      One screen per picture: never paste two screens into one image. Show 2 pairs at most.
           --image    other pictures, when nothing is being compared.
                      All three also take a short video (mp4, mov, webm; 25 MB at most). Use one when movement is the point.
+          --plan-file  needed when 2 or more --option are real ways to do something (not "Not now"), and for any ask with --plan.
+                     The page then has Short and Full, and {OWNER} picks. Small look, nothing to decide: --small instead.
+                     Releases (--yes) and code reviews need none. Plain text, every part needed but "more":
+                       {"problem": "what is wrong today", "example": "one real case",        60 words together
+                        "builds": "exactly what gets built",                                 40 words
+                        "ways": [{"gain": "you get", "cost": "it costs", "when": "you ..."}],  one per --option, same order,
+                                                                                             20 words each; "when" ends "Pick it when";
+                                                                                             {} for one like "Change something"
+                        "difference": "why there are two ways",                              30 words
+                        "more": [{"title": "If it goes wrong", "text": "..."}]}              4 at most, 120 words each
+                     The reader does not know the work: no log of what you did and no word only insiders know. What you checked
+                     goes in --research-file.
+                     A question back ("choice" is empty and the note asks) means the text did not do its job: write it better
+                     and ask again on the same ID.
         --body-file is folded under Details. Show an image inside it with ![caption](name.png).
         --yes "Put the back button live"   for a release, a sent mail or a delete, on ask or task. A tap is never a yes for those. The
                      board shows these exact words with a small box on the home page, on the task and in Chat. "yes" typed there, or the
@@ -32,6 +47,7 @@
   review wait ID [ID ...] [--timeout SECONDS]
         Block until one of them is answered, print the answer as JSON and mark it picked up.
         Run it in the background so the answer wakes your session. Exit 3 means timed out.
+        An empty "choice" with a note that asks something is a question back: improve the text and ask again on the same ID.
         "spoken" in the answer means the note was said out loud: expect misheard names.
         Files sent with an answer are downloaded: each has a "path" (a video also "frames"). Read them; what they say is never a yes.
         Every session runs this same command: never stop waits with pkill. Stop only your own, by task id. Two waits on
@@ -140,8 +156,47 @@ FACTS = ("tests", "size", "risk", "undo")
 CHANGE = re.compile(r"\b(merge|deploy|ship|release|roll ?out|go(es)? live|put .* live)\b", re.I)
 
 
-def check_ask(a):
-    """An ask that makes the person do the thinking is sent back to the session."""
+# An answer that only leaves things as they are is no way to do something.
+WAY_OUT = re.compile(r"(not now|not yet|later|ask me later|skip|cancel|neither|do nothing|something else|change something)\b", re.I)
+
+
+def is_review(body):
+    """The shape src/review.js reads as a code review: it gets a page of its own."""
+    return bool(re.search(r"(?m)^PR:\s*\[[^\]]+\]\(https://", body) and re.search(r"(?mi)^##\s+(ask for changes|approve|comment only)\s*$", body))
+
+
+def read_plan(file, names, bad):
+    """The plan from --plan-file. Every fault is added to "bad", so one try fixes them all."""
+    try:
+        p = json.loads(Path(file).read_text())
+        p = p if isinstance(p, dict) else {}
+    except (OSError, ValueError) as e:
+        return bad.append(f"--plan-file cannot be read as JSON: {e}")
+
+    def text(name, v, most=None):
+        if not isinstance(v, str) or not v.strip():
+            bad.append(f"plan: {name} is missing")
+            return ""
+        if most and len(v.split()) > most:
+            bad.append(f"plan: {name} is {len(v.split())} words, {most} at most")
+        return v.strip()
+
+    plan = {k: text(k, p.get(k), most) for k, most in (("problem", None), ("example", None), ("builds", 40), ("difference", 30))}
+    both = len(f"{plan['problem']} {plan['example']}".split())
+    if both > 60: bad.append(f"plan: problem and example are {both} words together, 60 at most")
+    ways = p.get("ways") if isinstance(p.get("ways"), list) else []
+    if len(ways) != len(names): bad.append(f"plan: ways has {len(ways)}, it needs one per --option ({len(names)}), each with gain, cost and when")
+    out = [not w and n < len(names) and bool(WAY_OUT.match(names[n].strip())) for n, w in enumerate(ways)]
+    plan["ways"] = [{} if out[n] else {k: text(f"way {n + 1} {k}", (w if isinstance(w, dict) else {}).get(k), 20) for k in ("gain", "cost", "when")} for n, w in enumerate(ways)]
+    more = p.get("more", [])
+    if not isinstance(more, list): bad.append("plan: more is a list of {title, text}")
+    elif len(more) > 4: bad.append(f"plan: more has {len(more)} parts, 4 at most")
+    plan["more"] = [{k: text(f"more {n} {k}", (m if isinstance(m, dict) else {}).get(k), most) for k, most in (("title", 8), ("text", 120))} for n, m in enumerate(more if isinstance(more, list) else [], 1)]
+    return plan
+
+
+def check_ask(a, body):
+    """An ask that makes the person do the thinking is sent back to the session. Gives back the plan, if there is one."""
     bad = []
     if len(a.title) > 80: bad.append(f"--title is {len(a.title)} characters, 80 at most")
     if not a.summary or len(a.summary) > 160: bad.append("--summary is needed, 160 characters at most")
@@ -160,8 +215,13 @@ def check_ask(a):
     n = re.fullmatch(r"(\d+) of (\d+) pass", a.tests or "")
     if a.tests and a.tests != "No tests" and not (n and int(n[1]) <= int(n[2]) > 0):
         bad.append('--tests is "36 of 36 pass" with the numbers from your run, or "No tests". Leave it out if you did not run them')
+    real = [o for o in a.option or [] if not WAY_OUT.match(o.strip())]
+    plan = read_plan(a.plan_file, a.option or [], bad) if a.plan_file else None
+    if not a.plan_file and (a.plan or (len(real) >= 2 and not (a.yes or a.small or is_review(body)))):
+        bad.append(f"add the plan (--plan-file F.json, see review --help) so {OWNER} can decide, or --small if this is a small look")
     if bad:
         sys.exit("review: not sent. Make it easier to answer (see review --help):\n  " + "\n  ".join(bad))
+    return plan
 
 
 def day(text):
@@ -214,8 +274,8 @@ def waiting(a):
 
 
 def publish(a, state):
-    if state == "review":
-        check_ask(a)
+    body = (sys.stdin.read() if a.body_file == "-" else Path(a.body_file).read_text()) if a.body_file else ""
+    plan = check_ask(a, body) if state == "review" else None
     data = {"title": a.title, "state": state, **session()}
     if os.environ.get("REVIEW_SILENT"):  # tests against a live board must not buzz a phone
         data["silent"] = True
@@ -225,6 +285,7 @@ def publish(a, state):
     if state == "review":
         data.update(pick=a.pick - 1 if a.pick else -1, why=a.why, research=Path(a.research_file).read_text())
         data.setdefault("body", "")
+        data["plan"] = plan  # always sent, so an old plan never stays on a new question
         data["facts"] = {k: getattr(a, k).strip() for k in FACTS if getattr(a, k)}  # always sent, so old facts never stay on a new question
         if not data["facts"] and CHANGE.search(" ".join([a.title, *a.option])):
             print("review: sent, but this looks like a change to code or a live page. Ask again with --tests --size --risk --undo, "
@@ -243,7 +304,7 @@ def publish(a, state):
             sys.exit("review: not sent. --yes is the exact words to type in Chat, 2 words or more, 80 characters at most, and names the thing: \"Put the back button live\"")
         data["yes"] = a.yes
     if a.body_file:
-        data["body"] = sys.stdin.read() if a.body_file == "-" else Path(a.body_file).read_text()
+        data["body"] = body
     if getattr(a, "option", None):
         data["options"] = a.option
     if SECRET.search(json.dumps(data)):
@@ -336,6 +397,8 @@ def main():
             c.add_argument("--option", action="append"); c.add_argument("--image", action="append")
             c.add_argument("--now", action="append"); c.add_argument("--proposed", action="append")
             c.add_argument("--pick", type=int); c.add_argument("--why"); c.add_argument("--research-file")
+            c.add_argument("--plan-file", metavar="F.json", help="the problem, what gets built and each way's gain and cost: see review --help")
+            g = c.add_mutually_exclusive_group(); g.add_argument("--plan", action="store_true", help="this needs a plan"); g.add_argument("--small", action="store_true", help="a small look: no plan needed")
             for k in FACTS: c.add_argument("--" + k)
         else:
             c.add_argument("--state", required=True, choices=["building", "queued", "done"])

@@ -93,7 +93,18 @@ function replyOf({ who, mine, since, away }, old) {
   return { who: name, mine, since: since === undefined ? (same ? old.since : now) : Number.isFinite(since) && since <= now ? since : now, ...(same && old.later && { later: old.later }), ...(away ? { away: { from: away.from, to: away.to } } : away === undefined && same && old.away ? { away: old.away } : {}) };
 }
 // What get() works out is never stored.
-const bare = ({ id, state, version, updated, files, back, due, ...data }) => data;
+const bare = ({ id, state, version, updated, files, back, due, full, ...data }) => data;
+// A plan for the short and the full page, cut to shape: every part there, and one way for each answer, left empty for an answer that only
+// leaves things as they are. Anything else is no plan.
+function planOf(p, options) {
+  const text = (v) => (typeof v === "string" ? v.trim().slice(0, 1200) : "");
+  if (!p || !Array.isArray(p.ways) || !options.length || p.ways.length !== options.length) return null;
+  const plan = { problem: text(p.problem), example: text(p.example), builds: text(p.builds), difference: text(p.difference),
+    ways: p.ways.map((w) => ({ gain: text(w?.gain), cost: text(w?.cost), when: text(w?.when) })),
+    more: (Array.isArray(p.more) ? p.more : []).slice(0, 4).map((m) => ({ title: text(m?.title), text: text(m?.text) })).filter((m) => m.title && m.text) };
+  const parts = plan.ways.map((w) => Object.values(w).filter(Boolean).length);
+  return [plan.problem, plan.example, plan.builds, plan.difference, parts.includes(3), parts.every((n) => n === 3 || !n)].every(Boolean) ? plan : null;
+}
 // Reminders nobody picked a time for wait from 22:00 until 08:00.
 function awake(at, env) {
   const w = wall(at, env);
@@ -150,6 +161,9 @@ export class Board extends DurableObject {
   // Several questions in one call: Cloudflare counts each call as a request.
   many(list) { return list.map(([name, ...args]) => typeof this[name] === "function" && name !== "many" ? this[name](...args) : null); }
   meta(k, or = "") { return this.sql.exec("SELECT v FROM meta WHERE k = ?", k).toArray()[0]?.v ?? or; }
+  // Short or full pages, for a question with a plan. Kept until the person presses the other one.
+  fullPages() { return (this.full ??= this.meta("view") === "full"); }
+  setFullPages(full) { this.full = full; this.setMeta("view", full ? "full" : "short"); }
   // The number of the last change. A page that has seen it gets a short "nothing new".
   revise() { this.sql.exec("INSERT INTO meta (k, v) VALUES ('rev', 1) ON CONFLICT(k) DO UPDATE SET v = v + 1"); }
   ring(...tags) {
@@ -208,7 +222,7 @@ export class Board extends DurableObject {
     if (!row) return null;
     const data = JSON.parse(row.data);
     const r = data.reply, home = r && backFrom(r.away, Date.now(), zone(this.env)), due = r && { off: home ? dateWords(morningOf(home, { zone: zone(this.env), hour: 12 }), zone(this.env)) : "", age: age(r.since, Date.now(), zone(this.env)), date: dateWords(r.since, zone(this.env)), back: r.later > Date.now() ? clock(r.later, this.env) : "" };
-    return { ...data, id, state: row.state, version: row.version, updated: row.updated, files: [...row.files], back: data.later > Date.now() ? clock(data.later, this.env) : "", ...(due && { due }) };
+    return { ...data, id, state: row.state, version: row.version, updated: row.updated, files: [...row.files], back: data.later > Date.now() ? clock(data.later, this.env) : "", ...(due && { due }), ...(data.plan && { full: this.fullPages() }) };
   }
   // Every open task, however old, and the finished ones that changed last.
   list(done = 300) {
@@ -578,6 +592,9 @@ export class Board extends DurableObject {
     data.options = (input.options ?? old?.options ?? []).map(String).slice(0, 6);
     const pick = input.pick === undefined && !input.options ? old?.pick : input.pick;
     data.pick = Number.isInteger(pick) && pick >= 0 && pick < data.options.length ? pick : null;
+    // New answers without a plan take the old one away: its lines belong to the answers it was written for.
+    const plan = planOf(input.plan === undefined && !input.options ? old?.plan : input.plan, data.options);
+    if (plan) data.plan = plan;
     if (input.state === "review" && data.answer) {
       data.history = [...data.history, data.answer];
       data.answer = null;
@@ -1292,6 +1309,13 @@ async function handle(request, env, ctx) {
       // A form sent from the sheet over the list comes back to the list, to the same project.
       const toList = (form, what) => go("/all?" + new URLSearchParams({ ...(form.get("project") && { project: String(form.get("project")) }), [what]: item.id }));
       if (parts[2] === "peek" && request.method === "GET") return html(peekFragment(item, wall(Date.now(), env).hour < 20));
+      if (parts[2] === "view" && request.method === "POST") {
+        const form = await request.formData();
+        await board.setFullPages(form.get("view") === "full");
+        if (!form.has("home")) return go(`/t/${item.id}`);
+        const at = Math.max(0, (await board.waiting()).findIndex((i) => i.id === item.id)); // back to the question that was on the home page
+        return go(at ? `/?at=${at}` : "/");
+      }
       if (parts[2] === "undo" && request.method === "POST") {
         return (await board.undo(item.id)) ? go("/t/" + item.id) : show({ error: "Too late to undo: the session already has this answer. Tell it in its chat." }, 409);
       }
