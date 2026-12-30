@@ -258,7 +258,7 @@ Size: {X}
     out = api("GET", "items/g/review")
     check("no file: posted as the review's own text, file empty and line 0", [(c["level"], c["file"], c["line"], c["text"]) for c in out["comments"]] == [("must", "", 0, "The whole idea needs a second look."), ("small", "", 0, "Thanks.")], out["comments"])
     cards = web("/t/g")[2].split('class="cms"')[1].split('class="folds"')[0]
-    check("no file: the card has no code fold", "<details" not in cards and "not posted" not in cards, cards)
+    check("no file: the code is still there to read, under the name Code", cards.count("<details><summary>Code</summary>") == 1 and "not posted" in cards, cards)
     api("DELETE", "items/g")
     with tempfile.TemporaryDirectory() as tmp:
         research = Path(tmp) / "r.md"; research.write_text("Looked at the invite path and tried it by hand. " * 8)
