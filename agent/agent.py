@@ -4,7 +4,7 @@
 Polls the board for the person's messages, gives them to one long Claude conversation, posts the reply.
 Only the signed-in page can add a message of theirs; the key used here can read them and reply, nothing else.
 """
-import http.client, json, os, shutil, subprocess, sys, threading, time
+import fcntl, http.client, json, os, shutil, subprocess, sys, threading, time
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -237,6 +237,21 @@ def take(s):
     return None
 
 
+
+def alone():
+    """Two assistants would both answer, each half of the messages. The lock goes with the process, however that ends. Keep what this returns."""
+    f = open(STATE.with_name(STATE.name + ".lock"), "a+")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.seek(0)
+        sys.exit(f"The assistant is already running on this laptop (process {f.read().strip() or 'unknown'}), so this copy stops.")
+    f.truncate(0)
+    f.write(str(os.getpid()))
+    f.flush()
+    return f
+
+
 def main():
     s = load()
     ACCOUNT.update(sessions.carry(HERE, s.get("session")))
@@ -319,7 +334,9 @@ def main():
         log("replied")
 
 
-try:
-    main()
-except KeyboardInterrupt:
-    sys.exit(0)
+if __name__ == "__main__":
+    lock = alone()
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(0)

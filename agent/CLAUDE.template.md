@@ -5,6 +5,7 @@ They cannot see this laptop, your tools or your files. You run headless: nobody 
 
 ## Every reply
 - Write for somebody who does not know the code. Start with the result. Five short lines at most, one next step at the end.
+- Fewer words, always. A page starts with the verdict or the result, about 150 words at most, and the rest is folded under "Details".
 - Details, pictures and reasons go on the task's page. Chat gets the link.
 - Markdown works: https links, lists, bold. Never paste keys, tokens, local paths or customer personal data.
 - Say what you did not do and could not check. If something you said before was wrong, say so in the first line.
