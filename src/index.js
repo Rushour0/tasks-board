@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge, peekFragment, replying, nudgeWords } from "./pages.js";
-import { wall as wallIn, fromWall as fromWallIn, age, dateWords, dayKey, dueAt, keepOff, slot, nextMorning } from "./days.js";
+import { wall as wallIn, fromWall as fromWallIn, age, dateWords, dayKey, dueAt, keepOff, stillGood, backFrom, morningOf, slot, nextMorning } from "./days.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 
 const device = (agent) => (/iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer");
@@ -64,10 +64,12 @@ function clock(at, env) {
   return days === 0 ? `at ${time}` : days === 1 ? `tomorrow at ${time}` : `on ${w.day} ${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[w.month - 1]} at ${time}`;
 }
 // Who is still to reply. The same person in the same direction keeps since when, and a "remind me later".
-const goodReply = (r) => typeof r?.who === "string" && typeof r.mine === "boolean" && r.who.trim().length > 0 && r.who.trim().length <= 40;
-function replyOf({ who, mine, since }, old) {
+const realDay = (d) => (/^\d{4}-\d\d-\d\d$/.test(d) && new Date(d).getUTCDate() === Number(d.slice(8)) ? Date.parse(d) : NaN);
+const goodRange = (r) => { const long = realDay(r?.to) - realDay(r?.from); return long >= 0 && long <= 365 * DAY; };
+const goodReply = (r) => (r?.away == null || goodRange(r.away)) && typeof r?.who === "string" && typeof r.mine === "boolean" && r.who.trim().length > 0 && r.who.trim().length <= 40;
+function replyOf({ who, mine, since, away }, old) {
   const now = Date.now(), name = String(who).trim().slice(0, 40), same = old?.who === name && old.mine === mine;
-  return { who: name, mine, since: since === undefined ? (same ? old.since : now) : Number.isFinite(since) && since <= now ? since : now, ...(same && old.later && { later: old.later }) };
+  return { who: name, mine, since: since === undefined ? (same ? old.since : now) : Number.isFinite(since) && since <= now ? since : now, ...(same && old.later && { later: old.later }), ...(away ? { away: { from: away.from, to: away.to } } : away === undefined && same && old.away ? { away: old.away } : {}) };
 }
 // What get() works out is never stored.
 const bare = ({ id, state, version, updated, files, back, due, ...data }) => data;
@@ -183,7 +185,7 @@ export class Board extends DurableObject {
     const row = this.rows().get(id);
     if (!row) return null;
     const data = JSON.parse(row.data);
-    const r = data.reply, due = r && { age: age(r.since, Date.now(), zone(this.env)), date: dateWords(r.since, zone(this.env)), back: r.later > Date.now() ? clock(r.later, this.env) : "" };
+    const r = data.reply, home = r && backFrom(r.away, Date.now(), zone(this.env)), due = r && { off: home ? dateWords(morningOf(home, { zone: zone(this.env), hour: 12 }), zone(this.env)) : "", age: age(r.since, Date.now(), zone(this.env)), date: dateWords(r.since, zone(this.env)), back: r.later > Date.now() ? clock(r.later, this.env) : "" };
     return { ...data, id, state: row.state, version: row.version, updated: row.updated, files: [...row.files], back: data.later > Date.now() ? clock(data.later, this.env) : "", ...(due && { due }) };
   }
   // Every open task, however old, and the finished ones that changed last.
@@ -403,7 +405,9 @@ export class Board extends DurableObject {
       else if (!i.reminded) times.push(awake(Math.max(i.updated, i.later ?? 0) + wait, this.env));
     }
     const cal = this.cal(), ready = this.replyTimes(cal).map(([, at]) => at);
-    if (ready.length) times.push(slot(Math.max(Math.min(...ready), Date.now()), cal, this.meta("replies_day")));
+    let next = Number(this.meta("replies_next", 0));
+    if (!stillGood(next, Date.now(), cal)) { next = ready.length ? slot(Math.max(Math.min(...ready), Date.now()), cal, this.meta("replies_day")) : 0; this.setMeta("replies_next", next); }
+    if (next) times.push(next);
     if (times.length) await this.ctx.storage.setAlarm(Math.max(Math.min(...times), Date.now() + 200));
     else await this.ctx.storage.deleteAlarm();
   }
@@ -415,7 +419,8 @@ export class Board extends DurableObject {
     const due = awake(now, this.env) > now ? [] : all.filter((i) => !i.reminded && !(i.later > now) && !back.includes(i) && Math.max(i.updated, i.later ?? 0) + wait <= now);
     for (const i of due) this.sql.exec("INSERT OR REPLACE INTO reminded (item, round, at) VALUES (?, ?, ?)", i.id, i.history.length, now);
     if (back.length) this.log("returned", now);
-    const cal = this.cal(), nudge = this.overdue(now, cal).length > 0 && slot(now, cal, this.meta("replies_day")) === now;
+    const cal = this.cal(), nudge = stillGood(Number(this.meta("replies_next", 0)), now, cal) && this.overdue(now, cal).length > 0;
+    if (Number(this.meta("replies_next", 0)) <= now) this.setMeta("replies_next", 0);
     if (nudge) { this.setMeta("replies_day", dayKey(now, cal.zone)); this.setMeta("replies_at", now); }
     if (back.length || due.length || nudge) this.ring("page");
     await this.plan();
@@ -490,14 +495,14 @@ export class Board extends DurableObject {
   }
   // PUT /api/replies: an open task gets only who is to reply, and keeps its place. A missing or finished one is opened as "queued".
   setReply(id, input) {
-    const old = this.get(id), { who, mine, since, title, summary, project, session } = input;
+    const old = this.get(id), { who, mine, since, away, title, summary, project, session } = input;
     if (old?.state === "review") return { error: "this is a question that waits for an answer", status: 409 };
     if (old && old.state !== "done") {
       const data = bare(old); delete data.was;
       return { item: this.save(id, old.state, { ...data, reply: replyOf(input, old.reply) }, old.updated) };
     }
     if (!String(title ?? "").trim()) return { error: "a new task needs a title", status: 400 };
-    return this.put(id, { state: "queued", title, summary, project, session, reply: { who, mine, since } });
+    return this.put(id, { state: "queued", title, summary, project, session, reply: { who, mine, since, away } });
   }
   // "Got a reply" and "Remind me later". "was" is what Undo puts back, good only while nothing else has changed the task.
   settle(id, how) {
@@ -531,7 +536,13 @@ export class Board extends DurableObject {
   awaited() { return this.list(0).filter((i) => i.reply && i.state !== "done" && i.state !== "review").sort((a, b) => a.reply.since - b.reply.since); }
   setMeta(k, v) { this.sql.exec("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", k, v); }
   daysOff() { return JSON.parse(this.meta("off", "[]")); }
-  offList() { const today = dayKey(Date.now(), zone(this.env)); return this.daysOff().filter((r) => r.to >= today).sort((a, b) => a.from.localeCompare(b.from)); }
+  // Those a calendar gave are kept apart: each look at it replaces them, and only the person's own are cleared by hand.
+  calendarOff() { return JSON.parse(this.meta("off_calendar", "[]")); }
+  setCalendarOff(list) {
+    const today = dayKey(Date.now(), zone(this.env));
+    this.setMeta("off_calendar", JSON.stringify([...keepOff(this.calendarOff(), today).filter((r) => r.to < today), ...list.map(({ from, to }) => ({ from, to }))].slice(-40)));
+  }
+  offList() { const today = dayKey(Date.now(), zone(this.env)); return [...this.daysOff(), ...this.calendarOff().map((r) => ({ ...r, calendar: true }))].filter((r) => r.to >= today).sort((a, b) => a.from.localeCompare(b.from)); }
   addOff(from, to) {
     const today = dayKey(Date.now(), zone(this.env)), others = this.daysOff().filter((r) => r.from !== from || r.to !== to);
     this.setMeta("off", JSON.stringify(keepOff([...others, { from, to }], today).slice(-20)));
@@ -540,10 +551,15 @@ export class Board extends DurableObject {
   // What working days are and when the reply reminder goes out. REPLIES_ALWAYS is for tests only: every day works, all day.
   cal() {
     const hour = Number(this.env.REPLIES_AT ?? 10), always = Boolean(this.env.REPLIES_ALWAYS);
-    return { zone: zone(this.env), off: this.daysOff(), hour: Number.isInteger(hour) && hour >= 0 && hour < 22 ? hour : 10, until: always ? 24 : 22, always, ...(always && { opens: 0 }) };
+    return { zone: zone(this.env), off: [...this.daysOff(), ...this.calendarOff()], hour: Number.isInteger(hour) && hour >= 0 && hour < 22 ? hour : 10, until: always ? 24 : 22, always, ...(always && { opens: 0 }) };
   }
-  // When each reply is first reminded of: the morning after a working day without it, or later if it was put off.
-  replyTimes(cal) { return replying(this.list(0)).map((i) => [i, dueAt(i.reply.since, i.reply.later, cal)]); }
+  // When each reply is first reminded of: the morning after a working day without it, or later if it was put off, or the other one is away.
+  replyTimes(cal) {
+    return replying(this.list(0)).map((i) => {
+      const home = !i.reply.mine && backFrom(i.reply.away, Date.now(), cal.zone);
+      return [i, dueAt(i.reply.since, Math.max(i.reply.later ?? 0, home ? morningOf(home, cal) : 0), cal)];
+    });
+  }
   overdue(now, cal) { return this.replyTimes(cal).filter(([, at]) => at <= now).map(([i]) => i); }
   // The one popup for all overdue replies, for 15 minutes after the reminder.
   nudge() {
@@ -835,16 +851,15 @@ async function api(request, env, ctx, board, parts) {
     if (request.method === "GET") return json(await board.offList());
     if (request.method === "DELETE") await board.clearOff();
     else if (request.method === "PUT") {
-      const { from, to } = (await request.json().catch(() => null)) ?? {}, day = (d) => (/^\d{4}-\d\d-\d\d$/.test(d) && new Date(d).getUTCDate() === Number(d.slice(8)) ? Date.parse(d) : NaN);
-      const long = day(to) - day(from);
-      if (!(long >= 0 && long <= 365 * DAY)) return json({ error: "from and to are dates like 2030-01-31, to not before from, 366 days at most" }, 400);
-      await board.addOff(from, to);
+      const input = (await request.json().catch(() => null)) ?? {}, list = input.calendar;
+      if (!(list === undefined ? goodRange(input) : Array.isArray(list) && list.length <= 40 && list.every(goodRange))) return json({ error: "from and to are dates like 2030-01-31, to not before from, 366 days at most" }, 400);
+      if (list) await board.setCalendarOff(list); else await board.addOff(input.from, input.to);
     } else return json({ error: "method" }, 405);
     ctx.waitUntil(board.plan());
     return json(await board.offList());
   }
   if (parts[1] === "replies") {
-    if (!id) return request.method === "GET" ? json((await board.awaited()).map(({ id, title, project, session, reply }) => ({ id, title, project, session, who: reply.who, mine: reply.mine, since: reply.since, later: reply.later ?? 0 }))) : json({ error: "method" }, 405);
+    if (!id) return request.method === "GET" ? json((await board.awaited()).map(({ id, title, project, session, reply }) => ({ id, title, project, session, who: reply.who, mine: reply.mine, since: reply.since, later: reply.later ?? 0, away: reply.away ?? null }))) : json({ error: "method" }, 405);
     if (!ID.test(id) || sub) return json({ error: "id must be lowercase letters, digits and dashes" }, 400);
     if (request.method === "DELETE") {
       if ((await board.settle(id, "got")) === null) return json({ error: "no such item" }, 404);

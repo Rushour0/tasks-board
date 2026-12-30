@@ -288,6 +288,8 @@ It is off unless you say yes. It works only while the laptop is on and online. O
 - Let your laptop look for missing replies once a working day (with Chat on): add `"replies": {"at": "09:30", "mail": true, "github": true}` to
   the settings and restart the assistant. Pull requests come from `gh`. Mail needs the Gmail connector in your Claude account; the Claude that reads it can only
   search and read, and a mail read uses some of your plan. Nothing is sent, and only rows it made itself are changed.
+  Add `"calendar": "<name of a shared calendar of days off>"` and it also looks who is away: no popup on your own days off, and "Off until" on the row of a colleague.
+  It needs the Google Calendar connector and can only list calendars and events.
 - Settings: `~/.config/review-board/config.json`. Run `python3 setup.py` again after a change.
 - Your own rules for the Chat assistant: `~/.config/review-board/assistant.md`.
 - Keep the laptop awake on battery too, for Chat: add `"awake_on_battery": true` to the settings and run the setup again. It uses more

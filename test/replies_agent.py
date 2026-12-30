@@ -51,6 +51,16 @@ check("the rows it has are in the question", T % 1 in said["input"])
 for name, text, k in (("no JSON", "I could not do that.", {}), ("broken JSON", '{"waiting": [', {}), ("a wrong shape", '{"waiting": 5}', {}), ("an error", '{"waiting": [], "replied": []}', {"is_error": True})):
     check(f"{name}: nothing is read, so nothing changes", read(text, **k) is None)
 
+# --- who is away
+day = lambda n: str(datetime.date.today() + datetime.timedelta(n))
+r.SET["replies"] = {"calendar": 'Days "off"'}
+away = lambda text, **k: r.calendar("claude", {}, "/", claude(text, **k))
+gone = lambda who, a, b, **k: {"who": who, "from": day(a), "to": day(b), **k}
+got = away(json.dumps({"away": [gone("Sam Seed", 0, 3), gone("Sam Seed", 20, 21), gone("Everyone", 5, 5), gone("Ana One", 1, 2), gone("Ana Two", 1, 2), gone("Leo", -9, -1), gone("Kim", 3, 1), gone("", 1, 1), gone("Mia", 0, 900), {"who": "Ben", "from": "soon", "to": "x"}]}))
+check("who is away, by first name; two of one name, past and wrong ones are left out", got == {"sam": [(day(0), day(3)), (day(20), day(21))], "everyone": [(day(5), day(5))]}, got)
+cmd = said["cmd"]; check("it can list calendars and events, nothing else", cmd[cmd.index("--allowedTools") + 1] == r.CALENDAR and r.CALENDAR.count(",") == 1 and all("__list_" in t for t in r.CALENDAR.split(",")) and '"Days \\"off\\""' in said["input"], said["input"][:300])
+check("no answer is no empty calendar", away("sorry") is None and away("{}") is None)
+
 # --- pull requests
 user = lambda login, name="": {"__typename": "User", "login": login, "name": name}
 pr = lambda n, author, asked, at="2026-03-02T08:00:00Z": {"number": n, "title": f"Change {n}", "createdAt": "2026-03-01T08:00:00Z", "repository": {"name": "Recipe.Site"}, "author": author, "reviewRequests": {"nodes": [{"requestedReviewer": a} for a in asked]},
@@ -78,9 +88,9 @@ def round_(rows, pulls, mail, items=None):
     r.SET["replies"] = {"at": "00:00"}
     ok = r.look(call, "claude", {}, "/", lambda *a: None)
     return ok, [c for c in calls if c[0] != "GET"]
-new = {"id": "pr-x-1", "who": "Ana", "mine": True, "since": now, "title": "Change", "summary": ""}
+new = {"id": "pr-x-1", "who": "Ana", "mine": True, "since": now, "title": "Change", "summary": "", "inside": True}
 ok, did = round_([], [dict(new)], ([], []))
-check("a new one is put on the list, under its own name", ok and did == [("PUT", "/api/replies/pr-x-1", {k: v for k, v in new.items() if k != "id"} | {"session": r.MINE})], did)
+check("a new one is put on the list, under its own name", ok and did == [("PUT", "/api/replies/pr-x-1", {k: v for k, v in new.items() if k not in ("id", "inside")} | {"session": r.MINE})], did)
 ok, did = round_([mine("pr-x-2"), mine("mail-" + T % 1), mine("mail-" + T % 2)], [], ([], ["mail-" + T % 1]))
 check("a review that is over and a mail with its reply leave it, another mail stays", sorted(c[1] for c in did) == ["/api/replies/mail-" + T % 1, "/api/replies/pr-x-2"] and {c[0] for c in did} == {"DELETE"}, did)
 ok, did = round_([mine("pr-x-2"), mine("mail-" + T % 1)], None, None)
@@ -89,6 +99,22 @@ check("a row of someone else is never touched", round_([{**mine("pr-x-2"), "sess
 check("the same one is not sent again", round_([mine("pr-x-1", who="Ana", since=now)], [dict(new)], ([], []))[1] == [])
 check("closed by hand it stays closed", round_([], [dict(new)], ([], []), {"pr-x-1": {"state": "done", "finished": now + 1}})[1] == [])
 check("and comes back for something newer", len(round_([], [dict(new)], ([], []), {"pr-x-1": {"state": "done", "finished": now - HOUR}})[1]) == 1)
+
+# --- a round with a calendar
+def with_calendar(rows, pulls, off):
+    call, calls = board(rows); r.pulls, r.mail, r.calendar = lambda run=None: pulls, lambda *a, **k: ([], []), lambda *a, **k: off
+    r.SET["replies"] = {"at": "00:00", "calendar": "Days off"}; r.OWNER = "Robin Reed"
+    return r.look(call, "claude", {}, "/", lambda *a: None), [c for c in calls if c[0] != "GET"]
+off = {"ana": [(day(0), day(2))], "robin": [(day(7), day(8))], "everyone": [(day(5), day(5))]}
+A = {"from": day(0), "to": day(2)}
+ok, did = with_calendar([], [dict(new)], off)
+check("the own days off and those of everybody go to the board", ok and did[0] == ("PUT", "/api/off", {"calendar": [{"from": day(5), "to": day(5)}, {"from": day(7), "to": day(8)}]}), did)
+check("and a row says when its person is away", did[1][2]["away"] == A, did)
+check("a stranger with the same first name is not called away", with_calendar([], [{**new, "inside": False}], off)[1][1][2]["away"] is None)
+check("nothing new: only the days off are sent", len(with_calendar([mine("pr-x-1", who="Ana", since=now, away=A)], [dict(new)], off)[1]) == 1)
+check("no longer away: the row is put right", with_calendar([mine("pr-x-1", who="Ana", since=now, away=A)], [dict(new)], {})[1][-1][2]["away"] is None)
+ok, did = with_calendar([mine("pr-x-1", who="Ana", since=now, away=A)], [dict(new)], None)
+check("a calendar that could not be read changes nothing, and it is tried again", not ok and not did, did)
 
 # --- once a day
 r.STATE = Path(tempfile.mkdtemp()) / "replies.json"

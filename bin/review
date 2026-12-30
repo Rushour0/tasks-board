@@ -364,7 +364,7 @@ def main():
                 got = call("PUT", "", {"from": str(day(a.day[0])), "to": str(day(a.day[-1]))}, path_="off")
             else:
                 got = call("DELETE" if a.clear else "GET", "", path_="off")
-            print("\n".join(f"{r['from']} to {r['to']}" for r in got) or "no days off")
+            print("\n".join(f"{r['from']} to {r['to']}" + (", from the calendar" if r.get("calendar") else "") for r in got) or "no days off")
         elif a.cmd == "wait": wait(a)
         elif a.cmd == "done": call("PUT", f"/{a.id}", {"state": "done"})
         elif a.cmd == "say":

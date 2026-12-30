@@ -45,15 +45,25 @@ export function dueAt(since, later, cal) {
 }
 // Days off stay for two months after they are over: a reply from before them must not count them as working days.
 export const keepOff = (list, today) => list.filter((r) => Date.parse(r.to) >= Date.parse(today) - 60 * DAY);
-// The first moment from "at" when a reminder may go out: a working day between its two hours, and not the day "done" that had one.
+// The next time the day's reminder goes out: at its hour of a working day, and not on the day "done" that had one. A reply found later
+// in the day waits for the next one. With "opens", in tests, it goes out at once.
 export function slot(at, cal, done = "") {
   for (let t = at; ; t = hourOf(t, 1, 0, cal.zone)) {
     if (!works(t, cal) || dayKey(t, cal.zone) === done) continue;
-    const from = hourOf(t, 0, cal.opens ?? cal.hour, cal.zone);
-    if (t < from) return from;
-    if (t < hourOf(t, 0, cal.until, cal.zone)) return t;
+    if (cal.opens !== undefined) return t;
+    const at = hourOf(t, 0, cal.hour, cal.zone);
+    if (t <= at) return at;
   }
 }
+// One that should have gone out already, because the board was down, still may on the same day until late.
+export const stillGood = (at, now, cal) => at > 0 && at <= now && dayKey(at, cal.zone) === dayKey(now, cal.zone) && works(now, cal) && now < hourOf(now, 0, cal.until, cal.zone);
+// Somebody away from one day to another, both without work: the day they are back, or null when they are not away now.
+export function backFrom(away, now, zone) {
+  const today = dayKey(now, zone);
+  if (!away || today < away.from || today > away.to) return null;
+  for (let t = Date.parse(away.to) + DAY; ; t += DAY) if (new Date(t).getUTCDay() % 6) return new Date(t).toISOString().slice(0, 10);
+}
+export const morningOf = (day, cal) => { const [y, m, d] = day.split("-").map(Number); return fromWall(y, m, d, cal.hour, 0, cal.zone); };
 // "Remind me later": the reminder hour of the next working day.
 export function nextMorning(now, cal) {
   for (let n = 1; ; n++) {

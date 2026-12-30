@@ -63,7 +63,7 @@ def node(script):
 
 # ---- the rules for time and the words, without a board ----
 got = node("""
-import { overdueAt, dueAt, keepOff, slot, nextMorning, age, dateWords, fromWall, wall } from './src/days.js';
+import { overdueAt, dueAt, keepOff, stillGood, backFrom, morningOf, slot, nextMorning, age, dateWords, fromWall, wall } from './src/days.js';
 import { nudgeWords } from './src/pages.js';
 const cal = (off = [], zone = 'Asia/Kolkata') => ({ zone, off, hour: 10, until: 22 });
 const at = (d, h = 0, m = 0, zone = 'Asia/Kolkata') => fromWall(2030, ...d, h, m, zone);
@@ -75,6 +75,9 @@ console.log(JSON.stringify({
   off: say(overdueAt(at([1, 11], 15), cal(off))), clocks: say(overdueAt(at([3, 29], 12, 0, 'Europe/London'), cal([], 'Europe/London')), 'Europe/London'),
   early: say(slot(at([1, 9], 8), cal())), inside: say(slot(at([1, 9], 12, 30), cal())), late: say(slot(at([1, 9], 22), cal())), onSaturday: say(slot(at([1, 12], 11), cal())),
   had: say(slot(at([1, 9], 12), cal(), '2030-01-09')), away: say(slot(at([1, 14], 11), cal(off))),
+  missed: [stillGood(at([1, 9], 10), at([1, 9], 13), cal()), stillGood(at([1, 9], 10), at([1, 9], 22), cal()), stillGood(at([1, 9], 10), at([1, 10], 9), cal()), stillGood(0, at([1, 9], 13), cal())].join(),
+  back: [['2030-01-09', '2030-01-11'], ['2030-01-08', '2030-01-09'], ['2030-01-10', '2030-01-12'], ['2030-01-01', '2030-01-08']].map(([from, to]) => backFrom({ from, to }, at([1, 9], 12), 'Asia/Kolkata')).join(),
+  home: say(morningOf('2030-01-14', cal())),
   noon: say(dueAt(at([1, 8], 15), 0, cal())), dawn: say(dueAt(at([1, 8], 9), 0, cal())), overOff: say(dueAt(at([1, 11], 15), 0, cal(off))), asked: say(dueAt(at([1, 8], 15), at([1, 11], 10), cal())),
   kept: keepOff([{ from: '2030-01-01', to: '2030-01-05' }, { from: '2029-10-01', to: '2029-10-05' }], '2030-01-20').map((r) => r.from).join(),
   morning: say(nextMorning(at([1, 8], 7), cal())), friday: say(nextMorning(at([1, 11], 9), cal())), pastOff: say(nextMorning(at([1, 11], 9), cal(off))),
@@ -87,7 +90,8 @@ console.log(JSON.stringify({
 """)
 for name, key, want in (("a working day later", "week", "1-9 15:00"), ("over a weekend only weekdays count", "weekend", "1-14 15:00"), ("from a Saturday it starts on Monday", "saturday", "1-15 0:00"),
                         ("a day off does not count", "off", "1-15 15:00"), ("across a change of the clocks", "clocks", "4-1 12:00"), ("before 10 the reminder waits for 10", "early", "1-9 10:00"),
-                        ("later that day it comes at once", "inside", "1-9 12:30"), ("after 22 it is the next day", "late", "1-10 10:00"), ("none on a weekend", "onSaturday", "1-14 10:00"),
+                        ("found later that day it waits for the next morning", "inside", "1-10 10:00"), ("one the board missed at 10 still goes out that day, until 22", "missed", "true,false,false,false"),
+                        ("away until Friday is back on Monday, and only while away", "back", "2030-01-14,2030-01-10,,"), ("back means the morning", "home", "1-14 10:00"), ("after 22 it is the next day", "late", "1-10 10:00"), ("none on a weekend", "onSaturday", "1-14 10:00"),
                         ("one a day", "had", "1-10 10:00"), ("overdue in the afternoon: it rings the next morning, not at once", "noon", "1-10 10:00"), ("overdue before 10: the same day", "dawn", "1-9 10:00"),
                         ("and after a day off", "overOff", "1-16 10:00"), ("put off: at the time it was put off to", "asked", "1-11 10:00"), ("days off that are over still count for older replies, for two months", "kept", "2030-01-01"), ("none on a day off", "away", "1-15 10:00"), ("remind me later is the next working day, not today", "morning", "1-9 10:00"),
                         ("from a Friday it is Monday", "friday", "1-14 10:00"), ("and Tuesday when Monday is off", "pastOff", "1-15 10:00")):
@@ -117,6 +121,18 @@ try:
     time.sleep(3)
     first = nudges()
     check("overdue: one popup for all", first == [{"key": f"replies:{today}", "tag": "replies", "title": "Leo waits for you", "body": "Leo. You wait for 1 more, Sam, 6 days.", "url": "/all#replies"}], first)
+    away = {"from": str(today), "to": str(today + datetime.timedelta(1))}
+    api("PUT", "replies/r2", {"who": "Sam", "mine": False, "away": away}); time.sleep(1)
+    check("somebody who is away is not in the popup", nudges()[0]["body"] == "Leo.", nudges())
+    check("and it is kept with the reply, also when it is marked again", api("PUT", "replies/r2", {"who": "Sam", "mine": False}) and get("r2")["reply"]["away"] == away, get("r2")["reply"])
+    api("PUT", "replies/r1", {"who": "Leo", "mine": True, "away": away}); time.sleep(1)
+    check("one who waits for you still is", nudges()[0]["title"] == "Leo waits for you")
+    rows_ = get("r2")["due"]["off"]
+    seen = urllib.request.urlopen(urllib.request.Request(BASE + "/all", headers={"cookie": "board=" + COOKIE})).read().decode() + urllib.request.urlopen(urllib.request.Request(BASE + "/t/r2", headers={"cookie": "board=" + COOKIE})).read().decode()
+    check("the list and the task say until when", seen.count(f"Off until {rows_}") >= 3 and f". Off until {rows_}" in seen, rows_)
+    for who, mine_ in (("r1", True), ("r2", False)): api("PUT", "replies/" + who, {"who": get(who)["reply"]["who"], "mine": mine_, "away": None})
+    check("back again: the note is gone", "away" not in get("r2")["reply"] and get("r2")["due"]["off"] == "")
+    check("bad days away are refused", code("PUT", "replies/r2", {"who": "Sam", "mine": False, "away": {"from": "x", "to": "y"}}) == 400)
     reply("r3", "Mia", True, 4)
     time.sleep(2)
     second = nudges()
@@ -190,7 +206,7 @@ try:
     api("PUT", "replies/d", {"who": "Mia", "mine": True, "since": now() - 3 * DAY, "title": "Open again"})
     check("a finished one is opened again", get("d")["state"] == "queued" and get("d")["title"] == "Open again", get("d"))
     rows = api("GET", "replies")
-    check("the list: oldest first, with all it says", [r["id"] for r in rows] == ["d", "n", "a"] and set(rows[0]) == {"id", "title", "project", "session", "who", "mine", "since", "later"} and rows[1]["session"] == "Helper" and rows[0]["later"] == 0, rows)
+    check("the list: oldest first, with all it says", [r["id"] for r in rows] == ["d", "n", "a"] and set(rows[0]) == {"id", "title", "project", "session", "who", "mine", "since", "later", "away"} and rows[1]["session"] == "Helper" and rows[0]["later"] == 0, rows)
     check("only with the publish key", code("GET", "replies", key="no") == 401 and code("PUT", "off", {}, key="no") == 401)
 
     item("g", wait="Sam")
@@ -206,6 +222,12 @@ try:
     check("days off: bad dates are refused", all(code("PUT", "off", d) == 400 for d in bad) and api("GET", "off") == [])
     check("366 days at most is taken", code("PUT", "off", {"from": "2030-01-01", "to": "2031-01-01"}) == 200)
     api("PUT", "off", {"from": "2020-01-01", "to": "2020-01-02"})
+    cal_off = [{"from": "2030-04-01", "to": "2030-04-02"}]
+    api("PUT", "off", {"calendar": cal_off}); both = api("GET", "off")
+    check("days off from a calendar stand beside the own ones", both == [{"from": "2030-01-01", "to": "2031-01-01"}, {**cal_off[0], "calendar": True}], both)
+    api("PUT", "off", {"calendar": []})
+    check("each look at the calendar replaces them, and leaves the own ones", api("GET", "off") == both[:1])
+    check("bad ones are refused", all(code("PUT", "off", {"calendar": x}) == 400 for x in ([{"from": "2030-01-02", "to": "2030-01-01"}], "x", [{}], [None])))
     check("past ones are dropped", api("GET", "off") == [{"from": "2030-01-01", "to": "2031-01-01"}], api("GET", "off"))
     for k in range(1, 23):
         api("PUT", "off", {"from": f"2032-03-{k:02}", "to": f"2032-03-{k:02}"})
@@ -241,6 +263,8 @@ try:
     r = cli("off", "2030-05-06", "2030-05-08"); one = cli("off", "2030-06-03")
     check("off FROM TO, and one day", r[0] == 0 and "2030-05-06 to 2030-05-08" in r[1] and "2030-06-03 to 2030-06-03" in one[1], (r, one))
     check("off --list", cli("off", "--list")[1].count(" to ") == 2)
+    api("PUT", "off", {"calendar": [{"from": "2030-04-01", "to": "2030-04-02"}]}); listed = cli("off", "--list")[1]; api("PUT", "off", {"calendar": []})
+    check("and says which a calendar gave", "2030-04-01 to 2030-04-02, from the calendar" in listed, listed)
     check("off --clear", "no days off" in cli("off", "--clear")[1] and api("GET", "off") == [])
     check("off with nothing or too much says how", cli("off")[0] != 0 and cli("off", "2030-01-01", "--clear")[0] != 0)
     clear()

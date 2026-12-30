@@ -331,7 +331,7 @@ export function nudgeWords(list) {
   return { title: waiters(mine), body: `${said}.${top ? ` You wait for ${others.length} more, ${others.length > 1 ? "the longest is " : ""}${longest}.` : ""}` };
 }
 const replyLine = (i) => `<p><span class="status wait">${icon(i.reply.mine ? "owe" : "await")}${esc(whom(i))}, ${i.due.age}</span></p>`;
-const replyForm = (i) => `<p class="muted">Since ${i.due.date}${i.due.back ? `. Back ${esc(i.due.back)}` : ""}</p><form class="replied" method="post" action="/t/${i.id}/reply"><button class="opt pick" name="do" value="got">${i.reply.mine ? "I replied" : "Got a reply"}</button><button class="opt" name="do" value="later">Remind me later</button></form>`;
+const replyForm = (i) => `<p class="muted">Since ${i.due.date}${i.due.off ? `. Off until ${i.due.off}` : ""}${i.due.back ? `. Back ${esc(i.due.back)}` : ""}</p><form class="replied" method="post" action="/t/${i.id}/reply"><button class="opt pick" name="do" value="got">${i.reply.mine ? "I replied" : "Got a reply"}</button><button class="opt" name="do" value="later">Remind me later</button></form>`;
 
 // Tests, size, risk and undo, for a change to code or a live page. A plain question has none of them and no box.
 function factsBox(facts = {}) {
@@ -429,7 +429,7 @@ function taskList(all, work, only, midnight, off) {
   const waiting = l.next.filter(([, , folded]) => !folded).flatMap(([, list]) => list), parked = l.next.filter(([, , folded]) => folded).flatMap(([, list]) => list);
   const [[, today], [, earlier]] = l.done;
   const replies = [["Waiting for you", l.owes], ["Waiting for others", l.awaits]].filter(([, list]) => list.length).map(([name, list], n) => {
-    const show = (some) => rows(some, () => ({ reply: true }));
+    const show = (some) => rows(some, (i) => ({ reply: true, why: i.due.off && `Off until ${i.due.off}` }));
     return `<section${n ? "" : ' id="replies"'} class="lane rep">${heading(name, list.length)}${show(list.slice(0, SHOWN_REPLIES))}${list.length > SHOWN_REPLIES ? fold(`${list.length - SHOWN_REPLIES} more`, show(list.slice(SHOWN_REPLIES))) : ""}</section>`;
   }).join("");
   const parts = [
