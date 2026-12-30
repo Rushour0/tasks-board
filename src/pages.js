@@ -1,6 +1,8 @@
 import { Marked } from "marked";
 import { dateWords } from "./days.js";
 import { parseReview, applied, buttonWords, ticketNote, VERDICT } from "./review.js";
+import { view, screen, changed } from "./send.js";
+import { links } from "./clean.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -176,6 +178,35 @@ main:has(.rbar){padding-bottom:0}.rbar{position:sticky;bottom:var(--tb,0px);z-in
 .rbar details{min-width:0;border:0}.rbar .go{flex:1}.rbar details[open]{flex:1 0 100%}.rbar summary::after,.rbar details[open]>summary::after{content:none}
 .rbar .go>summary{justify-content:center;min-height:52px;padding:10px 16px;font-size:17px;text-align:center}.rbar .w>summary{justify-content:center;width:52px;min-height:52px;margin-left:auto;border:1.5px solid var(--line);border-radius:var(--r-m);color:inherit}
 .rbar .yes{margin:0}.rbar form.answer{margin:0}.rbar.js details[open]>summary,.rbar.js:has(.go[open]) .w,.rbar.js:has(.w[open]) .go{display:none}
+/* A mail or message that waits (send.js): only it, white also in the dark, edge to edge on a phone and a sheet on anything wider. */
+main:has(>.mail),.mailed{padding:0}main:has(>.mail),.mailed .mail,.mtop{background:#fff;color:#1f2328;color-scheme:light}
+main:has(>.mail){--ink:#1f2328;--muted:#5f6368;--line:#e4e6e8;--soft:#eef3f0;--go:#1c7350;--warn:#8f4a00;padding-top:env(safe-area-inset-top)}main:has(>.mail)>nav{padding:0 20px}
+.mail{flex:1;display:flex;flex-direction:column;--ink:#1f2328;--muted:#5f6368;--line:#e4e6e8;--soft:#eef3f0;--go:#1c7350;--warn:#8f4a00;color:var(--ink)}
+.mtop.from{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;margin:0;padding:0 20px}.mtop a{display:grid;place-items:center;width:44px;height:44px;margin-left:-14px;color:#5f6368}.mst{color:#5f6368;font-size:15px}
+.mail h1{margin:6px 16px 12px;font:500 20px/1.35 system-ui,-apple-system,sans-serif;letter-spacing:0}
+.mail h1.mc{margin:0;padding:10px 16px 12px;border-bottom:1px solid var(--line);font-size:17px;font-weight:700}
+.mh{display:flex;gap:12px;margin:0 16px 14px;font-size:15px;line-height:1.35}.mh>div{flex:1;min-width:0;padding-top:1px}.mr{margin:1px 0 0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.ma{color:var(--muted);font-weight:400;font-size:13px}
+.face{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#1c7350;color:#fff;font:600 17px system-ui}.face.sq{border-radius:var(--r-s);background:#4a6fa5}
+.mh.sl{margin-top:14px;margin-bottom:6px}.mh.sl:not(:has(.mr)){margin-bottom:-14px}.mh.gh-{margin:0;padding:10px 16px;background:#f6f8fa;border-bottom:1px solid #d1d9e0}.mh.gh- .face{width:24px;height:24px;font-size:11px}.mh.gh-+.mf-wrap{margin-top:14px}.jira .mh.gh-{background:#fff;border:0;padding-top:12px}
+.mf-wrap{position:relative;margin:0 16px 12px}.mail.slack .mf-wrap{margin-left:68px}.mframe{display:block;width:100%;height:60vh;border:0;background:#fff;color-scheme:light}.mtap{position:absolute;inset:0;cursor:pointer}
+.mf{display:inline;cursor:pointer;border-radius:var(--r-xs)}
+.mbox{display:block;width:100%;min-height:44px;margin:0;font:16px/1.5 Arial,Helvetica,sans-serif;color:#24333e;background:#eef6f2;border:2px solid #1c7350;border-radius:var(--r-m);padding:8px 10px;max-height:none;resize:none;field-sizing:content}.mbox:focus-visible{outline:none}.mf-wrap>.mbox{position:absolute;z-index:2;left:-12px;width:calc(100% + 24px)}
+.mail .was{color:#8b9298;text-decoration:line-through;margin-right:6px}.mail .now{background:#dff1e8;border-radius:var(--r-xs);box-shadow:0 0 0 3px #dff1e8}
+.mban{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 16px 10px;padding:4px 14px;min-height:48px;border-radius:var(--r-m);background:var(--soft);font-size:15px}.mban span{min-width:0;overflow-wrap:anywhere}.mban button{min-width:44px;min-height:44px;border:0;background:none;color:var(--go);font:700 15px system-ui;cursor:pointer}
+.mw{margin:0 16px 10px;padding:8px 14px;border:1.5px solid var(--warn);border-radius:var(--r-m);color:var(--warn);font-size:14px;line-height:1.4;overflow-wrap:anywhere}.mw p{margin:0}.mw ul{margin:4px 0 0;padding-left:18px;color:var(--ink)}
+.mfiles{display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px;border-top:1px solid var(--line)}.mfiles p{flex:1 0 100%}
+.mfile{display:flex;align-items:center;gap:10px;max-width:100%;min-height:50px;padding:8px 14px 8px 9px;border:1px solid #dadce0;border-radius:var(--r-m);color:inherit;text-decoration:none;font-size:13px;line-height:1.3}.mfile i{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r-s);background:#e8453c;color:#fff;font:700 10px system-ui}.mfile span{min-width:0;overflow-wrap:anywhere}.mfile small{display:block;font-size:11px;color:var(--muted)}
+/* The bar keeps the page's own colors, dark or light, and stays at the bottom. */
+:root{--mb-bg:#fbfcfb;--mb-ink:#18211d;--mb-soft:#eef3f0;--mb-line:#dfe6e2;--mb-pop:#fbfcfb;--mb-go:#1c7350;--mb-do:#1c7350;--mb-on:#fff;--mb-off:#eef3f0;--mb-warn:#8f4a00}@media (prefers-color-scheme:dark){:root{--mb-bg:#131514;--mb-ink:#e6e9e7;--mb-soft:#1e2120;--mb-line:#313635;--mb-pop:#1e2120;--mb-go:#93c4ad;--mb-do:#2b6650;--mb-on:#f1f6f3;--mb-off:#313635;--mb-warn:#dcb27c}}
+.mbar{position:sticky;bottom:calc(var(--tb,0px) + max(12px,env(safe-area-inset-bottom)));z-index:3;margin:auto 12px max(12px,env(safe-area-inset-bottom));padding:9px;border:1px solid var(--mb-line);border-radius:var(--r-l);background:var(--mb-bg);color:var(--mb-ink);box-shadow:0 6px 24px rgb(0 0 0/.25);color-scheme:light dark}
+.mbar .own{display:flex;align-items:flex-end;gap:8px}.mbar textarea::placeholder{font-size:14.5px}.mbar textarea{flex:1;min-width:0;min-height:46px;padding:11px 14px;font:16px/1.4 system-ui;color:inherit;background:var(--mb-soft);max-height:30dvh}
+.mbar .send{flex:none;min-width:80px;min-height:46px;padding:0 16px;color:var(--mb-on);background:var(--mb-do)}.mbar .send:disabled{opacity:1;cursor:default}.mbar .send.change{background:var(--mb-off);color:var(--mb-go)}
+.mbar .toss{display:none!important}.mbar .spoken{flex-wrap:nowrap}.mbar .spoken textarea{flex:1}.mbar form.mail-say .own button.send{display:inline-flex}.mbar .pop .opt.mic{display:flex;background:none;color:inherit}.mbar .say{margin:0 0 8px;font-size:14px;background:none;padding:0 4px}.mbar>.error{margin:0 4px 8px;font-size:15px;color:var(--mb-warn)}
+.mplus{flex:none;border:0}.mplus>summary{justify-content:center;width:40px;min-height:46px;color:var(--mb-go);font-size:24px}.mplus>summary::after,.mplus[open]>summary::after{content:none}
+.pop{position:absolute;left:0;right:0;bottom:calc(100% + 8px);max-height:60dvh;overflow-y:auto;padding:14px 16px;border:1px solid var(--mb-line);border-radius:var(--r-l);background:var(--mb-pop);box-shadow:0 6px 24px rgb(0 0 0/.3);font-size:15px;overflow-wrap:anywhere}.pop .opt{display:flex;justify-content:center;gap:8px;margin-top:8px;min-height:48px;padding-block:10px;text-align:center}
+.medit{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.medit p{flex:1 0 100%;margin:0 4px;font-size:15px;overflow-wrap:anywhere}.medit button,.medit a{display:inline-flex;align-items:center;min-height:46px;padding:0 16px;border:0;border-radius:var(--r-m);background:none;color:var(--mb-go);font:600 16px system-ui;text-decoration:none;cursor:pointer}.medit .go{margin-left:auto;background:var(--mb-do);color:#f1f6f3}
+.mskip{margin:0;padding:0 20px 8px;text-align:center}.mskip a{display:inline-block;padding:10px;color:#1c7350}
+@media (min-width:700px){main:has(>.mail){border-inline:1px solid var(--line)}}
 /* The sheet over the list (peek.js): from the bottom on a phone, a panel beside the list on a wide screen. */
 html.peeking{overflow:hidden}.scrim{position:fixed;inset:0;z-index:10;background:rgb(0 0 0/.55);opacity:0;transition:opacity .22s ease-out}.scrim.in{opacity:1}
 .peek{position:fixed;z-index:11;left:0;right:0;bottom:0;display:flex;flex-direction:column;max-width:680px;max-height:min(92dvh,calc(100dvh - 62px - env(safe-area-inset-top)));margin-inline:auto;border-radius:var(--r-l) var(--r-l) 0 0;background:var(--bg);box-shadow:0 -6px 30px rgb(0 0 0/.3);translate:0 100%;transition:translate .22s ease-out}.peek.in{translate:0 0}:is(.peek,#pk-title,.calm):focus{outline:0}.peek.busy form{opacity:.55}.pk-body .error{margin:0 0 12px}
@@ -440,7 +471,7 @@ const yesBox = (i, form = "", more = {}) => `<${form ? "div" : 'form method="pos
 const yesCard = (i, { title = true } = {}) => `<section class="yes" aria-label="Waiting for your typed yes">${title ? `<a class="two" href="/t/${i.id}">${esc(i.title || i.id)}</a>` : ""}<p class="words">${esc(i.yes)}</p>${yesBox(i)}</section>`;
 // Above the box in Chat: the one that has waited longest. Always there, so that app.js can fill or empty it.
 export function yesBar(items) {
-  const list = oldest(items).filter((i) => !reviewOf(i)), i = list[0]; // nobody should type yes to a review without its comments in view
+  const list = oldest(items).filter((i) => !reviewOf(i) && !i.send), i = list[0]; // nobody should type yes to a review or a mail without it in view
   return `<div id="yes">${i ? `<div class="yes"><p class="words"><a href="/t/${i.id}">${esc(i.yes)}</a></p>${yesBox(i, ' form="yes-form"')}</div>` : ""}${list.length > 1 ? `<a class="yes-more" href="/all">${list.length - 1} more waiting for a typed yes</a>` : ""}</div>`;
 }
 const LISTED = 1000; // rows in one group
@@ -451,7 +482,7 @@ const doneAt = (i) => i.finished ?? i.finishedBy ?? i.updated;
 const doneToday = (i, midnight) => (i.finished ?? i.created) >= midnight;
 const byDone = (a, b) => doneAt(b) - doneAt(a);
 // A question that waits and whose body is a review. They have a group of their own, a page of their own and no typed-yes card elsewhere.
-export const reviewOf = (i) => (i.state === "review" && !i.back ? parseReview(i.body) : null);
+export const reviewOf = (i) => (i.state === "review" && !i.back && !i.send ? parseReview(i.body) : null);
 const toReview = (items) => items.filter(reviewOf).sort((a, b) => a.created - b.created);
 // Calendar days since the PR was opened ("since"), or how long ago the question was asked.
 const opened = (i, r, midnight) => {
@@ -468,13 +499,13 @@ const onTop = (list) => list.toSorted((a, b) => goes(b) - goes(a));
 // What each lane holds. Every open task is in exactly one. "work" is what running() says, so Working is the same here and on the home page.
 function sort(all, work, midnight) {
   const review = toReview(all), items = all.filter((i) => !review.some((r) => r.id === i.id));
-  const open = items.filter((i) => !needsYes(i)).toSorted((a, b) => b.updated - a.updated), at = (state) => (i) => state.includes(i.state) && !work.some((w) => w.task?.id === i.id);
+  const open = items.filter((i) => !needsYes(i) || i.send).toSorted((a, b) => b.updated - a.updated), at = (state) => (i) => state.includes(i.state) && !work.some((w) => w.task?.id === i.id);
   const done = items.filter((i) => i.state === "done").sort(byDone), replies = replying(open), due = replies.filter((i) => !i.due.back);
   return {
     review,
     owes: onTop(due.filter((i) => i.reply.mine)),
     awaits: onTop(due.filter((i) => !i.reply.mine)),
-    yes: onTop(oldest(items)),
+    yes: onTop(oldest(items).filter((i) => !i.send)),
     ask: onTop(open.filter((i) => i.state === "review" && !i.back).sort((a, b) => a.created - b.created)),
     working: onTop(work.map((w) => w.task ?? { id: "", href: w.href, state: "building", project: w.project, title: w.title })),
     // The third entry folds a group and leaves it out of the count: nothing in it moves until someone else does, or the person says so.
@@ -540,7 +571,9 @@ function sessionRows(machines, items) {
 <ul>${m.assistant ? line("chat", `<strong>${ASSISTANT}</strong><span>${m.assistant}</span>`, "/chat") : ""}${m.sessions.toSorted((a, b) => b.busy - a.busy || b.started - a.started).map((s) => row(s, m)).join("")}</ul>${m.assistant || m.sessions.length ? "" : `<p class="none">No open sessions.</p>`}${m.ended.length ? fold("Started from Chat, now closed", `<ul>${m.ended.map((s) => line("done", `<strong>${esc(s.name)}</strong><span>Closed ${ago(s.ended)}</span>`)).join("")}</ul>`) : ""}</section>`).join("")}</section>`;
 }
 // The task in the sheet over the list: what the page shows first, and the same forms. What waits for a typed yes has no button here.
-export function peekFragment(i, evening = true) {
+export function peekFragment(i, evening = true, mail = null) {
+  if (i.send) return `<div class="pk-head">${project(i.project, needsYes(i) ? " asks" : "") || "<span></span>"}<a href="/t/${i.id}">Open</a></div>
+<div class="pk-body mailed"><h2 id="pk-title" class="sr">${esc(i.title || i.id)}</h2>${mailView(i, mail)}</div>`;
   const asking = i.state === "review", deciding = asking || needsYes(i), awaited = replying([i]).length > 0;
   const foot = needsYes(i) ? `<p class="words">${esc(i.yes)}</p><a class="opt" href="/t/${i.id}">Open</a>` : asking || awaited ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
   return `<div class="pk-head">${project(i.project, asking ? " asks" : "") || "<span></span>"}<a href="/t/${i.id}">Open</a></div>
@@ -860,7 +893,58 @@ function reviewPage(i, r, { home, arrived, evening, open, all, midnight, sent, v
 <details class="w"${error && note ? " open" : ""}><summary aria-label="Write to the session">${icon("chat")}</summary>${answerStart(i, arrived)}${answerBox(i, note, "Write to the session")}</form></details></div><script src="/review.js" type="module"></script>`, { count: open.length, tab: { here: home ? "/" : "/all", needs: needsCount(all), inside: !home } });
 }
 
-export function itemPage(i, { place = null, home = false, arrived = false, evening = true, open = [], all = [], machines = [], midnight = 0, sent = null, vapid = "", error = "", note = "" } = {}) {
+// ---- a mail or message that waits for a typed yes (send.js) ----
+// Only the message, white also in the dark, and one line at the bottom. The same on its own page and in the sheet over the list.
+const sizeOf = (n) => (n < 1000 ? `${n} B` : n < 999_500 ? `${Math.round(n / 1000)} KB` : `${(n / 1e6).toFixed(1)} MB`);
+const mailState = (i) => i.sentAt ?? (i.frozen ? (i.state === "done" ? "Sent" : "Sending") : i.state === "done" ? "Not sent" : "Not sent yet");
+const WHAT_WENT = (list) => `<p class="mw">Taken out, so it will not be sent: ${esc(list.join(", "))}.</p>`;
+function mailView(i, at, { note = "", error = "", past = "", from = "", evening = true } = {}) {
+  const live = i.state === "review" && !i.frozen, message = i.frozen ?? changed(i.send, i.edits);
+  const before = i.frozen ? null : i.sendBefore ?? (i.edits?.length ? i.send : null);
+  const made = view(message, before), mail = message.kind === "mail", word = mail ? "mail" : "message", old = made.fields;
+  const tap = (field, html) => (live && mail && field ? `<span class="mf" data-f="${field}" data-t="${esc([message[field]].flat().join(", "))}">${html}</span>` : html);
+  const marked = (k, html) => (k in old ? `${old[k] ? `<span class="was">${esc(old[k])}</span>` : ""}<span class="now">${html}</span>` : html);
+  const line = (k, label, field) => (message[k]?.length || k in old ? `<p class="mr">${label} ${tap(field, marked(k, esc([message[k]].flat().join(", "))))}</p>` : "");
+  const named = /^(.*?)\s*<([^<>]+)>$/.exec(message.from), name = named?.[1].replace(/^"(.*)"$/, "$1") || (named ? named[2] : message.from);
+  const who = `<b>${marked("from", esc(name))}</b>${named?.[1] ? ` <span class="ma">${esc(named[2])}</span>` : ""}`;
+  const face = (cls) => `<i class="face ${cls}" aria-hidden="true">${esc(name[0]?.toUpperCase() ?? "?")}</i>`;
+  const lines = line("to", "to", "to") + line("cc", "cc", "cc") + line("bcc", "bcc") + line("thread", mail ? "in the thread" : "reply in the thread");
+  const place = marked("where", esc(message.where));
+  const head = mail ? `<h1 class="ms">${tap("subject", marked("subject", esc(message.subject)))}</h1><div class="mh">${face("")}<div>${who}${lines}${message.where ? `<p class="mr">${place}</p>` : ""}</div></div>`
+    : message.kind === "slack" ? `<h1 class="mc"># ${place}</h1><div class="mh sl">${face("sq")}<div>${who} <span class="ma">now</span>${lines}</div></div>`
+    : `<h1 class="mc">${"where" in old ? place : esc(message.where).replace(/(#\d+)$/, '<span class="ma">$1</span>')}</h1><div class="mh gh-">${face("")}<div>${who} <span class="ma">will comment</span>${lines}</div></div>`;
+  const frame = `<div class="mf-wrap"><iframe class="mframe" sandbox="allow-same-origin" title="The ${word}" srcdoc="${esc(screen(made, message, { origin: at.origin, path: `/t/${i.id}` }))}"></iframe></div>`;
+  const file = (f, cls = "") => `<a class="mfile${cls}" href="/t/${i.id}/mail/${f.sha}" target="_blank" rel="noopener"><i aria-hidden="true">${esc((/\.([A-Za-z0-9]{1,4})$/.exec(f.name)?.[1] ?? "file").toUpperCase())}</i><span>${esc(f.name)}<small>${sizeOf(f.size)}</small></span></a>`;
+  const had = new Set((before?.attachments ?? []).map((f) => f.sha + f.name));
+  const gone = "attachments" in old ? `<p class="mr">Before: <span class="was">${esc(old.attachments || "no files")}</span></p>` : "";
+  const files = message.attachments.length || gone ? `<div class="mfiles">${message.attachments.map((f) => file(f, gone && !had.has(f.sha + f.name) ? " now" : "")).join("")}${gone}</div>` : "";
+  const banner = made.changes && live ? `<form class="mban" method="post" action="/t/${i.id}/edit"><input type="hidden" name="version" value="${i.version}"><span>${made.changes} change${made.changes > 1 ? "s" : ""}, marked below</span><button name="do" value="undo">Undo</button></form>` : "";
+  const warn = [
+    made.hidden.length ? `<div class="mw"><p>This ${word} has text you cannot see:</p><ul>${made.hidden.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : "",
+    ...made.odd.map((l) => `<p class="mw">A link says <b>${esc(l.words)}</b> but goes to <b>${esc(l.href)}</b></p>`),
+    ...made.newLinks.map((h) => `<p class="mw">A link now goes to <b>${esc(h)}</b></p>`),
+    made.look ? `<p class="mw">The look changed, not the words.</p>` : "",
+    i.removed?.length && !i.frozen ? WHAT_WENT(i.removed) : "",
+  ].join("");
+  const said = i.answer && !i.frozen ? `<form class="mban" method="post" action="/t/${i.id}/undo"><span>You asked: ${esc([plain(i.answer.choice), i.answer.note].filter(Boolean).join(". ") || "see the file")}</span>${i.state === "answered" ? "<button>Undo</button>" : ""}</form>` : "";
+  const addresses = [...new Set(links(made.tree).map((l) => l.href))];
+  const details = (i.summary ? `<p>${esc(i.summary)}</p>` : "") + (i.why ? `<p>${esc(i.why)}</p>` : "");
+  const more = (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (addresses.length ? `<h2>Where the links go</h2><ul>${addresses.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : "") + past + from;
+  const options = i.options.map((o, n) => `<button class="opt" name="choice" value="${n}" formaction="/t/${i.id}/answer" formnovalidate>${esc(plain(o))}</button>`).join("");
+  const bar = !live ? "" : `<div class="mbar">${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}<form class="mail-say" method="post" action="/t/${i.id}/mail">
+<input type="hidden" name="version" value="${i.version}"><input type="hidden" name="hash" value="${at.hash}"><input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="tray" hidden></div>
+<div class="own"><details class="mplus"><summary aria-label="Why it goes out, details, don't send">+</summary><div class="pop">${details}${more ? `<details><summary>Details</summary><div class="body">${more}</div></details>` : ""}<button class="opt mic" type="button" hidden>${icon("mic")}<span>Say it</span><b></b></button>${options}</div></details>
+<textarea name="note" rows="1" maxlength="5000" required aria-label="yes, or what to change" placeholder="yes, or a change" autocapitalize="none">${esc(note)}</textarea><button class="toss" type="button">Throw away</button><button class="send">Send</button></div></form>
+<div class="medit" hidden></div></div>`;
+  return `<div class="mail ${message.kind}" data-id="${i.id}" data-version="${i.version}">${said}${banner}${warn}${live ? "" : error ? `<p class="mw" role="alert">${esc(error)}</p>` : ""}${head}${frame}${files}${bar}</div>`;
+}
+function mailPage(i, at, { home, open, all, sent, vapid, machines, error, note, past, from, evening }) {
+  const top = `<div class="mtop from" data-id="${i.id}">${home ? "<span></span>" : `<a class="back" href="${needsYes(i) || i.state === "review" ? "/all" : "/"}" aria-label="Back">${icon("back")}</a>`}<span class="mst">${esc(mailState(i))}</span></div>`;
+  const skip = home && open.length > 1 ? `<p class="mskip"><a href="/?after=${i.id}">Skip for now, ${open.length - 1} more</a></p>` : "";
+  return page(i.title || i.id, `${home ? nav("", vapid, false, machines) : ""}${toast(sent?.posting ? null : sent)}${top}${mailView(i, at, { note, error, past, from, evening })}${skip}`, { count: open.length, tab: home ? { here: "/", needs: needsCount(all) } : null });
+}
+
+export function itemPage(i, { mail = null, place = null, home = false, arrived = false, evening = true, open = [], all = [], machines = [], midnight = 0, sent = null, vapid = "", error = "", note = "" } = {}) {
   const asking = i.state === "review", deciding = asking || needsYes(i);
   // A swipe moves to the neighbour in the same lane, in the order the lane shows.
   const { review, yes, ask, working, owes, awaits, next: waiting, done } = sort(all, running(all, machines), midnight), awaited = replying([i]).length > 0;
@@ -882,6 +966,7 @@ export function itemPage(i, { place = null, home = false, arrived = false, eveni
   const fold = (name, body, isOpen) => (body ? `<details${isOpen ? " open" : ""}><summary>${name}</summary><div class="body">${body}</div></details>` : "");
   const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
+  if (i.send) return mailPage(i, mail, { home, open, all, sent, vapid, machines, error, note, past: past ? `<h2>Earlier answers</h2>${past}` : "", from, evening });
   const r = reviewOf(i), planned = asking && i.plan;
   const checked = i.research ? markdown(i.research, i.id) : "", earlier = past ? `<h2>Earlier answers</h2>${past}` : "";
   // With a plan each part has its own name, and what was checked comes last. On the short page one row stands for all of them.

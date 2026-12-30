@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge, peekFragment, replying, nudgeWords, reviewOf, learnedPage, versionPage } from "./pages.js";
 import { parseReview, applied, wordsOf, ticketNote } from "./review.js";
+import { readSend, change, copyOf, markOf, filesOf, NOT_THIS_LINE } from "./send.js";
 import { wall as wallIn, fromWall as fromWallIn, age, dateWords, dayKey, dueAt, keepOff, stillGood, backFrom, morningOf, slot, nextMorning } from "./days.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 import { check as checkRule, apply as applyTap, clean as cleanRules, EMPTY } from "./learn.js";
@@ -34,6 +35,10 @@ const TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "
   mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
 const PART = 1_900_000; // Durable Object rows stop at 2 MB, so a longer file is kept in parts
 const MAX_FILE = 25_000_000;
+const SHA = /^[0-9a-f]{64}$/;
+const mailBox = (id) => "mail:" + id; // where the files of a mail that waits are kept: no item can have this name
+const everyFile = (i) => [i?.send, i?.sendBefore, i?.frozen].flatMap(filesOf);
+const CHANGED_MAIL = "This changed while you had it open. Read it again, then type yes.";
 const YEAR = 31536000;
 const UNDO_MS = 8000; // sessions see an answer only after this, so a wrong tap can be taken back
 const DAY = 86400_000;
@@ -93,7 +98,7 @@ function replyOf({ who, mine, since, away }, old) {
   return { who: name, mine, since: since === undefined ? (same ? old.since : now) : Number.isFinite(since) && since <= now ? since : now, ...(same && old.later && { later: old.later }), ...(away ? { away: { from: away.from, to: away.to } } : away === undefined && same && old.away ? { away: old.away } : {}) };
 }
 // What get() works out is never stored.
-const bare = ({ id, state, version, updated, files, back, due, full, ...data }) => data;
+const bare = ({ id, state, version, updated, files, back, due, full, sentAt, ...data }) => data;
 // A plan for the short and the full page, cut to shape: every part there, and one way for each answer, left empty for an answer that only
 // leaves things as they are. Anything else is no plan.
 function planOf(p, options) {
@@ -223,7 +228,7 @@ export class Board extends DurableObject {
     if (!row) return null;
     const data = JSON.parse(row.data);
     const r = data.reply, home = r && backFrom(r.away, Date.now(), zone(this.env)), due = r && { off: home ? dateWords(morningOf(home, { zone: zone(this.env), hour: 12 }), zone(this.env)) : "", age: age(r.since, Date.now(), zone(this.env)), date: dateWords(r.since, zone(this.env)), back: r.later > Date.now() ? clock(r.later, this.env) : "" };
-    return { ...data, id, state: row.state, version: row.version, updated: row.updated, files: [...row.files], back: data.later > Date.now() ? clock(data.later, this.env) : "", ...(due && { due }), ...(data.plan && { full: this.fullPages() }) };
+    return { ...data, id, state: row.state, version: row.version, updated: row.updated, files: [...row.files], back: data.later > Date.now() ? clock(data.later, this.env) : "", ...(data.send && data.frozen && row.state === "done" && { sentAt: `Sent ${clock(data.finished ?? data.finishedBy ?? row.updated, this.env)}` }), ...(due && { due }), ...(data.plan && { full: this.fullPages() }) };
   }
   // Every open task, however old, and the finished ones that changed last.
   list(done = 300) {
@@ -284,7 +289,7 @@ export class Board extends DurableObject {
   // and does the work; this takes the request off the list, so that nobody types it twice.
   typedYes(text) {
     const plain = (t) => t.toLowerCase().replace(/["'“”‘’*.!]/g, "").replace(/\s+/g, " ").trim();
-    this.markTyped((i) => plain(i.yes) === plain(text));
+    this.markTyped((i) => !i.send && plain(i.yes) === plain(text)); // a mail takes its yes only where the mail is on the screen
   }
   // "yes" typed in the box of a card. It counts for the words that card showed and for nothing else: if they changed since, nothing happens.
   // The assistant gets it with those words.
@@ -292,7 +297,7 @@ export class Board extends DurableObject {
   yes(id, words, word, seen = null) {
     const i = this.get(id);
     if (i && seen !== null && Number(seen) !== i.version) return "changed";
-    if (!/^\s*yes[.!]?\s*$/i.test(word) || !i || !needsYes(i) || i.yes !== words) return false;
+    if (!/^\s*yes[.!]?\s*$/i.test(word) || !i || i.send || !needsYes(i) || i.yes !== words) return false;
     this.markTyped((o) => o.id === id);
     this.say("you", `Yes: ${words}`, id);
     return true;
@@ -304,10 +309,52 @@ export class Board extends DurableObject {
       this.save(id, state === "review" ? "building" : state, { ...data, typed: Date.now(), ...(state === "building" ? {} : { begun: Date.now() }) });
     }
   }
-  // What a review posts, with the person's changes. After the typed yes it is the copy made then.
+  // The typed yes on a mail or message. It counts for the version and the very words that were on the screen.
+  async yesSend(id, version, hash) {
+    const i = this.get(id);
+    if (!i?.send || i.state !== "review" || i.typed) return false;
+    const copy = copyOf(i.send, i.edits);
+    if (Number(version) !== i.version || hash !== (await markOf(copy)) || this.get(id)?.version !== i.version) return "changed";
+    if (filesOf(copy).some((f) => !this.fileInfo(mailBox(id), f.sha))) return "missing";
+    const data = bare(i), now = Date.now();
+    delete data.claimed; delete data.taker; delete data.sendBefore; delete data.later;
+    this.save(id, "building", { ...data, frozen: { ...copy, typed: now }, typed: now, begun: now });
+    this.say("you", `Yes: ${i.yes}`, id);
+    return true;
+  }
+  // A change by hand, { block, text } or { field, text }, or "undo": the last one by hand, then what the session changed. Returns why not, or "".
+  editSend(id, version, edit) {
+    const old = this.get(id);
+    if (!old?.send || old.state !== "review" || old.typed) return "This can no longer be changed.";
+    if (Number(version) !== old.version) return "This changed while you had it open. Nothing was saved.";
+    const data = bare(old), edits = [...(old.edits ?? [])];
+    if (edit !== "undo") {
+      const now = copyOf(old.send, edits), made = change(now, edit);
+      if (made.error) return made.error;
+      if (JSON.stringify(copyOf(made.message)) === JSON.stringify(now)) return "";
+      edits.push({ ...edit, was: made.was });
+    } else if (edits.length) edits.pop();
+    else if (old.sendBefore) { data.send = old.sendBefore; delete data.sendBefore; delete data.removed; }
+    else return "There is nothing to undo.";
+    this.save(id, "review", { ...data, edits }, old.updated);
+    return "";
+  }
+  putMailFile(id, sha, type, body) { this.store(mailBox(id), sha, type, body); }
+  // Every file a message names has to be here. Its type and size are what the board saw, not what the session said.
+  mailFiles(id, message) {
+    for (const f of filesOf(message)) {
+      const got = this.fileInfo(mailBox(id), f.sha);
+      if (!got || got.size !== f.size) return { error: `the file ${f.name} has not arrived` };
+      f.type = got.type;
+    }
+    const odd = message.inline.find((f) => !f.type.startsWith("image/"));
+    return odd ? { error: `${odd.name} is not a picture: it cannot be inline` } : { message };
+  }
+  // What a review posts, with the person's changes, or the copy of a mail to send. After the typed yes it is the copy made then.
   reviewOut(id) {
-    const i = this.get(id), review = i && !i.frozen && parseReview(i.body);
+    const i = this.get(id), review = i && !i.frozen && !i.send && parseReview(i.body);
     if (i?.frozen) return i.frozen;
+    if (i?.send) return { ...copyOf(i.send, i.edits), typed: 0 };
     if (!review) return null;
     const ticket = review.ticket && { key: review.ticket.text, url: review.ticket.url, note: i.edits?.note ? ticketNote(review, i.edits) : null };
     return { pr: review.pr, ticket, verdict: review.verdict, words: wordsOf(review, i.edits), typed: 0, comments: applied(review, i.edits).map(({ level, file, line, text }) => ({ level, file, line: line ?? 0, text })) };
@@ -633,15 +680,29 @@ export class Board extends DurableObject {
     if (data.yes) data.yesAt = input.yes === undefined ? old.yesAt : Date.now();
     if (data.yes && old?.typed && input.yes === undefined) data.typed = old.typed;
     const state = input.state ?? old?.state ?? "review";
+    // A mail or message that waits for its yes. A new question without one takes the old one away.
+    const sending = input.send ?? (input.options && state === "review" ? null : old?.send);
+    const fresh = Boolean(input.send) && JSON.stringify(input.send) !== JSON.stringify(old?.send);
+    if (sending) {
+      data.send = sending;
+      if (input.send) data.removed = input.removed;
+      if (fresh) {
+        delete data.typed;
+        if (old?.send && !old.frozen) data.sendBefore = copyOf(old.send, old.edits); // what the person saw last, so the change is marked
+      } else {
+        for (const k of ["sendBefore", "edits", ...(input.send ? [] : ["removed"])]) if (old?.[k]) data[k] = old[k];
+        if (old?.frozen && input.yes === undefined) Object.assign(data, { frozen: old.frozen }, old.claimed && { claimed: old.claimed }, old.taker && { taker: old.taker });
+      }
+    }
     // A review that waits: the words come from its body and the person's changes, whatever was sent, and a new body drops the changes.
-    if (old?.edits && old.body === data.body) data.edits = old.edits;
-    const review = state === "review" && parseReview(data.body);
+    if (!sending && !old?.send && old?.edits && old.body === data.body) data.edits = old.edits;
+    const review = !sending && state === "review" && parseReview(data.body);
     if (review) {
       data.yes = wordsOf(review, data.edits);
       data.yesAt = old?.yes === data.yes && old.yesAt ? old.yesAt : Date.now();
       delete data.typed;
-    } else {
-      if (old?.frozen) data.frozen = old.frozen;
+    } else if (!sending) {
+      if (old?.frozen && !old.send) data.frozen = old.frozen;
       if (input.yes === undefined && old?.state === "review" && parseReview(old.body)) data.yes = ""; // no longer a review: its words go with it
     }
     // What a reviewer checks first. An empty set takes the box away; a set with gaps shows them as "Not checked".
@@ -666,7 +727,9 @@ export class Board extends DurableObject {
     else if (old?.begun) data.begun = old.begun;
     if (state === "review" && old?.state === "review" && old.later) data.later = old.later; // a changed text does not bring it back early
     // "quiet" is for relabelling: the item keeps its place in the lists.
-    return { item: this.save(id, state, data, input.quiet === true && old ? old.updated : undefined), asked: state === "review" && old?.state !== "review", replied: Boolean(had || data.reply) };
+    const item = this.save(id, state, data, input.quiet === true && old ? old.updated : undefined);
+    if (fresh || (old?.send && !sending)) this.dropMailFiles(id, everyFile(data));
+    return { item, asked: state === "review" && old?.state !== "review", replied: Boolean(had || data.reply) };
   }
   // PUT /api/replies: an open task gets only who is to reply, and keeps its place. A missing or finished one is opened as "queued".
   setReply(id, input) {
@@ -766,6 +829,8 @@ export class Board extends DurableObject {
   // One taker per answer. The same taker may ask again (a lost reply, a restart) and gets the same answer.
   claim(id, by) {
     const old = this.get(id);
+    // The typed yes on a mail is taken once, like an answer, so that it is sent once.
+    if (old?.send && old.frozen && old.state === "building") return old.claimed && old.claimed !== by ? null : old.claimed ? old : this.save(id, "building", { ...bare(old), claimed: by });
     if (!old?.answer) return null;
     if (old.state === "building" && old.claimed === by) return old;
     if (old.state !== "answered" || Date.now() - old.answer.at < UNDO_MS) return null;
@@ -779,7 +844,22 @@ export class Board extends DurableObject {
     this.save(id, "review", { ...data, answer: null }); this.ring("wait");
     return true;
   }
+  // The copy to send goes to one session only, so that nothing is sent twice. Asking again is fine. Gives the copy, or who has it.
+  takeSend(id, by) {
+    const i = this.get(id);
+    if (i.taker && i.taker !== by) return { taker: i.taker };
+    if (!i.taker) this.save(id, i.state, { ...bare(i), taker: by }, i.updated);
+    return { copy: i.frozen };
+  }
+  dropMailFiles(id, keep = []) {
+    const kept = new Set(keep.map((f) => f.sha));
+    for (const { name } of this.sql.exec("SELECT name FROM files WHERE item = ?", mailBox(id)).toArray()) {
+      if (kept.has(name)) continue;
+      for (const t of ["files", "parts"]) this.sql.exec(`DELETE FROM ${t} WHERE item = ? AND name = ?`, mailBox(id), name);
+    }
+  }
   remove(id) {
+    this.dropMailFiles(id);
     this.sql.exec("DELETE FROM files WHERE item = ?", id);
     this.sql.exec("DELETE FROM parts WHERE item = ?", id);
     this.sql.exec("DELETE FROM items WHERE id = ?", id);
@@ -790,14 +870,17 @@ export class Board extends DurableObject {
   // A file's row holds its first part; the rest are in "parts".
   putFile(item, name, type, body) {
     if (!this.get(item)) return false;
+    this.store(item, name, type, body);
+    this.stored(item);
+    this.ring("page");
+    return true;
+  }
+  store(item, name, type, body) {
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("DELETE FROM parts WHERE item = ? AND name = ?", item, name);
       this.sql.exec("INSERT OR REPLACE INTO files (item, name, type, body) VALUES (?, ?, ?, ?)", item, name, type, body.slice(0, PART));
       for (let n = 1; n * PART < body.byteLength; n++) this.sql.exec("INSERT INTO parts (item, name, n, body) VALUES (?, ?, ?, ?)", item, name, n, body.slice(n * PART, (n + 1) * PART));
     });
-    this.stored(item);
-    this.ring("page");
-    return true;
   }
   fileInfo(item, name) {
     return this.sql.exec(`SELECT type, length(body) + coalesce((SELECT sum(length(body)) FROM parts WHERE item = files.item AND name = files.name), 0) AS size
@@ -906,7 +989,7 @@ async function cookieValue(env) {
 }
 
 const SECURE = {
-  "content-security-policy": "default-src 'none'; script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob:; media-src 'self' blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "content-security-policy": "default-src 'none'; script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "referrer-policy": "same-origin", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow", "cache-control": "no-store, no-transform",
 };
 const html = (body, status = 200, extra = {}) => new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8", ...SECURE, ...extra } });
@@ -992,6 +1075,25 @@ async function sendUpload(request, board, id) {
     ...(u.type === "text/plain" ? { "content-type": "text/plain; charset=utf-8" } : {}) });
 }
 
+// A file of a mail that waits, by what is in it. Only pictures and PDFs open in the browser; everything else is saved.
+async function sendMailFile(request, board, id, sha) {
+  const i = await board.get(id), f = i && everyFile(i).find((x) => x.sha === sha);
+  if (!f) return html("Not found", 404);
+  const shown = /^image\/|^application\/pdf$/.test(f.type), name = f.name.replace(/[^ A-Za-z0-9._()-]/g, "-");
+  return sendFile(request, board, mailBox(id), sha, { "content-disposition": `${shown ? "inline" : "attachment"}; filename="${name}"; filename*=UTF-8''${encodeURIComponent(f.name.toWellFormed())}`, ...(!shown && { "content-type": "application/octet-stream" }) });
+}
+async function takeMailFile(request, board, id, sha) {
+  if (!SHA.test(sha ?? "")) return json({ error: "the name of a mail's file is its sha256" }, 400);
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_FILE) return json({ error: "file over 25 MB" }, 413);
+  const body = await request.arrayBuffer();
+  if (body.byteLength > MAX_FILE) return json({ error: "file over 25 MB" }, 413);
+  const sum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", body))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (!body.byteLength || sum !== sha) return json({ error: "the file is not the one that was named" }, 400);
+  const [type] = sniff(new Uint8Array(body, 0, Math.min(16, body.byteLength))) ?? ["application/octet-stream"];
+  await board.putMailFile(id, sha, type === "text/plain" ? "application/octet-stream" : type, body);
+  return json({ ok: true });
+}
+
 async function signIn(env, key, next) {
   if (!(await same(key, env.VIEW_KEY))) return html(loginPage(next, true), 401);
   return welcome(env, next);
@@ -1007,6 +1109,9 @@ async function shownNow(board, i) {
   await board.showReview(i.id);
   return board.get(i.id);
 }
+
+// What a mail's page needs besides the item: where this board is, and the mark of the very message that is drawn.
+const onScreen = async (i, url) => (i?.send ? { origin: url.origin, hash: await markOf(copyOf(i.send, i.edits)) } : null);
 
 // Until the undo time is over, a session still sees the question as open.
 const held = (i) => (i.state === "answered" && Date.now() - i.answer.at < UNDO_MS ? { ...i, state: "review", answer: null, first: undefined } : i);
@@ -1101,9 +1206,20 @@ async function api(request, env, ctx, board, parts) {
     if (body.byteLength > MAX_FILE) return json({ error: "file over 25 MB" }, 413);
     return (await board.putFile(id, name, type, body)) ? json({ ok: true }) : json({ error: "no such item" }, 404);
   }
+  if (sub === "mail" && request.method === "PUT") return takeMailFile(request, board, id, name);
+  if (sub === "mail" && request.method === "GET" && SHA.test(name ?? "")) return sendMailFile(request, board, id, name);
   if (sub === "review" && !name && request.method === "GET") {
-    const out = await board.reviewOut(id);
+    const item = await board.get(id), out = item && !item.send && (await board.reviewOut(id));
     return out ? json(out) : json({ error: "no such review" }, 404);
+  }
+  if (sub === "send" && !name && request.method === "GET") {
+    const item = await board.get(id);
+    if (!item?.send) return json({ error: "no mail or message here" }, 404);
+    if (!item.frozen || !["building", "queued"].includes(item.state)) return json({ error: item.state === "done" ? "closed: nothing is left to send" : "no typed yes yet for what is on the board" }, 409);
+    const by = String(query.get("by") ?? "").trim().slice(0, 80);
+    if (!by) return json({ error: "say who takes it" }, 400);
+    const { copy, taker } = await board.takeSend(id, by);
+    return copy ? json(copy) : json({ error: `${taker} has it and sends it. Send nothing.` }, 409);
   }
   if (sub) return json({ error: "not found" }, 404);
   if (request.method === "GET") {
@@ -1119,6 +1235,14 @@ async function api(request, env, ctx, board, parts) {
   if (input.state && (!STATES.includes(input.state) || input.state === "answered")) return json({ error: "bad state" }, 400);
   if (input.options && !Array.isArray(input.options)) return json({ error: "options must be a list" }, 400);
   if (input.reply !== undefined && input.reply !== null && !goodReply(input.reply)) return json({ error: "reply needs who (1 to 40 characters) and mine (true or false), or null" }, 400);
+  delete input.removed;
+  if (input.send !== undefined) {
+    if (input.state !== "review" || !String(input.yes ?? "").trim()) return json({ error: "a mail or message is asked with state review and the words for the typed yes" }, 400);
+    const read = readSend(input.send), got = read.error ? read : await board.mailFiles(id, read.message);
+    if (got.error) return json({ error: got.error }, 400);
+    input.send = got.message;
+    input.removed = read.removed;
+  }
   const { item, asked, replied } = await board.put(id, input);
   const loud = asked && input.silent !== true;
   if (loud) ctx.waitUntil(notify(env, board, new URL(request.url).origin));
@@ -1324,7 +1448,7 @@ async function handle(request, env, ctx) {
       const after = open.findIndex((i) => i.id === url.searchParams.get("after"));
       const at = after < 0 ? Number(url.searchParams.get("at")) || 0 : after + 1; // "at" is where the answered one stood
       const item = await shownNow(board, open[at % open.length]), midnight = dayAt(0, 0, env);
-      return html(item ? itemPage(item, { home: true, open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines, midnight, done }).replace('data-empty="1"', `data-empty="1" data-seen="${seen}"`));
+      return html(item ? itemPage(item, { home: true, mail: await onScreen(item, url), open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines, midnight, done }).replace('data-empty="1"', `data-empty="1" data-seen="${seen}"`));
     }
     if (parts[0] === "f" && parts.length === 3 && ID.test(parts[1])) {
       return sendFile(request, board, parts[1], parts[2]);
@@ -1335,11 +1459,35 @@ async function handle(request, env, ctx) {
       const show = async (more, status) => {
         await shownNow(board, item);
         const [now, all, machines] = await board.many([["get", item.id], ["list"], ["machines"]]);
-        return html(itemPage(now, { open: waitingIn(all), all, machines, midnight: dayAt(0, 0, env), vapid, evening: wall(Date.now(), env).hour < 20, ...more }), status);
+        return html(itemPage(now, { open: waitingIn(all), all, machines, midnight: dayAt(0, 0, env), vapid, evening: wall(Date.now(), env).hour < 20, mail: await onScreen(now, url), ...more }), status);
       };
       // A form sent from the sheet over the list comes back to the list, to the same project.
       const toList = (form, what) => go("/all?" + new URLSearchParams({ ...(form.get("project") && { project: String(form.get("project")) }), [what]: item.id }));
-      if (parts[2] === "peek" && request.method === "GET") return html(peekFragment(item, wall(Date.now(), env).hour < 20));
+      if (parts[2] === "peek" && request.method === "GET") return html(peekFragment(item, wall(Date.now(), env).hour < 20, await onScreen(item, url)));
+      if (parts[2] === "mail" && parts.length === 4 && ["GET", "HEAD"].includes(request.method)) return sendMailFile(request, board, item.id, parts[3]);
+      // The box under a mail. Only the typed word yes sends it: anything else, and every spoken word, goes to the session as a change asked for.
+      if (parts[2] === "mail" && parts.length === 3 && request.method === "POST") {
+        const form = await request.formData(), note = String(form.get("note") ?? "").trim().slice(0, 5000), spoken = form.get("spoken") === "1", files = fids(form);
+        if (!item.send) return show({ error: "There is no mail here." }, 409);
+        if (!note && !files.length) return show({ error: "Type yes, or what to change." }, 400);
+        const done = (what) => (form.get("from") === "all" ? toList(form, what) : go(`/t/${item.id}`));
+        if (/^yes[.!]?$/i.test(note) && !files.length) {
+          if (spoken) return show({ error: "A spoken yes sends nothing. Type yes." }, 400);
+          const res = await board.yesSend(item.id, Number(form.get("version")), String(form.get("hash") ?? ""));
+          if (res === "changed") return form.get("from") === "all" ? show({ error: CHANGED_MAIL }, 409) : go(`/t/${item.id}?changed=1`);
+          if (res !== true) return show({ error: res === "missing" ? "A file has not arrived. Nothing is sent." : "This is no longer waiting for a yes." }, 409);
+          return done("posting");
+        }
+        const res = await board.answer(item.id, Number(form.get("version")), "", note, spoken, files, false);
+        if (res.error) return show({ error: res.error === "missing" ? "A file did not arrive, so nothing was sent. Add it again." : "This changed while you had it open, so nothing was sent. Read it again.", note }, 409);
+        return done("sent");
+      }
+      if (parts[2] === "edit" && request.method === "POST") {
+        const form = await request.formData(), block = String(form.get("block") ?? ""), field = String(form.get("field") ?? ""), text = String(form.get("text") ?? "").slice(0, 4001);
+        const edit = form.get("do") === "undo" ? "undo" : field ? { field, text } : /^\d{1,4}$/.test(block) ? { block: Number(block), text } : null;
+        const why = edit ? await board.editSend(item.id, Number(form.get("version")), edit) : "That change was not understood.";
+        return why ? show({ error: why }, why === NOT_THIS_LINE ? 422 : 409) : go(`/t/${item.id}`);
+      }
       if (parts[2] === "view" && request.method === "POST") {
         const form = await request.formData();
         await board.setFullPages(form.get("view") === "full");
@@ -1391,7 +1539,7 @@ async function handle(request, env, ctx) {
         return done;
       }
       if (parts.length === 2) return show({ place: placeOf(url.searchParams), ...(url.searchParams.has("replied") && { sent: item }), ...(url.searchParams.has("posting") && { sent: { posting: true } }),
-        ...(url.searchParams.has("changed") && { error: "This changed while you had it open. Read it again, then type yes." }) });
+        ...(url.searchParams.has("changed") && { error: CHANGED_MAIL }) });
       if (parts[2] === "see" && parts.length === 4 && item.files.includes(parts[3])) return html(picturePage(item, parts[3]));
     }
     return html("Not found", 404);

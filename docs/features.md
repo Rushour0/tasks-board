@@ -5,6 +5,9 @@
 - **Review code from your phone.** A code review a session writes gets its own page: the verdict, the comments worst first, the
   code folded. Change a comment or leave it out, tap the button and type yes to the exact words. The session posts what you saw. A switch also has it noted on the
   ticket, if the review names one.
+- **See a mail or message as it will look.** A mail, Slack message, GitHub or Jira comment that waits for your yes is shown
+  whole, with every address and attachment. Tap a line to change it yourself, or write what to change. Changes are marked and can be
+  undone. Only a typed "yes" to what is on the screen sends it, and the session sends that copy, not its own.
 - **See who owes a reply.** Tasks lists who waits for you and who you wait for, the longest first. When a reply has waited a
   working day, one popup at 10:00 says who. Weekends and your days off do not count. Tap "Got a reply" and it is gone; nothing is sent from there.
 - **Decide in seconds.** One question at a time. Every answer is in view, the suggested one first with its reason, and

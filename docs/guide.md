@@ -203,6 +203,16 @@ session is the id of a task on your board.
   tap Send. It counts for those words only. Sessions set it with `review ask --yes "words"` or `review task --yes "words"`.
 - No mic button? That browser has no speech recognition. The mic on your keyboard works everywhere.
 
+## Mails and messages
+
+- A session puts one up with `review ask ID --title ... --summary ... --yes "..." --send-file F.json` (see `review --help`) and,
+  after your yes, gets the copy to send with `review sent-copy ID`. Only the first session that asks gets it, so nothing goes out twice.
+- The board cleans the HTML: no scripts, forms, style blocks or pictures from outside. The page says what was taken out, and the
+  copy to send is the cleaned one. It is shown in a frame that runs no scripts and loads nothing from elsewhere.
+- Text you cannot see, and a link that names one address and leads to another, are pointed out.
+- A change on the page or a new version from the session needs a new yes. A spoken yes, a tap or other words send nothing.
+- The board does not send anything itself.
+
 ## Before you turn on Chat
 
 It lets your phone start work on your laptop, with no one there to approve each step. Anyone with your sign-in link can do the same.

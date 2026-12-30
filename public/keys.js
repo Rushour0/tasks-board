@@ -16,7 +16,7 @@ const rows = () => $$(".views a[href], main>.yes>a[href], main>a.yes-more, .lane
 // Only the answers of a question: never the box for a typed yes, and never its Send button.
 const answers = () => $$("form.answer button.opt[name=choice]").slice(0, 6);
 // The box to write in, with its voice and file buttons: a message, or the person's own answer. Nothing here sends it.
-const own = (what) => $("form.talk .own, form.answer .own")?.querySelector(what);
+const own = (what) => $("form.talk .own, form.answer .own, form.mail-say .own")?.querySelector(what);
 const voice = () => { const b = own(".mic"); return b?.checkVisibility() ? b : null; };
 const upload = () => (own(".clip:not([hidden])") ? own(".pick-file") : null);
 const scrollsSideways = (e) => { for (; e && e !== document.body; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX) && !e.matches(".views, .lanes")) return true; return false; };

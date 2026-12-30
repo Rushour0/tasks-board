@@ -5,6 +5,7 @@ import { wire } from "./box.js";
 import { upgrade } from "./pick.js";
 import { wear } from "./toast.js";
 import * as files from "./files.js";
+import { wireMail } from "./mail.js";
 
 const list = document.querySelector(".calm"), main = document.querySelector("main");
 const wide = matchMedia("(min-width:1200px)"), still = matchMedia("(prefers-reduced-motion:reduce)");
@@ -64,10 +65,12 @@ async function show(link, next = false) {
   for (const form of sheet.querySelectorAll("form[action^='/t/']")) {
     for (const [name, value] of [["from", "all"], ["project", project]]) if (value) form.append(Object.assign(document.createElement("input"), { type: "hidden", name, value }));
   }
+  // A mail: drawn and written on as on its own page. A change by hand draws it again in the sheet.
+  wireMail(sheet, { signal: off.signal, again: () => show(row), from: "all" });
   const box = sheet.querySelector("form.answer, form.talk");
   if (box) wire(box, { signal: off.signal, send: () => send(box) });
   // After the box's own turn: with files it holds the form back until they have arrived.
-  for (const form of sheet.querySelectorAll("form[action^='/t/']")) form.addEventListener("submit", (e) => { if (!e.defaultPrevented) { e.preventDefault(); send(form, e.submitter); } }, { signal: off.signal });
+  for (const form of sheet.querySelectorAll("form[action^='/t/']:not([action$='/edit'])")) form.addEventListener("submit", (e) => { if (!e.defaultPrevented) { e.preventDefault(); send(form, e.submitter); } }, { signal: off.signal });
   history[fresh ? "pushState" : "replaceState"]({ peek: href }, "");
   const at = link.getBoundingClientRect().top;
   modal();
@@ -106,7 +109,7 @@ async function send(form, by) {
   busy = true;
   buttons.forEach((b) => (b.disabled = true));
   sheet.classList.add("busy");
-  const r = await fetch(form.getAttribute("action"), { method: "POST", body, cache: "no-store", signal: AbortSignal.timeout(20_000) }).catch(() => null);
+  const r = await fetch(by?.getAttribute("formaction") ?? form.getAttribute("action"), { method: "POST", body, cache: "no-store", signal: AbortSignal.timeout(20_000) }).catch(() => null);
   const text = await r?.text().catch(() => null);
   free();
   if (r?.status === 401) return location.assign(own);
