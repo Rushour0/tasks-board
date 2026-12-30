@@ -26,6 +26,8 @@
                      One screen per picture: never paste two screens into one image. Show 2 pairs at most.
           --image    other pictures, when nothing is being compared.
                      All three also take a short video (mp4, mov, webm; 25 MB at most). Use one when movement is the point.
+                     When the choices are A, B and C, give each one its own picture with that letter and its name drawn large at the
+                     top, in the same order. Start each option with the same letter: "A: Front desk for parents".
           --plan-file  needed when 2 or more --option are real ways to do something (not "Not now"), and for any ask with --plan.
                      The page then has Short and Full, and {OWNER} picks. Small look, nothing to decide: --small instead.
                      Releases (--yes) and code reviews need none. Plain text, every part needed but "more":
