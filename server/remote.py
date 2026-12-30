@@ -4,7 +4,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 PATHS = ["src", "public", "server", "wrangler.jsonc", "package.json", "package-lock.json"]
-TABLES = ("items", "files", "parts", "messages", "spoken", "sent", "quotes", "seen", "machines", "reminded", "uploads", "attached", "noted", "subs", "pushlog")
+TABLES = ("items", "files", "parts", "messages", "firsts", "spoken", "sent", "quotes", "seen", "machines", "reminded", "uploads", "attached", "noted", "subs", "pushlog")
 
 
 class Server:

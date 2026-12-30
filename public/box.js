@@ -18,13 +18,13 @@ export function wire(form, { signal, after = null, chatting = false, send = null
   const speech = voice(form, signal);
   const tray = files.tray(form, speech.say, outgoing, after, signal);
   // Takes the message out of the box. It is stored before the box is emptied.
-  function take(quote) {
+  function take(quote, first) {
     const { text, about, spoken } = form.elements;
     speech.begin();
     const list = tray.list();
     if (!text.value.trim() && !list.length) return null;
     if (list.length > files.MOST) { speech.say(`Up to ${files.MOST} files in one message.`); return null; }
-    const stored = outbox.add({ text: text.value.trim(), about: about?.value ?? "", title: about ? document.querySelector("#pk-title, h1:not(.sr)").textContent : "", spoken: spoken.value === "1", quote: quote?.() ?? null, ...(list.length && { files: list }) });
+    const stored = outbox.add({ text: text.value.trim(), about: about?.value ?? "", title: about ? document.querySelector("#pk-title, h1:not(.sr)").textContent : "", spoken: spoken.value === "1", quote: quote?.() ?? null, ...(first && { first: true }), ...(list.length && { files: list }) });
     text.value = "";
     speech.sent();
     tray.release();
@@ -43,10 +43,10 @@ export function wire(form, { signal, after = null, chatting = false, send = null
   if (talk && !chatting) form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (tray.busy && !(await ready())) return;
-    const first = !outbox.list().length, took = take();
+    const next = !outbox.list().length, took = take(undefined, e.submitter?.name === "first");
     if (!took) return;
     // A head start; Chat tries again with the same id. Files are sent from Chat, where their progress shows.
-    if (!took.stored || (first && !took.files)) { const trip = outbox.post(outbox.list()[0]); if (!took.stored) await trip; }
+    if (!took.stored || (next && !took.files)) { const trip = outbox.post(outbox.list()[0]); if (!took.stored) await trip; }
     location.assign("/chat");
   });
   // An answer with files: they go first, then the form, with the button that was pressed. Without files it is sent as ever.
@@ -64,7 +64,7 @@ export function wire(form, { signal, after = null, chatting = false, send = null
       e.preventDefault();
       if (going) return;
       going = true;
-      const by = e.submitter, choice = by?.name === "choice" ? by.value : "";
+      const by = e.submitter, choice = by?.name === "choice" ? by.value : "", first = by?.name === "first" ? "1" : "";
       buttons().forEach((b) => (b.disabled = true));
       if (!(await tray.settled())) return free();
       const list = tray.list();
@@ -80,6 +80,7 @@ export function wire(form, { signal, after = null, chatting = false, send = null
       speech.say("Sending");
       extra("files", list.map((f) => f.id).join(","));
       extra("choice", choice);
+      extra("first", first);
       if (!send) return form.submit();
       going = false;
       send();

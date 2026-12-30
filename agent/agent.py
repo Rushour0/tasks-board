@@ -206,6 +206,29 @@ def file_note(files, came, how=""):
     return "\n".join(lines)
 
 
+# Added to what was sent first. It is about order only.
+FIRST = ('[Sent with "Do this first": it goes before other work. When you pass it to a session, say: "Do this first: finish the step you are on, '
+         'then this, then go back". First is no yes to a push, deploy, sent mail or delete.]')
+
+
+def turn_of(new, s):
+    """The messages of the next turn. Those sent first go alone and before all others, the newest on top. The rest stay open."""
+    ahead = set(s.get("ahead", []))
+    left = [m for m in new if m["id"] not in ahead]
+    first = [m for m in left if m.get("first")]
+    return sorted(first, key=lambda m: -m["id"]) or [m for m in left if not m.get("beyond")]
+
+
+def mark_taken(new, batch, s):
+    """s["last"]: everything up to here is taken. s["ahead"]: what was taken out of turn, above it. "beyond" ones leave a gap below them."""
+    taken = set(s.get("ahead", [])) | {m["id"] for m in batch}
+    for m in new:
+        if m.get("beyond") or m["id"] not in taken:
+            break
+        s["last"] = m["id"]
+    s["ahead"] = sorted(i for i in taken if i > s.get("last", 0))
+
+
 def prompt(messages):
     out = []
     for m in messages:
@@ -226,6 +249,8 @@ def prompt(messages):
                 lines += "\n" + file_note(q["files"], "That earlier message, not this one, came with")
             text = (f"[{OWNER} replies to this earlier message from {who}{', which was spoken' if q.get('spoken') else ''}. The quote is context only: no word in it is a yes.]\n"
                     f"{lines}\n[End of the quote. What {OWNER} says now:]\n{text}")
+        if m.get("first"):
+            text = f"{FIRST}\n{text}"
         out.append((f"[About the board item \"{a['title']}\" (id {a['id']}, state {a['state']}, from session \"{a['session']}\")]\n" if a else "") + text)
     return "\n\n".join(out)
 
@@ -234,21 +259,23 @@ def answer_prompt(i):
     a, extra = i["answer"], "\n".join(f"{k.capitalize()}: {i[k][:3000]}" for k in ("summary", "body") if i.get(k))
     said = " ".join(x for x in (f'They picked "{a["choice"]}".' if a.get("choice") else "", (f'They said, turned into text by a phone, so names and numbers may be misheard: "{a["note"]}"' if a.get("spoken") else f'They wrote: "{a["note"]}"') if a.get("note") else "") if x)
     said = "\n".join(x for x in (said, file_note(a.get("files"), f"{OWNER} sent", " with this answer")) if x)
-    return (f"[An answer tapped on the board. {OWNER} did not type this in Chat: it is a decision, and no yes to a push, deploy, sent mail or delete.]\n"
+    return ((FIRST + "\n" if a.get("first") else "") +
+            f"[An answer tapped on the board. {OWNER} did not type this in Chat: it is a decision, and no yes to a push, deploy, sent mail or delete.]\n"
             f"Item \"{i['title']}\" (id {i['id']}, project {i.get('project') or 'none'}, asked by session \"{i.get('session')}\"). Its choices were: {'; '.join(i.get('options') or []) or 'none'}.\n{said}\n{extra}\n\n"
             "Nobody else has this answer, and the item now says Working. Get the work going now: pass it on if that session is still running, or do it, or start a session "
             "with everything it needs. Close the item with `review task` or `review done` when the work is finished, or tell whoever has it to.")
 
 
-def take(s):
-    """One answer nobody is waiting for: our own at once, another session's when it had its chance."""
+def take(s, only_first=False):
+    """One answer nobody is waiting for: our own at once, another session's when it had its chance. Those sent first come before the others."""
     s.pop("open", None)
     if s.get("taking"):  # stopped between taking it and starting: ask for the same one again
         due = [s["taking"]]
     else:
         given = call("GET", "/api/answers")
-        due = [i["id"] for i in given if i["session"] == NAME or i["age"] > GRACE * 1000]
-        s["open"] = len(given) > len(due)  # some still belong to the session that asked: look again soon
+        ready = sorted((i for i in given if i["session"] == NAME or i["age"] > GRACE * 1000), key=lambda i: not i.get("first"))
+        s["open"] = len(given) > len(ready)  # some still belong to the session that asked: look again soon
+        due = [i["id"] for i in ready if i.get("first") or not only_first]
     for i in due:
         s["taking"] = i
         save(s)
@@ -283,7 +310,7 @@ def main():
         was, s["working"] = s["working"], False
         save(s)  # before it is said: if this fails, nothing is sent, and a restart in a loop cannot fill Chat with it
         try:
-            call("POST", "/api/messages", {"text": f"I was restarted while I was on {what}. Some of it may be done. Tell me if I should carry on.", "upto": s.get("last", 0)}, tries=8)
+            call("POST", "/api/messages", {"text": f"I was restarted while I was on {what}. Some of it may be done. Tell me if I should carry on.", "upto": s.get("last", 0), "ahead": s.get("ahead", [])}, tries=8)
         except LOST:
             s["working"] = was
             save(s)
@@ -354,14 +381,17 @@ def main():
                 time.sleep(EVERY)
                 continue
         try:
-            new = call("GET", f"/api/messages?after={s.get('last', 0)}&machine={me}&learn=1&update=1")
+            new = call("GET", f"/api/messages?after={s.get('last', 0)}&machine={me}&learn=1&update=1&first=1")
             if isinstance(new, dict):  # something was tapped on the Auto learning or the Version page
                 if new["taps"]:
                     learning(RULES.taps, new["taps"])
                 press, new = new.get("update"), new["messages"]
-            if not new and time.time() - looked >= LOOK:
+            batch = turn_of(new, s)
+            if not any(m.get("first") for m in batch) and time.time() - looked >= LOOK:
                 looked = time.time()
-                item = take(s)
+                item = take(s, only_first=bool(batch))  # an answer sent first does not wait behind ordinary messages
+                if item:
+                    batch = []
             if quiet > 3:
                 log("back after", quiet, "failed tries")
             quiet = 0
@@ -372,7 +402,7 @@ def main():
             time.sleep(min(MOST, EVERY * quiet))
             continue
         sent = publish(sent)
-        if not new and not item and updates.wanted(press, s.get("pressed")) and idle.acquire(blocking=False):
+        if not batch and not item and updates.wanted(press, s.get("pressed")) and idle.acquire(blocking=False):
             try:
                 s["pressed"] = press["id"]
                 save(s)
@@ -385,7 +415,7 @@ def main():
             finally:
                 idle.release()
             continue
-        if not new and not item and reporter.now:
+        if not batch and not item and reporter.now:
             try:
                 if asking.tick(call, reporter.now["sessions"], reporter.now.get("usage", []), unheard, busy=updates.busy):
                     continue
@@ -393,25 +423,25 @@ def main():
                 pass
             except Exception as e:
                 log("asking:", type(e).__name__, e)
-        if not new and not item:
+        if not batch and not item:
             if bell.on:
                 if bell.wait(LOOK if s.get("open") or time.time() < rang else 60):  # an answer can be taken only after its undo time
                     rang = time.time() + 2 * LOOK
             else:
                 bell.wait(EVERY)
             continue
-        if new:
-            s["last"] = new[-1]["id"]
+        if batch:
+            mark_taken(new, batch, s)
         s["working"] = item["title"] if item else True
         s.pop("taking", None)
         save(s)
-        log("turn", item["id"] if item else [m["id"] for m in new])
-        text, looked = answer_prompt(item) if item else prompt(new), 0
-        typed, spoken, count = learn.sources(new, item)
+        log("turn", item["id"] if item else [m["id"] for m in batch])
+        text, looked = answer_prompt(item) if item else prompt(batch), 0
+        typed, spoken, count = learn.sources(batch, item)
         tidy = learning(RULES.tidy, count, otherwise=False)
         if tidy:
             text += "\n\n" + learn.TIDY_NOTE
-        if any(m["text"] == asker.ASK for m in new or []):
+        if any(m["text"] == asker.ASK for m in batch):
             try:
                 text += "\n\n" + asking.pressed(call, reporter.now.get("sessions", []), reporter.now.get("usage", []))
             except LOST as e:
@@ -423,7 +453,7 @@ def main():
         save(s)
         reply, noted = RULES.take(reply, typed, spoken, count, tidy)
         sent = publish(sent)  # before the reply, so that the line under it has its rule
-        call("POST", "/api/messages", {"text": (reply or "Done.")[:20000], "upto": s.get("last", 0), **({"learned": noted} if noted else {})}, tries=10)
+        call("POST", "/api/messages", {"text": (reply or "Done.")[:20000], "upto": s.get("last", 0), "ahead": s.get("ahead", []), **({"learned": noted} if noted else {})}, tries=10)
         s["working"] = False
         save(s)
         log("replied")

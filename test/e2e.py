@@ -147,9 +147,9 @@ try:
     check("a typed answer has no spoken mark", "spoken" not in out)
     t = http("GET", f"/t/{ID}", Cookie=cookie)[1].decode()
     check("picked up shows on the page", 'aria-current="step"' in t and t.index("You said") < t.index("go &lt;i&gt;on") and re.search(r'aria-current="step">.*?</svg>Working', t) is not None)
-    t = http("GET", "/all?project=Board%20test", Cookie=cookie)[1].decode()
+    t = http("GET", "/all?project=Board%20test", Cookie=cookie + "; layout=list")[1].decode()
     check("the list can show one project", t.count('class="card ') == 1 and f'/t/{ID}"' in t)
-    t = http("GET", "/all", Cookie=cookie)[1].decode()
+    t = http("GET", "/all", Cookie=cookie + "; layout=list")[1].decode()
     # It was answered, so it was asked for: it stands in that group, above Working.
     check("the list shows where it stands, one line without my answer", "go &lt;i&gt;on" not in t and t.index('id="asked"') < t.index(f'/t/{ID}"') < t.index('id="lane1"'))
     check("too late to undo once picked up", http("POST", f"/t/{ID}/undo", {"a": "1"}, Origin=BASE, Cookie=cookie)[0] == 409)
@@ -164,7 +164,7 @@ try:
     http("POST", path, {"version": api()["version"], "choice": "1", "note": "", "spoken": "1"}, Origin=BASE, Cookie=cookie); time.sleep(8.5)
     check("a tapped answer with no words is not spoken", api()["answer"]["choice"] == "Yes" and "spoken" not in api()["answer"])
     cli(*ask, stdin=md)
-    check("board lists it", f'/t/{ID}"'.encode() in http("GET", "/all", Cookie=cookie)[1])
+    check("board lists it", f'/t/{ID}"'.encode() in http("GET", "/all", Cookie=cookie + "; layout=list")[1])
     cli(*[f"{ID}-b" if x == ID else x for x in ask], stdin=md)
     near = lambda i: dict(re.findall(r' data-(prev|next)="/t/([a-z0-9-]+)"', http("GET", f"/t/{i}", Cookie=cookie)[1].decode()))
     first, last = near(ID).get("next"), near(f"{ID}-b").get("prev")  # another session may ask something in between
@@ -177,7 +177,7 @@ try:
         m("aaaaaa111111", "Laptop", [{"name": "Fix <b>search</b>", "project": "Recipe site", "account": "work", "background": True, "busy": True, "started": now - 7200000, "chat": "session_01Abc", "ours": True},
             {"name": "Try colours", "project": "Photo app", "started": now - 60000, "chat": "https://evil.example"}], [{"name": "Old one", "started": now - 9000000, "ended": now - 3600000}])
         m("bbbbbb222222", "Studio", [{"name": "Render", "project": "Photo app", "started": now}]); m("bbbbbb222222", "Studio Mac", [{"name": "Render", "project": "Photo app", "started": now}])
-        l = http("GET", "/all", Cookie=cookie)[1].decode(); l = l[l.index('class="machines"'):]
+        l = http("GET", "/all", Cookie=cookie + "; layout=list")[1].decode(); l = l[l.index('class="machines"'):]
         check("each machine keeps its own list, and its new name", all(x in l for x in ("Laptop<small>", "Studio Mac<small>", "Try colours", "Render", "4 open")) and l.count("<strong>Tasks chat</strong>") == 1 and "Studio<small>" not in l)
         check("a session shows if it is busy, its account and its age", "Busy, work. Opened 2 h ago" in l and "Idle. Opened 1 min ago" in l and "Old one</strong><span>Closed 1 h ago" in l)
         check("only real chat links, and names stay text", l.count('href="') == 3 and l.count('href="/learned"') == 1 and l.count('href="/chat"') == 1 and "https://claude.ai/code/session_01Abc" in l and "evil" not in l and "<b>search" not in l)

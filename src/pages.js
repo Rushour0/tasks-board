@@ -1,7 +1,10 @@
+import { pieces, fold as folded } from "./find.js";
 import { Marked } from "marked";
 import { dateWords } from "./days.js";
 import { parseReview, applied, buttonWords, ticketNote, VERDICT } from "./review.js";
 import { ASSISTANT, needsYes, askedList, askedLine, whyWaiting, sessionClosed } from "./asked.js";
+import { view, screen, changed } from "./send.js";
+import { links } from "./clean.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -76,14 +79,14 @@ form.answer{margin-top:auto;display:grid;gap:10px}
 /* A plan: the short page and the full one are both there, and the pressed half of the switch says which shows. So a press changes nothing
    else: what was typed and where the focus is stay. */
 .pl-f{display:none}main:has(.sw [value=full][aria-pressed=true]) .pl-f{display:block}main:has(.sw [value=full][aria-pressed=true]) .pl-s{display:none}
-main:has(.sw [value=full][aria-pressed=true]) form.answer{margin-top:20px}
+main:has(.sw [value=full][aria-pressed=true]) form.answer{margin-top:0}
 .all:not([open])+.parts{display:none}main:has(.sw [value=full][aria-pressed=true]) .parts{display:block}.all[open]+.parts{padding-left:14px}main:has(.sw [value=full][aria-pressed=true]) .parts{padding-left:0}
 .from:has(.sw){display:flex;align-items:center;gap:12px}.from .proj{min-width:0}
 .sw{display:inline-flex;flex:none;margin-left:auto;position:relative;isolation:isolate;padding:0 3px}.sw::before{content:"";position:absolute;inset:1px 0;z-index:-1;border-radius:var(--r-l);background:var(--soft)}
 .sw button{position:relative;isolation:isolate;min-width:44px;min-height:44px;padding:0 14px;border:0;background:none;color:var(--muted);font:600 14px system-ui;cursor:pointer}.sw [aria-pressed=true]{color:var(--ink)}.sw [aria-pressed=true]::before{content:"";position:absolute;inset:4px 0;z-index:-1;border-radius:var(--r-l);background:var(--bg)}
 /* On the home page the switch takes no height of its own: it reaches into the room above and under the project's name. */
 .sw.tight{margin-block:-7px}
-h1+.pt{margin-top:-12px}.pt h2{font-size:15px;font-weight:600;color:var(--muted);margin:18px 0 4px}.pt p{margin:0;font-size:17px;line-height:1.45}.lines{white-space:pre-line}
+h1+.pt{margin-top:-12px}.pt{padding-bottom:20px}.pt h2{font-size:15px;font-weight:600;color:var(--muted);margin:18px 0 4px}.pt p{margin:0;font-size:17px;line-height:1.45}.lines{white-space:pre-line}
 .opt .pl small,.opt small.pl{line-height:1.4;opacity:.92}.opt small b{font-weight:600}
 .opt{width:100%;min-height:56px;text-align:left;font-family:inherit;font-weight:600;font-size:17px;line-height:1.35;color:inherit;background:transparent;border:1.5px solid var(--line);border-radius:var(--r-m);padding:14px 14.5px;cursor:pointer}
 .opt.pick{background:var(--do);border-color:var(--do);color:var(--on-do);font-size:20px;padding-block:18px}
@@ -93,8 +96,10 @@ h1+.pt{margin-top:-12px}.pt h2{font-size:15px;font-weight:600;color:var(--muted)
 textarea,input[type=password]{flex:1;width:100%;min-height:52px;font:inherit;color:inherit;background:var(--soft);border:1.5px solid transparent;border-radius:var(--r-m);padding:12px 14.5px;field-sizing:content;max-height:40dvh;resize:none}
 textarea::placeholder{color:var(--muted);opacity:1}
 .send,.mic{min-height:52px;font-family:inherit;font-weight:600;font-size:16px;line-height:1;color:var(--on-do);background:var(--do);border:0;border-radius:var(--r-m);padding:0 18px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+/* "Do this first" stands left of Send and shows when Send does. It takes its own 44px and no gap. */
+.first{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:52px;margin:0 -8px;padding:0;border:0;border-radius:var(--r-m);background:none;color:var(--go);cursor:pointer}
 /* Speaking. An empty box has the mic where Send will be; a spoken message gets the full width with its buttons below. */
-form:not(.with) .own:has(textarea:placeholder-shown) .send,.toss,.live .send,.live .clip,.with .clip{display:none}.mic{gap:8px;min-width:52px;padding:0 14px}.mic b{font:inherit}.mic b:empty,.live .mic .i{display:none}
+form:not(.with) .own:has(textarea:placeholder-shown) :is(.send,.first),.toss,.live .send,.live .first,.live .clip,.with .clip{display:none}.mic{gap:8px;min-width:52px;padding:0 14px}.mic b{font:inherit}.mic b:empty,.live .mic .i{display:none}
 .own:not(.spoken):has(textarea:not(:placeholder-shown)) .mic{display:none}
 .spoken{flex-wrap:wrap}.spoken textarea{flex:1 0 100%}.spoken .toss{display:inline-flex;align-items:center;min-height:52px;margin-right:auto;padding:0 8px 0 0;border:0;background:none;color:var(--muted);font:600 16px system-ui;cursor:pointer}
 .spoken:not(.live) .mic{background:var(--soft);color:var(--go)}.live textarea{border-color:var(--go)}.live .mic{padding:0 22px}.live .mic::before{content:"";width:12px;height:12px;border-radius:var(--r-xs);background:currentColor;animation:live 1.2s ease-in-out infinite alternate}@keyframes live{to{opacity:.35}}
@@ -119,6 +124,8 @@ code{font:14px ui-monospace,Menlo,monospace;background:var(--soft);padding:1px 5
 .rest{margin:auto 0;text-align:center;padding:40px 0}.rest h1{margin:0 0 8px}
 h2{font-family:inherit;font-weight:650;font-size:17px;line-height:1.3;margin:28px 0 4px}
 .status.wait{white-space:normal}.replied{display:grid;gap:10px;margin:14px 0 20px}
+/* The state line of an open task, with "Do this first" at its end. */
+.sline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}.sline p{display:flex;margin:0;min-width:0}.sline form{flex:none;margin:-10px 0 -10px auto}.sline button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;color:var(--go);font:600 15px system-ui;cursor:pointer}.sline .i{width:18px;height:18px}
 .i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ans{display:flex;gap:6px;font-size:16px;font-weight:600;line-height:1.35}.ans .i{color:var(--go)}.ans>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .status{display:inline-flex;align-items:center;gap:6px;font-size:15px;color:var(--muted);white-space:nowrap}.status .i{width:19px;height:19px}.status.building,.status.review,.status.answered{color:var(--go);font-weight:600}
@@ -138,7 +145,8 @@ main:has(.from){touch-action:pan-y pinch-zoom}
 nav.tabbed{flex-wrap:wrap;row-gap:0}.tabbed .right{order:1;margin-left:auto}nav.tabbed .left-line{order:-1;flex:0 1 auto;min-height:44px;align-content:center}@media (max-width:699px){nav.tabbed .left-line{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:center;gap:0;line-height:1.45}}.left-line i{font-style:normal}.left-line i+i::before{content:"· "}
 html:has(.tabbar){scrollbar-gutter:stable}.tabbar{position:fixed;z-index:5;justify-content:start;gap:40px}.tabbar a{position:relative}.tabbar a[aria-current]{color:var(--go);font-weight:600}.tabbar .i{display:none}
 .tabbar span[data-name]::after{content:attr(data-name)/"";display:block;height:0;overflow:hidden;visibility:hidden;font-weight:600}
-/* Wider than a phone the top is two rows on every page: the tabs and what is at the right, then the usage or Back. */
+/* Find sits beside the tabs, or beside the usage on a phone. */
+/* Wider than a phone the top is two rows on every page: the tabs and Find, then the usage or Back. */
 @media (min-width:700px){.tabbar{top:max(14px,env(safe-area-inset-top));left:calc(var(--left) + 20px)}body:not(.chat) .tabbar{position:absolute}.tabbar b{position:absolute;left:calc(100% + 6px)}
 main>nav{position:relative;min-height:88px;padding-top:44px}main>nav .right{position:absolute;top:0;right:0}.chat main>nav .right{top:max(14px,env(safe-area-inset-top));right:20px}}
 .tabbar b{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:50%;background:var(--do);color:var(--on-do);font:700 11px/1 system-ui}
@@ -171,6 +179,37 @@ main:has(.rbar){padding-bottom:0}.rbar{position:sticky;bottom:var(--tb,0px);z-in
 .rbar details{min-width:0;border:0}.rbar .go{flex:1}.rbar details[open]{flex:1 0 100%}.rbar summary::after,.rbar details[open]>summary::after{content:none}
 .rbar .go>summary{justify-content:center;min-height:52px;padding:10px 16px;font-size:17px;text-align:center}.rbar .w>summary{justify-content:center;width:52px;min-height:52px;margin-left:auto;border:1.5px solid var(--line);border-radius:var(--r-m);color:inherit}
 .rbar .yes{margin:0}.rbar form.answer{margin:0}.rbar.js details[open]>summary,.rbar.js:has(.go[open]) .w,.rbar.js:has(.w[open]) .go{display:none}
+/* A mail or message that waits (send.js): only it, white also in the dark, edge to edge on a phone and a sheet on anything wider. On Home the
+   white starts at the mail: the tabs and what stands above it keep the board's own colors. */
+main:has(>.mail):not(:has(>.tabbed)),.mailed{padding:0}main:has(>.mail):not(:has(>.tabbed)),.mail,.mtop{background:#fff;color:#1f2328;color-scheme:light}
+main:has(>.mail):not(:has(>.tabbed)){--ink:#1f2328;--muted:#5f6368;--line:#e4e6e8;--soft:#eef3f0;--go:#1c7350;--warn:#8f4a00;padding-top:env(safe-area-inset-top)}main:has(>.mail):not(:has(>.tabbed))>nav{padding:0 20px}
+main:has(>.tabbed):has(>.mail){padding-bottom:0}.tabbed~:is(.mtop.from,.mail){margin-inline:-20px}.tabbed~.mtop.from{--line:#e4e6e8;margin-top:8px;border-radius:var(--r-l) var(--r-l) 0 0}.tabbed~.mskip a{color:var(--go)}
+.mail{flex:1;display:flex;flex-direction:column;--ink:#1f2328;--muted:#5f6368;--line:#e4e6e8;--soft:#eef3f0;--go:#1c7350;--warn:#8f4a00;color:var(--ink)}
+.mtop.from{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;margin:0;padding:0 20px}.mtop a{display:grid;place-items:center;width:44px;height:44px;margin-left:-14px;color:#5f6368}.mst{color:#5f6368;font-size:15px}
+.mail h1{margin:6px 16px 12px;font:500 20px/1.35 system-ui,-apple-system,sans-serif;letter-spacing:0}
+.mail h1.mc{margin:0;padding:10px 16px 12px;border-bottom:1px solid var(--line);font-size:17px;font-weight:700}
+.mh{display:flex;gap:12px;margin:0 16px 14px;font-size:15px;line-height:1.35}.mh>div{flex:1;min-width:0;padding-top:1px}.mr{margin:1px 0 0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.ma{color:var(--muted);font-weight:400;font-size:13px}
+.face{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#1c7350;color:#fff;font:600 17px system-ui}.face.sq{border-radius:var(--r-s);background:#4a6fa5}
+.mh.sl{margin-top:14px;margin-bottom:6px}.mh.sl:not(:has(.mr)){margin-bottom:-14px}.mh.gh-{margin:0;padding:10px 16px;background:#f6f8fa;border-bottom:1px solid #d1d9e0}.mh.gh- .face{width:24px;height:24px;font-size:11px}.mh.gh-+.mf-wrap{margin-top:14px}.jira .mh.gh-{background:#fff;border:0;padding-top:12px}
+.mf-wrap{position:relative;margin:0 16px 12px}.mail.slack .mf-wrap{margin-left:68px}.mframe{display:block;width:100%;height:60vh;border:0;background:#fff;color-scheme:light}.mtap{position:absolute;inset:0;cursor:pointer}
+.mf{display:inline;cursor:pointer;border-radius:var(--r-xs)}
+.mbox{display:block;width:100%;min-height:44px;margin:0;font:16px/1.5 Arial,Helvetica,sans-serif;color:#24333e;background:#eef6f2;border:2px solid #1c7350;border-radius:var(--r-m);padding:8px 10px;max-height:none;resize:none;field-sizing:content}.mbox:focus-visible{outline:none}.mf-wrap>.mbox{position:absolute;z-index:2;left:-12px;width:calc(100% + 24px)}
+.mail .was{color:#8b9298;text-decoration:line-through;margin-right:6px}.mail .now{background:#dff1e8;border-radius:var(--r-xs);box-shadow:0 0 0 3px #dff1e8}
+.mban{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 16px 10px;padding:4px 14px;min-height:48px;border-radius:var(--r-m);background:var(--soft);font-size:15px}.mban span{min-width:0;overflow-wrap:anywhere}.mban button{min-width:44px;min-height:44px;border:0;background:none;color:var(--go);font:700 15px system-ui;cursor:pointer}
+.mw{margin:0 16px 10px;padding:8px 14px;border:1.5px solid var(--warn);border-radius:var(--r-m);color:var(--warn);font-size:14px;line-height:1.4;overflow-wrap:anywhere}.mw p{margin:0}.mw ul{margin:4px 0 0;padding-left:18px;color:var(--ink)}
+.mfiles{display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px;border-top:1px solid var(--line)}.mfiles p{flex:1 0 100%}
+.mfile{display:flex;align-items:center;gap:10px;max-width:100%;min-height:50px;padding:8px 14px 8px 9px;border:1px solid #dadce0;border-radius:var(--r-m);color:inherit;text-decoration:none;font-size:13px;line-height:1.3}.mfile i{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r-s);background:#e8453c;color:#fff;font:700 10px system-ui}.mfile span{min-width:0;overflow-wrap:anywhere}.mfile small{display:block;font-size:11px;color:var(--muted)}
+/* The bar keeps the page's own colors, dark or light, and stays at the bottom. */
+:root{--mb-bg:#fbfcfb;--mb-ink:#18211d;--mb-soft:#eef3f0;--mb-line:#dfe6e2;--mb-pop:#fbfcfb;--mb-go:#1c7350;--mb-do:#1c7350;--mb-on:#fff;--mb-off:#eef3f0;--mb-warn:#8f4a00}@media (prefers-color-scheme:dark){:root{--mb-bg:#131514;--mb-ink:#e6e9e7;--mb-soft:#1e2120;--mb-line:#313635;--mb-pop:#1e2120;--mb-go:#93c4ad;--mb-do:#2b6650;--mb-on:#f1f6f3;--mb-off:#313635;--mb-warn:#dcb27c}}
+.mbar{position:sticky;bottom:calc(var(--tb,0px) + max(12px,env(safe-area-inset-bottom)));z-index:3;margin:auto 12px max(12px,env(safe-area-inset-bottom));padding:9px;border:1px solid var(--mb-line);border-radius:var(--r-l);background:var(--mb-bg);color:var(--mb-ink);box-shadow:0 6px 24px rgb(0 0 0/.25);color-scheme:light dark}
+.mbar .own{display:flex;align-items:flex-end;gap:8px}.mbar textarea::placeholder{font-size:14.5px}.mbar textarea{flex:1;min-width:0;min-height:46px;padding:11px 14px;font:16px/1.4 system-ui;color:inherit;background:var(--mb-soft);max-height:30dvh}
+.mbar .send{flex:none;min-width:80px;min-height:46px;padding:0 16px;color:var(--mb-on);background:var(--mb-do)}.mbar .send:disabled{opacity:1;cursor:default}.mbar .send.change{background:var(--mb-off);color:var(--mb-go)}
+.mbar .toss{display:none!important}.mbar .spoken{flex-wrap:nowrap}.mbar .spoken textarea{flex:1}.mbar form.mail-say .own button.send{display:inline-flex}.mbar .pop .opt.mic{display:flex;background:none;color:inherit}.mbar .say{margin:0 0 8px;font-size:14px;background:none;padding:0 4px}.mbar>.error{margin:0 4px 8px;font-size:15px;color:var(--mb-warn)}
+.mplus{flex:none;border:0}.mplus>summary{justify-content:center;width:40px;min-height:46px;color:var(--mb-go);font-size:24px}.mplus>summary::after,.mplus[open]>summary::after{content:none}
+.pop{position:absolute;left:0;right:0;bottom:calc(100% + 8px);max-height:60dvh;overflow-y:auto;padding:14px 16px;border:1px solid var(--mb-line);border-radius:var(--r-l);background:var(--mb-pop);box-shadow:0 6px 24px rgb(0 0 0/.3);font-size:15px;overflow-wrap:anywhere}.pop .opt{display:flex;justify-content:center;gap:8px;margin-top:8px;min-height:48px;padding-block:10px;text-align:center}
+.medit{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.medit p{flex:1 0 100%;margin:0 4px;font-size:15px;overflow-wrap:anywhere}.medit button,.medit a{display:inline-flex;align-items:center;min-height:46px;padding:0 16px;border:0;border-radius:var(--r-m);background:none;color:var(--mb-go);font:600 16px system-ui;text-decoration:none;cursor:pointer}.medit .go{margin-left:auto;background:var(--mb-do);color:#f1f6f3}
+.mskip{margin:0;padding:0 20px 8px;text-align:center}.mskip a{display:inline-block;padding:10px;color:#1c7350}
+@media (min-width:700px){main:has(>.mail):not(:has(>.tabbed)),.tabbed~:is(.mtop,.mail){border-inline:1px solid var(--line)}.tabbed~.mtop{border-top:1px solid var(--line)}}
 /* The sheet over the list (peek.js): from the bottom on a phone, a panel beside the list on a wide screen. */
 html.peeking{overflow:hidden}.scrim{position:fixed;inset:0;z-index:10;background:rgb(0 0 0/.55);opacity:0;transition:opacity .22s ease-out}.scrim.in{opacity:1}
 .peek{position:fixed;z-index:11;left:0;right:0;bottom:0;display:flex;flex-direction:column;max-width:680px;max-height:min(92dvh,calc(100dvh - 62px - env(safe-area-inset-top)));margin-inline:auto;border-radius:var(--r-l) var(--r-l) 0 0;background:var(--bg);box-shadow:0 -6px 30px rgb(0 0 0/.3);translate:0 100%;transition:translate .22s ease-out}.peek.in{translate:0 0}:is(.peek,#pk-title,.calm):focus{outline:0}.peek.busy form{opacity:.55}.pk-body .error{margin:0 0 12px}
@@ -179,7 +218,7 @@ html.peeking{overflow:hidden}.scrim{position:fixed;inset:0;z-index:10;background
 .pk-grab{flex:none;height:20px;touch-action:none}.pk-grab::before{content:"";display:block;width:36px;height:5px;margin:8px auto 0;border-radius:var(--r-xs);background:var(--line)}
 .pk-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 20px;touch-action:none}.pk-head .proj{margin:0;padding:0}.pk-head a{display:flex;align-items:center;justify-content:flex-end;min-width:44px;min-height:44px;color:var(--go);font-weight:600;text-decoration:none}
 .pk-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 20px 8px}.pk-body:last-child{padding-bottom:max(14px,env(safe-area-inset-bottom))}.pk-body form.answer{margin:0 0 14px}.pk-body h2{margin:4px 0 8px;font:650 23px/1.25 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;text-wrap:balance}
-.pk-foot{flex:none;max-height:70dvh;overflow-y:auto;overscroll-behavior:contain;padding:0 20px}.pk-foot form.talk{margin:0;padding:8px 0 max(14px,env(safe-area-inset-bottom))}.pk-foot>.words{font-weight:600}.pk-foot>a.opt{display:block;margin-bottom:max(14px,env(safe-area-inset-bottom));text-align:center;text-decoration:none}
+.pk-foot{flex:none;max-height:70dvh;overflow-y:auto;overscroll-behavior:contain;padding:0 20px}.pk-foot form.talk{margin:0;padding:8px 0 max(14px,env(safe-area-inset-bottom))}.pk-foot>.words{font-weight:600}.pk-foot>.yes{margin:0 0 max(14px,env(safe-area-inset-bottom))}.pk-foot .yes .words{font-size:17px}.pk-more{flex:none;justify-content:center;min-height:44px}.pk-foot:has(+.pk-more)>.yes{margin-bottom:4px}.peek>.pk-more{margin-bottom:max(6px,env(safe-area-inset-bottom))}.peek .mbar{bottom:max(12px,env(safe-area-inset-bottom))}.pk-foot>a.opt{display:block;margin-bottom:max(14px,env(safe-area-inset-bottom));text-align:center;text-decoration:none}
 /* The panel stands beside the column. Where the screen has no room for both, the list ends sooner; its left edge and the tabs stay. */
 @media (min-width:1200px){.scrim{display:none}html.peeking{overflow:auto}.peeking main{max-width:min(680px,calc(100% - var(--left) - 540px))}.peeking .toast{top:auto;bottom:20px;left:calc((100% - 540px)/2);max-width:min(520px,calc(100% - 580px))}.peek{left:auto;top:16px;right:max(20px,calc(50% - 860px));bottom:16px;width:520px;max-width:none;max-height:none;margin:0;border:1px solid var(--line);border-radius:var(--r-l);box-shadow:none;overflow:hidden;translate:24px 0;opacity:0;transition:translate .22s ease-out,opacity .22s ease-out}.peek.in{translate:0 0;opacity:1}.pk-grab{display:none}.pk-head{padding-top:8px}.card.peeked{background:var(--soft)}}
 @media (min-width:1200px) and (max-width:1719px){.peeking main>nav .left-line{flex-wrap:nowrap;overflow:hidden}}
@@ -192,7 +231,7 @@ html.peeking{overflow:hidden}.scrim{position:fixed;inset:0;z-index:10;background
 .calm .none{margin:0;padding:10px 0;font-size:15px;color:var(--muted)}.calm .yes{margin:4px 0 8px}
 .card,.learn a,.machines li>*{display:flex;align-items:center;gap:12px;min-height:48px;margin:0 -10px;padding:0 10px;border-radius:var(--r-s);font-size:16px;text-decoration:none}
 a.card:active,.learn a:active,.machines li>a:active{background:var(--soft)}@media(hover:hover){a.card:hover,.learn a:hover,.machines li>a:hover{background:var(--soft)}}
-.card>.i,.learn .i,.machines li .i{flex:none;width:18px;height:18px;color:var(--muted)}.lane:is(.ask,.working) .card>.i,.machines .busy .i{color:var(--go)}
+.card>.i,.learn .i,.machines li .i{flex:none;width:18px;height:18px;color:var(--muted)}.lane:is(.ask,.working) .card>.i,.machines .busy .i{color:var(--go)}.card.goes>.i,.card small.gf{color:var(--go)}.card small.gf{font-weight:600}
 .calm .t{flex:1;min-width:0}.calm .t>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.card strong{font-weight:400}.card small,.machines li span span{font-size:13px;color:var(--muted)}
 .lane.ask .card{align-items:flex-start;padding-block:13px}.lane.ask .card strong{font-weight:650;line-height:21px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.lane.ask .card>.i{margin-top:1.5px}.lane.ask .card :is(.tag,time){line-height:21px}
 .card .tag{flex:none;min-width:22px;text-align:right;font-size:12px;font-weight:600;color:var(--muted)}.card .who{max-width:96px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:400}.card time{flex:none;min-width:46px;text-align:right;font-size:13px;color:var(--muted);white-space:nowrap}
@@ -218,10 +257,20 @@ a.card:active,.learn a:active,.machines li>a:active{background:var(--soft)}@medi
 nav:has(.left-line){flex-wrap:wrap;row-gap:0}nav .left-line{flex:0 0 100%;min-height:32px;flex-wrap:wrap;align-content:center;gap:0 14px;font-size:13px;white-space:nowrap;color:var(--muted)}.left-line b{color:inherit;font-weight:600}.left-line b.low{color:var(--warn)}
 /* What waits for a typed yes. */
 .yes{flex:none;border:2px solid var(--go);border-radius:var(--r-m);padding:12px 14px;margin:12px 0 10px}.yes p{margin:0}.yes>a.two{margin:0 0 4px;text-decoration:none;color:var(--muted);font-size:15px;line-height:1.35}.yes .words{margin:0;overflow-wrap:anywhere;font-size:20px;line-height:1.3;font-weight:650;user-select:none;-webkit-user-select:none}.yes-box{display:flex;gap:8px;margin:10px 0 0}.word{flex:1;min-width:0;min-height:44px;font:inherit;font-size:16px;color:inherit;background:var(--soft);border:1.5px solid transparent;border-radius:var(--r-m);padding:0 14px}.yes-go{min-height:44px;font-family:inherit;font-weight:600;font-size:16px;line-height:1;color:var(--on-do);background:var(--do);border:0;border-radius:var(--r-m);padding:0 18px;cursor:pointer}
-#yes .yes{padding:8px 14.5px;margin:0 0 8px;border-width:1.5px}#yes .words{font-size:17px}#yes .words a{color:inherit;text-decoration:none}#yes .yes-box{margin-top:6px}.yes-more{display:flex;align-items:center;min-height:36px;color:var(--go);font-size:15px;font-weight:600;text-decoration:none}
+#yes .yes{padding:8px 14.5px;margin:0 0 8px;border-width:1.5px}#yes .words{font-size:17px}#yes .words a{color:inherit;text-decoration:none}#yes .yes-box{margin-top:6px}#yes .ysee{display:flex;align-items:center;gap:12px;margin:-6px 0}.ysee span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;color:var(--muted)}.ysee .see{flex:none;display:flex;align-items:center;justify-content:flex-end;min-width:44px;min-height:44px;margin:0 0 0 auto;font-size:15px;font-weight:600;color:var(--go);text-decoration:none}
+/* The keyboard is up on a small phone (app.js): the summary goes, and See task stands beside the words. */
+.low #yes .yes{display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:center}.low #yes .words{max-height:3.9em;overflow:auto}.low #yes .ysee{grid-area:1/2}.low #yes .ysee span{display:none}.low #yes .yes-box{grid-column:1/-1}.yes-more{display:flex;align-items:center;min-height:36px;color:var(--go);font-size:15px;font-weight:600;text-decoration:none}
 /* The other quiet marks (marks.js): the note above the box and the circles. */
 .ev{display:flex;align-items:center;gap:10px;min-height:44px;text-decoration:none}.ev .i{flex:none;color:var(--go)}.ev .one{flex:1}.ev time{flex:none;font-size:14px;color:var(--muted)}#log .ev{min-height:32px;padding:0;color:var(--muted);font-size:15px}#log .ev+.ev{margin-top:-8px}#log .ev.rest-of{justify-content:center;gap:16px}.rest-of span{display:inline-flex;align-items:center;gap:5px}.rest-of .i{width:18px;height:18px}#log .ev .i{color:inherit}
 nav>a{white-space:nowrap}
+/* Find a task: at the right of the top line, then a box over the page (find.js) or, without scripts, a page. */
+nav a.find{justify-content:flex-end;gap:7px;min-width:44px;color:var(--go);font-weight:600}.find>.i{width:22px;height:22px}@media (max-width:374px){nav a.find span{display:none}
+/* Notify me and Install app keep Find on the top line: the usage goes under them. */
+nav.tabbed:has(.right>button:not([hidden])) :is(.left-line,.vline){order:2;flex:0 0 100%}}
+dialog.find{width:min(680px,100%);margin:0 0 0 var(--left);padding:max(14px,env(safe-area-inset-top)) 20px 0;background:var(--bg);color:var(--ink)}dialog.find::backdrop{background:var(--bg)}html:has(dialog.find[open]){overflow:hidden}
+.fbar{flex:none;display:flex;align-items:center;gap:10px;min-height:52px;padding:0 4px 0 14px;border:1.5px solid transparent;border-radius:var(--r-m);background:var(--soft)}.fbar:focus-within{border-color:var(--go)}.fbar>.i{flex:none}.fbar input{flex:1;min-width:0;min-height:49px;padding:0;border:0;background:none;color:inherit;font:inherit;outline:0}.fbar button{flex:none;min-width:56px;min-height:44px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);font:inherit;cursor:pointer}
+.found{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:max(14px,env(safe-area-inset-bottom))}.fn{margin:20px 0 4px;font-size:15px;font-weight:600;color:var(--muted)}
+.fr{display:block;padding:12px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;line-height:1.35}.fr>*{display:block}.fr strong{font-weight:600}.fr span,.fr small{margin-top:4px;font-size:15px;color:var(--muted)}.fr small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}.fr mark{background:none;color:var(--go);font-weight:700}.fr:focus-visible{outline-offset:-3px}
 dialog.sheet{width:100%;max-width:680px;height:fit-content;max-height:80dvh;margin:auto auto 0;padding:8px 20px max(20px,env(safe-area-inset-bottom));border-radius:var(--r-l) var(--r-l) 0 0;background:var(--bg);color:var(--ink);overflow:auto;overscroll-behavior:contain}dialog.sheet::backdrop{background:rgb(0 0 0/.5)}.sheet h2{margin:12px 0 2px;font-size:15px;color:var(--muted)}.sheet button{align-self:flex-end;min-height:44px;padding:0 0 0 20px;border:0;background:none;color:var(--go);font:600 16px system-ui;cursor:pointer}
 .talk{position:relative}.note{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);z-index:3;pointer-events:none;width:max-content;max-width:calc(100% - 40px);padding:0 18px 0 10px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--bg);box-shadow:0 4px 18px rgb(0 0 0/.25);font-size:15px;animation:note 4s both}.note time{display:none}@keyframes note{0%,100%{opacity:0}8%,88%{opacity:1}}
 .circles label{position:relative}.circles .dot{position:absolute;top:36px;right:0;display:flex;align-items:center;gap:1px;height:24px;padding:0 6px 0 2px;border-radius:var(--r-m);background:var(--bg);color:var(--go);font:700 13px/1 system-ui}.circles .dot .i{width:20px;height:20px}
@@ -264,7 +313,7 @@ form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.rest .talk{margin-t
 .steps li+li::before{content:"";position:absolute;top:13px;right:50%;width:100%;height:2px;background:var(--line)}.steps .past,.steps .here{color:var(--go)}.steps .here{font-weight:700}.steps li.past+li::before{background:var(--go)}
 /* The list in place of a native select (pick.js). */
 .picker{position:relative;flex:0 1 280px;min-width:0;max-width:280px}.picker>button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px;font:600 16px system-ui;text-align:left;color:inherit;background:var(--soft);border:0;border-radius:var(--r-m);padding:8px 14px;cursor:pointer}.picker>button::after{content:"";flex:none;width:7px;height:7px;margin-top:-4px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
-.gh:has([aria-expanded=true]){z-index:3}.picker [role=listbox]{position:fixed;inset:auto;margin:0;color:inherit;z-index:4;width:max-content;max-width:calc(100vw - 40px);overflow-y:auto;overscroll-behavior:contain;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:0 6px 24px rgb(0 0 0/.25)}
+.picker [role=listbox]{position:fixed;inset:auto;margin:0;color:inherit;z-index:4;width:max-content;max-width:calc(100vw - 40px);overflow-y:auto;overscroll-behavior:contain;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:0 6px 24px rgb(0 0 0/.25)}
 .picker [role=option]{display:flex;align-items:center;min-height:44px;padding:6px 12px;border-radius:var(--r-s);font-size:16px;cursor:pointer}.picker [role=option][aria-selected=true]{color:var(--go);font-weight:600}.picker [role=option].at{background:var(--soft)}@media(hover:hover){.picker [role=option]:hover{background:var(--soft)}}
 /* The list of keys (keys.js). */
 .keys dl{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 20px;margin:8px 0 0}.keys dt{display:flex;gap:4px}.keys dd{margin:0}.keys kbd{min-width:28px;text-align:center;font:600 14px/1.6 ui-monospace,Menlo,monospace;background:var(--soft);border-radius:var(--r-xs);padding:1px 7px}
@@ -272,9 +321,39 @@ form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.rest .talk{margin-t
 .card:focus-visible,.learn a:focus-visible,.machines li>a:focus-visible,.older summary:focus-visible,.shots a:focus-visible,.panel .look:focus-visible,.circles a:focus-visible{outline-offset:-3px}
 /* A focused row is scrolled clear of the heading that sticks to the top and the bar at the bottom. */
 html:has(.calm){scroll-padding:48px 0 8px}@media (max-width:699px){html:has(.calm){scroll-padding-bottom:64px}}
-.sheet button:focus-visible{border-radius:var(--r-s)}.work a:focus-visible{outline-color:var(--on-live)}.msg.you a:focus-visible{outline-color:var(--on-do)}dialog:not(.sheet) :focus-visible{outline-color:#fff;outline-offset:-3px}
+.sheet button:focus-visible{border-radius:var(--r-s)}.work a:focus-visible{outline-color:var(--on-live)}.msg.you a:focus-visible{outline-color:var(--on-do)}dialog:not(.sheet,.find) :focus-visible{outline-color:#fff;outline-offset:-3px}
+/* The switch between columns and list, on one row with the project filter. */
+.vbar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}.vbar .only{margin-left:auto}
+.vsw{display:flex;flex:none;border-radius:var(--r-l);background:var(--soft)}.vsw a{display:grid;place-items:center;width:52px;height:44px;border-radius:var(--r-l);color:var(--muted)}.vsw a[aria-current]{background:var(--line);color:var(--go)}.vsw .i{width:20px;height:20px;stroke-width:3}
+/* Columns: one at a time under tabs on a narrow screen, four side by side from 1000px. Swipe between them; the page never goes sideways. */
+.cols{flex:1;display:flex;flex-direction:column;padding-bottom:0}
+.tabs{position:sticky;top:env(safe-area-inset-top);z-index:2;display:grid;grid-template-columns:repeat(4,1fr);align-items:stretch;gap:6px;min-height:0;margin:6px 0;padding:8px 0;background:var(--bg)}
+.tabs a{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:start;gap:0 6px;min-width:0;min-height:58px;padding-top:9px;border-radius:var(--r-m);font-size:14px;text-align:center;white-space:nowrap}.tabs .i{width:20px;height:20px}.tabs b{font-size:17px;line-height:20px;color:var(--ink)}.tabs span{grid-column:1/-1}.tabs a.on{background:var(--soft);color:var(--go);font-weight:600}
+.lanes{flex:1;display:flex;align-items:flex-start;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;margin:0 -20px;padding:0 20px 20px;scroll-padding:20px;scrollbar-width:none}
+.cols .lane{flex:0 0 100%;min-width:0;margin:0;scroll-snap-align:start;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:10px}.cols .set{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.cols .lane h2{display:none;align-items:center;gap:10px;margin:8px 0 2px}.cols .lane h2 .i{width:20px;height:20px}.cols :is(.ask,.working) h2{color:var(--go)}
+.cols .lane h3{display:flex;gap:8px;margin:10px 0 0;font-size:15px;font-weight:600}.cols h3 b,.cols .parked summary b{color:var(--muted);font-weight:400}.cols .lane h2+.set>h3{margin-top:0}
+.cols .lane .card{position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;align-items:start;gap:8px;margin:0;padding:14px 16px;border-radius:var(--r-m);background:var(--soft);font-size:16px}
+.cols .lane .card strong{font-weight:600;line-height:1.35;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.cols .lane .card.review{background:none;border:2px solid var(--go)}.cols .card .ans{font-weight:500}.cols .card .ans>span{-webkit-line-clamp:1}.cols .card small:not(.gf) .i{width:15px;height:15px;margin-right:6px;vertical-align:-3px}
+.cols .lane a.card:active,.cols .lane .card.peeked{background:var(--line)}@media(hover:hover){.cols .lane a.card:hover{background:var(--line)}}
+.cols .card.review:focus-visible{outline-offset:-7px}
+.cols .yes{margin:0}.cols .yes-box{flex-wrap:wrap}.cols .word{flex:1 1 100px}.cols .yes-go{margin-left:auto}.cols .older:not(.parked)[open],.cols .parked[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.cols .older:not(.parked) summary{padding-left:2px}
+.cols .parked{border-top:1px solid var(--line)}.cols .parked summary{justify-content:space-between;min-height:50px;padding:0;font-size:15px;font-weight:600;color:var(--ink)}.cols .parked summary b{margin-left:8px}.cols .parked summary::after,.cols .parked[open]>summary::after{content:"+";width:auto;height:auto;margin:0;border:0;transform:none;font-size:22px;font-weight:300;color:var(--muted)}.cols .parked[open]>summary::after{content:"−"}
+.cols .learn{margin-top:8px}
+/* The sessions stay at the bottom of the screen, folded. They keep their own room on the page, so they cover nothing, and open upwards. */
+main:has(details.machines){padding-bottom:0}details.machines{position:sticky;bottom:var(--tb,0px);z-index:3;margin:0 -20px;padding:0 20px;background:var(--bg)}
+details.machines .list{max-height:60dvh;overflow-y:auto;overscroll-behavior:contain;margin:0 -20px;padding:0 20px 14px}details.machines[open]{box-shadow:0 -6px 24px rgb(0 0 0/.14)}details.machines .n{margin-left:auto;margin-right:10px;font-size:15px}
+@media (min-width:700px){details.machines{padding-bottom:env(safe-area-inset-bottom)}}
+/* A focused or linked card is scrolled clear of the tabs at the top and the sessions at the bottom. */
+html:has(.cols){scroll-padding:84px 0 60px}@media (max-width:699px){html:has(.cols){scroll-padding-bottom:115px}}
+@media (max-width:374px){.tabs{grid-template-columns:1.2fr 1fr 1fr 1fr;gap:2px}}
+/* Four columns reach out past the page's column on both sides, up to 1280px. The tabs and Find stay where they are on every page. */
+@media (min-width:1000px){.cols{--out:calc((min(1280px,100vw - 60px) - 640px)/2);margin-inline:calc(-1*var(--out))}.cols .lane{flex:1 1 0}.cols .lane h2{display:flex}.lanes{padding-top:6px}.tabs{display:none}html:has(.cols){scroll-padding-top:8px}}
+/* Beside the panel the columns get narrower, and then move sideways in their own box. */
+@media (min-width:1200px){html.peeking .cols{margin-right:0;width:calc(100vw - max(20px,50vw - 860px) - 555px - (50vw - 320px - var(--out)))}.peeking .cols .lane{flex:1 0 180px}}
 /* A small phone: the words in the empty box stay on one line beside the buttons. */
-@media (max-width:374px){.own{gap:4px}.own textarea{padding-left:10px;padding-right:10px}.own:not(.live) .mic{min-width:44px;padding:0 10px}.own .send{padding:0 10px}.own .clip{margin:0 -6px}.with .own textarea{padding-left:8px;padding-right:6px}.with .own .send{padding:0 8px}}
+@media (max-width:374px){.own{gap:4px}.own textarea{padding-left:10px;padding-right:10px}.own:not(.live) .mic{min-width:44px;padding:0 10px}.own .send{padding:0 10px}.own .clip{margin:0 -6px}.with .own textarea{padding-left:6px;padding-right:4px}.with .own .send{padding:0 6px}.own .first{margin:0 -4px}.own:has(textarea:not(:placeholder-shown)) .clip{display:none}}
 /* Pictures and files (files.js): the button, the row above the box, and how a message shows them. */
 .clip{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:52px;padding:0;border:0;border-radius:var(--r-m);background:none;color:var(--muted);cursor:pointer}
 .tray{display:flex;gap:12px;overflow-x:auto;padding:8px 8px 8px 0;scrollbar-width:none}.att,.plus{position:relative;flex:none;width:64px;height:64px;border-radius:var(--r-s);background:var(--soft)}
@@ -290,7 +369,7 @@ html:has(.calm){scroll-padding:48px 0 8px}@media (max-width:699px){html:has(.cal
 @media (min-width:700px){form.answer{margin-top:8px}}
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}.opt:active{transform:none}.live .mic::before,.att.wait{animation:none}.toast{animation:leave 0s 9s forwards}.toast.away{animation:leave 0s forwards}}
 `;
-const page = (title, body, { count = 0, empty = false, wide = false, chat = false, tab = null } = {}) => `<!doctype html><html lang="en" data-look="20"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#fbfcfb" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#131514" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Tasks"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-192.png">${chat || empty ? '<link rel="modulepreload" href="/voice.js"><link rel="modulepreload" href="/outbox.js"><link rel="modulepreload" href="/reply.js"><link rel="modulepreload" href="/files.js"><link rel="modulepreload" href="/keys.js"><link rel="modulepreload" href="/pick.js"><link rel="modulepreload" href="/bell.js"><link rel="modulepreload" href="/toast.js"><link rel="modulepreload" href="/copy.js"><script src="/app.js" type="module" blocking="render"></script>' : ""}<title>${esc(title)}</title><style>${CSS}</style></head><body${chat ? "" : ` data-count="${count}"`}${wide ? ' class="wide"' : chat ? ' class="chat"' : ""}${empty ? ' data-empty="1"' : ""}>${tab ? tabBar(tab) : ""}<main>${body}</main>${chat || empty ? "" : '<script src="/app.js" type="module"></script>'}</body></html>`;
+const page = (title, body, { count = 0, empty = false, wide = false, chat = false, tab = null } = {}) => `<!doctype html><html lang="en" data-look="20"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#fbfcfb" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#131514" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Tasks"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-192.png">${chat || empty ? '<link rel="modulepreload" href="/voice.js"><link rel="modulepreload" href="/outbox.js"><link rel="modulepreload" href="/reply.js"><link rel="modulepreload" href="/files.js"><link rel="modulepreload" href="/keys.js"><link rel="modulepreload" href="/pick.js"><link rel="modulepreload" href="/bell.js"><link rel="modulepreload" href="/toast.js"><link rel="modulepreload" href="/copy.js"><link rel="modulepreload" href="/find.js"><script src="/app.js" type="module" blocking="render"></script>' : ""}<title>${esc(title)}</title><style>${CSS}</style></head><body${chat ? "" : ` data-count="${count}"`}${wide ? ' class="wide"' : chat ? ' class="chat"' : ""}${empty ? ' data-empty="1"' : ""}>${tab ? tabBar(tab) : ""}<main>${body}</main>${chat || empty ? "" : '<script src="/app.js" type="module"></script>'}</body></html>`;
 
 function ago(ms) {
   const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
@@ -326,15 +405,20 @@ const tabBar = ({ here, needs, inside = false }) => `<nav class="tabbar" aria-la
 const needsCount = (items) => items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length;
 const nav = (left, vapid, setup = false, machines = [], first = "") => {
   const buttons = `<button id="install" type="button" hidden>Install app</button><button id="bell" type="button" hidden data-key="${esc(vapid)}">${setup ? "Notify me" : "Turn on"}</button>`;
-  return `<nav${left ? "" : ' class="tabbed"'}>${first}${left}<span class="right">${setup ? buttons : ""}</span>${left ? "" : usageLine(machines, true)}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
+  const find = left ? "" : `<a class="find" href="/find" aria-label="Find a task">${icon("find")}<span>Find</span></a>`; // Home, Tasks and Chat
+  return `<nav${left ? "" : ' class="tabbed"'}>${first}${left}<span class="right">${setup ? buttons : ""}${find}</span>${left ? "" : usageLine(machines, true)}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
 };
 const undone = (i) => `<div class="toast" role="status"><span>${esc(i.due?.back ? `Back ${i.due.back}` : i.was.reply.mine ? "Marked as replied" : "Got a reply")}</span><form method="post" action="/t/${i.id}/reply"><button name="do" value="undo">Undo</button></form></div>`;
 const toast = (i) => (i?.was && i.was.v === i.version ? undone(i) : i?.back ? `<div class="toast" role="status"><span>Back ${esc(i.back)}</span><form method="post" action="/t/${i.id}/later"><button name="in" value="now">Undo</button></form></div>` : i?.posting ? `<div class="toast" role="status"><span>Posting</span></div>` : i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
 const ICONS = {
+  find: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  first: '<path d="M12 19V7M6.5 12.5 12 7l5.5 5.5M5 4h14"/>',
   up: '<path d="M12 19V6M6 11.5 12 5.5l6 6"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   home: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',
+  columns: '<path d="M6 5v14M12 5v8M18 5v11"/>',
+  lines: '<path d="M5 7h14M5 12h14M5 17h14"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.1M4 12h.1M4 18h.1"/>',
   run: '<circle cx="12" cy="12" r="9"/><path d="M10.2 8.6v6.8l5.4-3.4z" fill="currentColor"/>',
   chat: '<path d="M4 5h16v11H10l-4.5 4V16H4z"/>',
@@ -430,9 +514,13 @@ const oldest = (items) => items.filter(needsYes).sort((a, b) => a.updated - b.up
 const yesBox = (i, form = "", more = {}) => `<${form ? "div" : 'form method="post" action="/yes"'} class="yes-box">${Object.entries({ id: i.id, words: i.yes, ...more }).map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}"${form}>`).join("")}<input class="word" name="word" required pattern="\\s*[Yy][Ee][Ss][.!]?\\s*" title="Type yes" placeholder="Type yes" aria-label="Type yes to: ${esc(i.yes)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="send" maxlength="8"${form}><button class="yes-go"${form}>Send</button></${form ? "div" : "form"}>`;
 const yesCard = (i, { title = true } = {}) => `<section class="yes" aria-label="Waiting for your typed yes">${title ? `<a class="two" href="/t/${i.id}">${esc(i.title || i.id)}</a>` : ""}<p class="words">${esc(i.yes)}</p>${yesBox(i)}</section>`;
 // Above the box in Chat: the one that has waited longest. Always there, so that app.js can fill or empty it.
+// See task opens it in the sheet (peek.js), which goes through "data-ids". A mail has no box here: nobody types yes to it without it in view.
 export function yesBar(items) {
-  const list = oldest(items).filter((i) => !reviewOf(i)), i = list[0]; // nobody should type yes to a review without its comments in view
-  return `<div id="yes">${i ? `<div class="yes"><p class="words"><a href="/t/${i.id}">${esc(i.yes)}</a></p>${yesBox(i, ' form="yes-form"')}</div>` : ""}${list.length > 1 ? `<a class="yes-more" href="/all">${list.length - 1} more waiting for a typed yes</a>` : ""}</div>`;
+  const list = oldest(items).filter((i) => !reviewOf(i) && (!i.send || (i.state === "review" && !i.frozen))), i = list[0];
+  if (!i) return `<div id="yes"></div>`;
+  const word = !i.send ? "task" : i.send.kind === "mail" ? "mail" : "message", why = (i.send && i.why) || i.summary;
+  const see = `<div class="ysee">${why ? `<span>${esc(why)}</span>` : ""}<a class="see" href="/t/${i.id}" aria-label="See ${word}: ${esc(i.title || i.id)}">See ${word}</a></div>`;
+  return `<div id="yes" data-ids="${list.map((o) => o.id).join(" ")}"><div class="yes"><p class="words"><a href="/t/${i.id}">${esc(i.yes)}</a></p>${see}${i.send ? "" : yesBox(i, ' form="yes-form"')}</div>${list.length > 1 ? `<a class="yes-more" href="/all">${list.length - 1} more waiting for a typed yes</a>` : ""}</div>`;
 }
 const LISTED = 1000; // rows in one group
 const SHOWN_ASKED = 5, SHOWN_DONE = 4, SHOWN_WAITING = 8, SHOWN_REPLIES = 6; // rows before the fold
@@ -442,7 +530,7 @@ const doneAt = (i) => i.finished ?? i.finishedBy ?? i.updated;
 const doneToday = (i, midnight) => (i.finished ?? i.created) >= midnight;
 const byDone = (a, b) => doneAt(b) - doneAt(a);
 // A question that waits and whose body is a review. They have a group of their own, a page of their own and no typed-yes card elsewhere.
-export const reviewOf = (i) => (i.state === "review" && !i.back ? parseReview(i.body) : null);
+export const reviewOf = (i) => (i.state === "review" && !i.back && !i.send ? parseReview(i.body) : null);
 const toReview = (items) => items.filter(reviewOf).sort((a, b) => a.created - b.created);
 // Calendar days since the PR was opened ("since"), or how long ago the question was asked.
 const opened = (i, r, midnight) => {
@@ -453,21 +541,24 @@ const reviewRow = (i, midnight) => {
   const r = reviewOf(i);
   return `<a class="card" href="/t/${i.id}">${icon("eye")}<span class="sr">To review: </span><span class="t"><strong>${esc(i.title || i.id)}</strong><small>${source("github")}${r.ticket ? source(trackerOf(r.ticket.url)) : ""}${esc([r.ticket?.text ?? r.pr.text, r.by].filter(Boolean).join(" · "))}</small></span><time>${opened(i, r, midnight)}</time></a>`;
 };
+// Sent to be done first: on top of its group, the newest on top.
+const goes = (i) => (i.state === "done" ? 0 : i.first ?? 0);
+const onTop = (list) => list.toSorted((a, b) => goes(b) - goes(a));
 // What each lane holds. Every open task is in exactly one. "work" is what running() says, so Working is the same here and on the home page.
-// What the person asked for is in its own lane and in no other.
-function sort(all, running_, midnight) {
-  const asked = askedList(all), theirs = new Set(asked.map((i) => i.id)), work = running_.filter((w) => !theirs.has(w.task?.id));
+// What the person asked for is in its own group of the list and in no other. The columns have no such group.
+function sort(all, running_, midnight, grouped = true) {
+  const asked = grouped ? askedList(all) : [], theirs = new Set(asked.map((i) => i.id)), work = running_.filter((w) => !theirs.has(w.task?.id));
   const review = toReview(all), items = all.filter((i) => !theirs.has(i.id) && !review.some((r) => r.id === i.id));
-  const open = items.filter((i) => !needsYes(i)).toSorted((a, b) => b.updated - a.updated), at = (state) => (i) => state.includes(i.state) && !work.some((w) => w.task?.id === i.id);
+  const open = items.filter((i) => !needsYes(i) || i.send).toSorted((a, b) => b.updated - a.updated), at = (state) => (i) => state.includes(i.state) && !work.some((w) => w.task?.id === i.id);
   const done = items.filter((i) => i.state === "done").sort(byDone), replies = replying(open), due = replies.filter((i) => !i.due.back);
   return {
     asked,
     review,
-    owes: due.filter((i) => i.reply.mine),
-    awaits: due.filter((i) => !i.reply.mine),
-    yes: oldest(items),
-    ask: open.filter((i) => i.state === "review" && !i.back).sort((a, b) => a.created - b.created),
-    working: work.map((w) => w.task ?? { id: "", href: w.href, state: "building", project: w.project, title: w.title }),
+    owes: onTop(due.filter((i) => i.reply.mine)),
+    awaits: onTop(due.filter((i) => !i.reply.mine)),
+    yes: onTop(oldest(items).filter((i) => !i.send)),
+    ask: onTop(open.filter((i) => i.state === "review" && !i.back).sort((a, b) => a.created - b.created)),
+    working: onTop(work.map((w) => w.task ?? { id: "", href: w.href, state: "building", project: w.project, title: w.title })),
     // The third entry folds a group and leaves it out of the count: nothing in it moves until someone else does, or the person says so.
     next: [["Started", open.filter((i) => !i.due && at(["answered", "building"])(i))], ["Next", open.filter((i) => !i.due && i.state === "queued" && !i.wait)], ["Waits for someone", open.filter((i) => !i.due && i.state === "queued" && i.wait && i.wait !== "hold"), true],
       ["On hold", open.filter((i) => !i.due && i.state === "queued" && i.wait === "hold"), true], ["Back later", open.filter((i) => i.state === "review" && i.back), true], ["Put off", replies.filter((i) => i.due.back), true]],
@@ -477,26 +568,61 @@ function sort(all, running_, midnight) {
 // One row: a mark for where it stands (and a word for it, for a screen reader), the title, the project's two letters and how long ago.
 const MARKS = { review: ["ask", "Needs you"], answered: ["sent", "Sent"], building: ["working", "Started"], queued: ["next", "Next"], done: ["done", "Done"] };
 const card = (i, { word, why = "", reply = false, mark: own } = {}) => {
-  const words = `<span class="t"><strong>${esc(i.title || i.id)}</strong>${why && `<small>${esc(why)}</small>`}</span>`;
+  const first = goes(i) > 0;
+  const words = `<span class="t"><strong>${esc(i.title || i.id)}</strong>${first ? '<small class="gf">Goes first</small>' : why && `<small>${esc(why)}</small>`}</span>`;
   // The name stands where the project's letters are, and the days where the time is.
-  if (reply) return `<a class="card" href="/t/${i.id}">${icon(i.reply.mine ? "owe" : "await")}<span class="sr">${esc(whom(i))}: </span>${words}<span class="tag who" aria-hidden="true">${esc(i.reply.who)}</span><time>${i.due.age}</time></a>`;
+  if (reply) return `<a class="card${first ? " goes" : ""}" href="/t/${i.id}">${icon(first ? "first" : i.reply.mine ? "owe" : "await")}<span class="sr">${esc(whom(i))}: </span>${words}<span class="tag who" aria-hidden="true">${esc(i.reply.who)}</span><time>${i.due.age}</time></a>`;
   const state = i.back ? "queued" : i.state, [mark, name] = MARKS[state] ?? MARKS.queued;
-  return `<a class="card ${state}" href="${esc(i.href ?? `/t/${i.id}`)}">${icon(own ?? mark)}<span class="sr">${word ?? name}: </span>${words}<span class="tag">${i.project ? `<span aria-hidden="true">${esc(initials(i.project))}</span><span class="sr">${esc(i.project)}</span>` : ""}</span>${time(state === "done" ? doneAt(i) : i.updated) || "<time></time>"}</a>`;
+  return `<a class="card ${state}${first ? " goes" : ""}" href="${esc(i.href ?? `/t/${i.id}`)}">${icon(first ? "first" : own ?? mark)}<span class="sr">${word ?? name}: </span>${words}<span class="tag">${i.project ? `<span aria-hidden="true">${esc(initials(i.project))}</span><span class="sr">${esc(i.project)}</span>` : ""}</span>${time(state === "done" ? doneAt(i) : i.updated) || "<time></time>"}</a>`;
 };
-const why = (i) => (i.due?.back ? `Back ${i.due.back}` : i.back ? `Back ${i.back}` : "");
-// The mark and the word for a screen reader of a row that was asked for.
-const ASKED = { answered: ["todo", "Not picked up"], building: ["run", "Started"], queued: ["next", "Next"], done: ["ok", "Done"] };
+const why = (i) => (i.due?.back ? `Back ${i.due.back}` : i.back ? `Back ${i.back}` : i.wait === "hold" ? "On hold" : i.wait ? `Waits for ${i.wait}` : "");
 const heading = (name, n, extra = "") => `<div class="gh"><h2>${name}<b>${n}</b></h2>${extra}</div>`;
 const fold = (words, inner) => `<details class="older"><summary>${words}</summary>${inner}</details>`;
-// One list: what needs the person, what is being worked on, what waits and what is done. The ids are what links from elsewhere land on.
-function taskList(all, work, only, midnight, machines, asking) {
+// The mark and the word for a screen reader of a row that was asked for.
+const ASKED = { answered: ["todo", "Not picked up"], building: ["run", "Started"], queued: ["next", "Next"], done: ["ok", "Done"] };
+// The two ways to see the same groups, and the project filter beside the switch.
+const viewBar = (view, only, filter) => `<div class="vbar"><div class="vsw" role="group" aria-label="View">${[["columns", "Columns", "columns"], ["list", "List", "lines"]].map(([v, name, mark]) => `<a href="/all?${esc(new URLSearchParams({ view: v, ...(only && { project: only }) }))}" aria-label="${name}"${v === view ? ' aria-current="true"' : ""}>${icon(mark)}</a>`).join("")}</div>${filter}</div>`;
+// A card in a column: the project, the title, and what else there is to know about it.
+const tile = (i, { word, why = "", reply = false, review = null } = {}) => {
+  const state = review ? "review" : i.back ? "queued" : i.state, first = goes(i) > 0;
+  const more = review ? `<small>${source("github")}${review.ticket ? source(trackerOf(review.ticket.url)) : ""}${esc([review.ticket?.text ?? review.pr.text, review.by, review.age].filter(Boolean).join(" · "))}</small>`
+    : reply ? `<small>${icon(i.reply.mine ? "owe" : "await")}${esc(whom(i))}, ${i.due.age}${why && `. ${esc(why)}`}</small>` : why && `<small>${esc(why)}</small>`;
+  return `<a class="card ${state}${review ? " pr" : ""}${first ? " goes" : ""}" href="${esc(i.href ?? `/t/${i.id}`)}"><span class="sr">${word ?? (MARKS[state] ?? MARKS.queued)[1]}: </span>${project(i.project)}<strong>${esc(i.title || i.id)}</strong>${first ? '<small class="gf">Goes first</small>' : ""}${i.answer && state !== "review" ? `<span class="ans">${icon("tick")}<span>${esc(said(i.answer))}</span></span>` : ""}${more}</a>`;
+};
+// Side by side: one column at a time under tabs on a narrow screen, all four on a wide one. The groups are the list's own (sort).
+function columns(l, midnight, off, last) {
+  const none = (text) => `<p class="none">${text}</p>`;
+  const some = (list, cap, more = () => ({})) => {
+    const draw = (part) => part.map((i) => tile(i, more(i))).join("");
+    return draw(list.slice(0, cap)) + (list.length > cap ? fold(`${list.length - cap} more`, draw(list.slice(cap, LISTED))) : "");
+  };
+  // "data-group" is where one task leads to the next in the sheet (peek.js).
+  const group = (name, list, cards, data = "", id = "") => (list.length ? `<div class="set"${id}${data && ` data-group="${data}"`}>${name && `<h3>${name}<b>${list.length}</b></h3>`}${cards}</div>` : "");
+  const parked = (name, list, cards) => (list.length ? `<details class="older parked"><summary><span>${name}<b>${list.length}</b></span></summary>${cards}</details>` : "");
+  const replies = (name, list, id) => group(name, list, some(list, SHOWN_REPLIES, (i) => ({ reply: true, why: i.due.off ? `Off until ${i.due.off}` : "" })), name, id);
+  const [[, today], [, earlier]] = l.done, unfolded = l.next.filter(([, , folded]) => !folded), waits = unfolded.reduce((n, [, list]) => n + list.length, 0);
+  const cols = [
+    ["ask", "Needs you", l.yes.length + l.ask.length + l.review.length + l.owes.length, l.yes.map((i) => yesCard(i)).join("") + group("", l.ask, some(l.ask, LISTED), "Needs you")
+      + group("To review", l.review, l.review.map((i) => tile(i, { word: "To review", review: { ...reviewOf(i), age: opened(i, reviewOf(i), midnight) } })).join("")) + replies("Waiting for you", l.owes, ' id="replies"') || none("Nothing needs you.")],
+    ["working", "Working", l.working.length, some(l.working, LISTED, () => ({ word: "Working" })) || none(off ? "Laptop offline." : "Nothing is being worked on.")],
+    ["next", "Waiting", l.awaits.length + waits, replies("Waiting for others", l.awaits, l.owes.length ? "" : ' id="replies"')
+      + unfolded.map(([name, list]) => group(name, list, some(onTop(list), SHOWN_WAITING))).join("")
+      + l.next.filter(([, , folded]) => folded).map(([name, list]) => parked(name, list, some(list, LISTED, (i) => ({ reply: Boolean(i.due), why: i.wait === "hold" && !i.due ? "" : why(i) })))).join("") || none("Nothing is waiting.")],
+    ["done", "Done", today.length, group("Today", today, some(today, SHOWN_DONE)) + parked("Earlier", earlier, some(earlier, LISTED)) || none("Nothing is finished yet.")],
+  ];
+  return `<nav class="tabs" aria-label="Columns">${cols.map(([k, name, n], at) => `<a href="#lane${at}">${icon(k)}<b>${n}</b><span>${name}</span></a>`).join("")}</nav>
+<div class="lanes">${cols.map(([k, name, , body], at) => `<section id="lane${at}" class="lane ${k}"><h2>${icon(k)}${name}</h2>${at ? "" : last.top}${body}${at === 3 ? last.end : ""}</section>`).join("")}</div>`;
+}
+// What needs the person, what is being worked on, what waits and what is done. The ids are what links from elsewhere land on.
+function taskList(all, work, only, midnight, machines, view, last, asking) {
   const off = isOff(machines);
   const count = {};
   for (const i of all) if (i.project && i.state !== "done") count[i.project] = (count[i.project] ?? 0) + 1;
   const names = [...new Set(all.map((i) => i.project).filter(Boolean))].sort((a, b) => (count[b] ?? 0) - (count[a] ?? 0) || a.localeCompare(b));
   const mine = (l) => (only ? l.filter((i) => i.project === only) : l);
   const filter = names.length > 1 ? `<form class="only" action="/all"><label><select name="project" aria-label="Project" data-pick><option value="">All projects</option>${names.map((n) => `<option${n === only ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label><noscript><button>Show</button></noscript></form>` : "";
-  const l = sort(mine(all), mine(work), midnight);
+  const l = sort(mine(all), mine(work), midnight, view !== "columns");
+  if (view === "columns") return viewBar(view, only, filter) + columns(l, midnight, off, last);
   const none = (text) => `<p class="none">${text}</p>`;
   const rows = (list, more = () => ({})) => list.slice(0, LISTED).map((i) => card(i, more(i))).join("") + (list.length > LISTED ? none(`Only the last ${LISTED} are listed.`) : "");
   const folded = (list, shown, more) => rows(list.slice(0, shown), more) + (list.length > shown ? fold(`${list.length - shown} more`, rows(list.slice(shown), more)) : "");
@@ -506,7 +632,7 @@ function taskList(all, work, only, midnight, machines, asking) {
   const button = open && machines.some((m) => m.online) ? `<form class="ups" method="post" action="/updates">${only ? `<input type="hidden" name="project" value="${esc(only)}">` : ""}<button${asking ? " disabled" : ""}>${asking ? "Asked" : "Ask for updates"}</button></form>` : "";
   const asked = l.asked.length ? `<section id="asked" class="lane mine">${heading("You asked for", l.asked.length, button)}${folded(l.asked, SHOWN_ASKED, (i) => ({ why: askedLine(i, all, machines), mark: ASKED[i.state]?.[0], word: ASKED[i.state]?.[1] }))}</section>` : "";
   // A folded group is left out of the count: nothing in it moves until someone else does, or the person says so.
-  const waiting = l.next.filter(([, , folded]) => !folded).flatMap(([, list]) => list), parked = l.next.filter(([, , folded]) => folded).flatMap(([, list]) => list);
+  const waiting = onTop(l.next.filter(([, , folded]) => !folded).flatMap(([, list]) => list)), parked = l.next.filter(([, , folded]) => folded).flatMap(([, list]) => list);
   const [[, today], [, earlier]] = l.done;
   const replies = [["Waiting for you", l.owes], ["Waiting for others", l.awaits]].filter(([, list]) => list.length).map(([name, list], n) => {
     const show = (some) => rows(some, (i) => ({ reply: true, why: i.due.off && `Off until ${i.due.off}` }));
@@ -514,18 +640,19 @@ function taskList(all, work, only, midnight, machines, asking) {
   }).join("");
   const reviews = l.review.length ? `<section class="lane rev">${heading("To review", l.review.length)}${l.review.map((i) => reviewRow(i, midnight)).join("")}</section>` : "";
   const parts = [
-    ["ask", "Needs you", l.yes.length + l.ask.length, l.yes.map((i) => yesCard(i)).join("") + rows(l.ask) || none("Nothing needs you."), filter],
+    ["ask", "Needs you", l.yes.length + l.ask.length, l.yes.map((i) => yesCard(i)).join("") + rows(l.ask) || none("Nothing needs you.")],
     ["working", "Working", l.working.length, rows(l.working, () => ({ word: "Working" })) || none(off ? "Laptop offline." : "Nothing is being worked on.")],
-    ["next", "Waiting", waiting.length, folded(waiting, SHOWN_WAITING, waits) + (parked.length ? fold(`${parked.length} on hold${parked.some((i) => i.back || i.due) ? ", for later" : ""} or waiting for someone`, rows(parked, (i) => ({ why: why(i) || whyWaiting(i, all, machines), reply: Boolean(i.due) }))) : "") || none("Nothing is waiting.")],
+    ["next", "Waiting", waiting.length, folded(waiting, SHOWN_WAITING, waits) + (parked.length ? fold(`${parked.length} on hold${parked.some((i) => i.back || i.due) ? ", for later" : ""} or waiting for someone`, rows(parked, (i) => ({ why: i.back || i.due?.back ? why(i) : whyWaiting(i, all, machines), reply: Boolean(i.due) }))) : "") || none("Nothing is waiting.")],
     ["done", today.length ? "Done today" : "Done", today.length, rows(today.slice(0, SHOWN_DONE)) + (today.length > SHOWN_DONE ? fold(`${today.length - SHOWN_DONE} more`, rows(today.slice(SHOWN_DONE))) : "") + (earlier.length ? fold(`Earlier<b>${earlier.length}</b>`, rows(earlier)) : "") || none("Nothing is finished yet.")],
   ];
-  return parts.map(([k, name, n, body, extra], at) => `<section id="lane${at}" class="lane ${k}">${heading(name, n, extra)}${body}</section>${at ? "" : asked + reviews + replies}`).join("");
+  return viewBar(view, only, filter) + parts.map(([k, name, n, body, extra], at) => `<section id="lane${at}" class="lane ${k}">${heading(name, n, extra)}${body}</section>${at ? "" : asked + reviews + replies}`).join("");
 }
 // The assistant starts for a message and leaves after its reply, so in a list of sessions it would come and go all day. It is there as long
 // as a laptop is online: one steady row for the whole board (here), and never a session that started, works or ended.
 export const steady = (m, answering = false, here = true) => ({ ...m, assistant: !here ? "" : !m.online ? "Laptop offline" : answering ? "Answering" : "Ready", sessions: m.sessions.filter((s) => s.name !== ASSISTANT), ended: m.ended.filter((s) => s.name !== ASSISTANT) });
-// The open Claude sessions, machine by machine, at the end of the list. Only to look at.
-function sessionRows(machines, items) {
+// The open Claude sessions, machine by machine, at the end of the list. Under the columns they stay at the bottom of the screen, folded
+// (docked). Only to look at.
+function sessionRows(machines, items, docked) {
   if (!machines.length) return "";
   const task = (name) => items.find((i) => i.state === "building" && i.session === name)?.title;
   const line = (mark, body, href, busy) => `<li${busy ? ' class="busy"' : ""}>${href ? `<a href="${href}">` : "<div>"}${icon(mark)}<span class="t">${body}</span>${href ? "</a>" : "</div>"}</li>`;
@@ -534,26 +661,48 @@ function sessionRows(machines, items) {
     return line(busy ? "working" : "todo", `<strong>${esc(s.name)}</strong>${busy && task(s.name) ? `<span>On: ${esc(task(s.name))}</span>` : ""}<span>${facts ? `${esc(facts[0].toUpperCase() + facts.slice(1))}. ` : ""}Opened ${ago(s.started)}</span>`, s.chat ? `https://claude.ai/code/${s.chat}` : "", busy);
   };
   const open = machines.filter((m) => m.online).reduce((n, m) => n + m.sessions.length + (m.assistant ? 1 : 0), 0);
-  return `<section class="machines">${heading("Sessions", `${open} open`)}${machines.map((m) => `<section${m.online ? "" : ' class="asleep"'}><h3>${esc(m.name)}<small>${m.online ? `Online, updated ${ago(m.seen)}` : `Asleep or offline. This is from ${ago(m.seen)}.`}</small></h3>
-<ul>${m.assistant ? line("chat", `<strong>${ASSISTANT}</strong><span>${m.assistant}</span>`, "/chat") : ""}${m.sessions.toSorted((a, b) => b.busy - a.busy || b.started - a.started).map((s) => row(s, m)).join("")}</ul>${m.assistant || m.sessions.length ? "" : `<p class="none">No open sessions.</p>`}${m.ended.length ? fold("Started from Chat, now closed", `<ul>${m.ended.map((s) => line("done", `<strong>${esc(s.name)}</strong><span>Closed ${ago(s.ended)}</span>`)).join("")}</ul>`) : ""}</section>`).join("")}</section>`;
+  const all = machines.map((m) => `<section${m.online ? "" : ' class="asleep"'}><h3>${esc(m.name)}<small>${m.online ? `Online, updated ${ago(m.seen)}` : `Asleep or offline. This is from ${ago(m.seen)}.`}</small></h3>
+<ul>${m.assistant ? line("chat", `<strong>${ASSISTANT}</strong><span>${m.assistant}</span>`, "/chat") : ""}${m.sessions.toSorted((a, b) => b.busy - a.busy || b.started - a.started).map((s) => row(s, m)).join("")}</ul>${m.assistant || m.sessions.length ? "" : `<p class="none">No open sessions.</p>`}${m.ended.length ? fold("Started from Chat, now closed", `<ul>${m.ended.map((s) => line("done", `<strong>${esc(s.name)}</strong><span>Closed ${ago(s.ended)}</span>`)).join("")}</ul>`) : ""}</section>`).join("");
+  return docked ? `<details class="machines"><summary><span>Sessions</span><span class="n">${open} open</span></summary><div class="list">${all}</div></details>` : `<section class="machines">${heading("Sessions", `${open} open`)}${all}</section>`;
 }
-// The task in the sheet over the list: what the page shows first, and the same forms. What waits for a typed yes has no button here.
-export function peekFragment(i, evening = true) {
+// The task in the sheet over the list or over Chat: what the page shows first, and the same forms. What waits for a typed yes has the box to
+// type it in, with the version on the screen. A code review needs its page.
+export function peekFragment(i, evening = true, mail = null) {
+  if (i.send) return `<div class="pk-head">${project(i.project, needsYes(i) ? " asks" : "") || "<span></span>"}<a href="/t/${i.id}">Open</a></div>
+<div class="pk-body mailed"><h2 id="pk-title" class="sr">${esc(i.title || i.id)}</h2>${mailView(i, mail)}</div>`;
   const asking = i.state === "review", deciding = asking || needsYes(i), awaited = replying([i]).length > 0;
-  const foot = needsYes(i) ? `<p class="words">${esc(i.yes)}</p><a class="opt" href="/t/${i.id}">Open</a>` : asking || awaited ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
+  const foot = needsYes(i) ? (reviewOf(i) ? `<p class="words">${esc(i.yes)}</p><a class="opt" href="/t/${i.id}">Open</a>` : `<section class="yes" aria-label="Waiting for your typed yes"><p class="words">${esc(i.yes)}</p>${yesBox(i, "", { version: i.version, from: "sheet" })}</section>`) : asking || awaited ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
   return `<div class="pk-head">${project(i.project, asking ? " asks" : "") || "<span></span>"}<a href="/t/${i.id}">Open</a></div>
 <div class="pk-body"><h2 id="pk-title">${esc(i.title || i.id)}</h2>${i.answer ? answerCard(i) : ""}${awaited ? replyLine(i) : i.answer || asking ? "" : `<p>${status(i)}</p>`}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${pictures(i, asking)}${deciding ? factsBox(i.facts) : ""}${needsYes(i) || !asking ? "" : i.back ? `<p class="muted">This comes back ${esc(i.back)}.</p>` : answerForm(i, { arrived: true, long: false }) + laterFold(i, evening)}${awaited ? replyForm(i) : ""}</div>${foot && `\n<div class="pk-foot">${foot}</div>`}`;
 }
-export function allPage(items, vapid, only, machines = [], { midnight = 0, sent = null, learned = null, version = null, asking = false } = {}) {
+// Find a task: the same rows in the box over a page and on the page without scripts. Each word is coloured where it stands.
+const marked = (text, words) => pieces(text, words).map(([t, hit]) => (hit ? `<mark>${esc(t)}</mark>` : esc(t))).join("");
+const stateWords = (i) => (needsYes(i) ? "Needs you" : i.state === "done" ? `Done ${ago(i.finished ?? i.finishedBy ?? i.updated)}` : why(i) || STATUS[i.state][1]);
+// A line of the text, only when a word shows in neither the title nor the project.
+function around(i, words) {
+  const shown = folded(`${i.title || i.id}\n${i.project}`), missing = words.filter((w) => !shown.includes(w));
+  for (const text of missing.length ? [i.yes ?? "", i.summary, i.body] : []) {
+    const plain = plainText(text), at = Math.min(...missing.map((w) => folded(plain).indexOf(w)).filter((n) => n >= 0));
+    const start = at > 30 ? Math.min(plain.indexOf(" ", at - 30) + 1 || at, at) : 0; // a whole word first
+    if (at < Infinity) return `<small>${start ? "…" : ""}${marked(plain.slice(start, at + 90), words)}</small>`;
+  }
+  return "";
+}
+export function findList({ words, total, list }) {
+  if (!words.length) return "";
+  if (!total) return `<p class="fn">No task has these words.</p>`;
+  return `<p class="fn">${total} task${total === 1 ? "" : "s"}${total > list.length ? `, ${list.length} shown` : ""}</p>${list.map((i) => `<a class="fr" href="/t/${i.id}"><strong>${marked(i.title || i.id, words)}</strong><span>${esc(stateWords(i))}${i.project ? ` · ${marked(i.project, words)}` : ""}</span>${around(i, words)}</a>`).join("")}`;
+}
+export const findPage = (q, found, { vapid, items }) => page("Find a task", `${nav(back("/all"), vapid)}<h1 class="sr">Find a task</h1><form class="fbar" method="get" action="/find" role="search">${icon("find")}<input name="q" value="${esc(q)}" aria-label="Find a task" placeholder="Find a task" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"${q ? "" : " autofocus"}><button>Find</button></form>${findList(found)}`, { tab: { here: "/all", needs: needsCount(items), inside: true } });
+export function allPage(items, vapid, only, machines = [], { midnight = 0, sent = null, learned = null, version = null, view = "columns", asking = false } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
-  return page("Tasks", nav("", vapid, true, machines, outLine(version)) + toast(sent) + `<h1 class="sr">Tasks</h1><div class="calm">${taskList(items, running(items, machines), only, midnight, machines, asking)}${only ? "" : lastRows(machines, items, learned)}</div>`, { count: needsCount(items), wide: true, tab: { here: "/all", needs: needsCount(items) } });
+  const docked = view === "columns", { row, bad } = checksRow(machines), learn = learned ? learnedRow(learned) : "";
+  // A check that stopped comes first. Under the columns it heads the first one, and the rest ends the last.
+  const last = only || !docked ? { top: "", end: "" } : { top: bad ? row : "", end: (bad ? "" : row) + learn };
+  const rest = only ? "" : docked ? sessionRows(machines, items, true) : (bad ? row : "") + sessionRows(machines, items) + (bad ? "" : row) + learn;
+  return page("Tasks", nav("", vapid, true, machines, outLine(version)) + toast(sent) + `<h1 class="sr">Tasks</h1><div class="calm${docked ? " cols" : ""}">${taskList(items, running(items, machines), only, midnight, machines, view, last, asking)}${rest}</div>`, { count: needsCount(items), wide: true, tab: { here: "/all", needs: needsCount(items) } });
 }
-// The end of Tasks: the sessions, the checks and what the assistant learned. A check that stopped comes first.
-const lastRows = (machines, items, learned) => {
-  const { row, bad } = checksRow(machines);
-  return (bad ? row : "") + sessionRows(machines, items) + (bad ? "" : row) + (learned ? learnedRow(learned) : "");
-};
 // The way to what the assistant learned.
 function learnedRow({ off, rules, own }) {
   const n = rules.length + own.length;
@@ -770,7 +919,8 @@ export function homePage(items, { sent, vapid, machines = [], midnight = 0, done
 }
 
 // The start of a message as plain text, for a quote.
-const snippet = (text) => text.replace(/\]\([^)]*\)|^\s*[-#>]+ |[*_`#[]/gm, "").replace(/\s+/g, " ").trim().slice(0, 160);
+const plainText = (text) => text.replace(/^[ \t]*\|?[ \t]*:?-{3,}[-|: \t]*$/gm, "").replace(/\]\([^)]*\)|^\s*[-#>]+ |[*_`#[]/gm, "").replace(/\|/g, " ").replace(/\s+/g, " ").trim();
+const snippet = (text) => plainText(text).slice(0, 160);
 // The marks between two messages, on one line: what it was, or how many.
 export const needsBadge = (items) => needsMark(needsCount(items));
 const between = (list) => {
@@ -780,11 +930,11 @@ const between = (list) => {
 };
 export function chatLog({ list, about, waiting, busy, awake, marks = [] }) {
   const old = marks.toReversed(), until = (at, from) => between(old.filter((m) => m.at >= from && m.at < at));
-  return `<div id="log" data-waiting="${waiting ? 1 : ""}">${list.length ? "" : `<div class="rest"><h1>What do you need?</h1><p class="sum">Ask anything, or describe some work and I'll start a session for it.</p></div>`}${list.map((m, n) => `${n ? until(m.at, list[n - 1].at) : ""}<div class="msg ${m.who}" id="m${m.id}" data-id="${m.id}" data-text="${esc(snippet(m.text) || fileWord(m.files?.[0]))}"${m.cid ? ` data-cid="${m.cid}"` : ""}>${m.about && m.who === "you" ? `<a class="ref" href="/t/${m.about}">${esc(about[m.about])}</a>` : ""}${m.quote ? `<a class="q" href="#m${m.quote.id}"><b>${m.quote.who === "agent" ? "Claude" : "You"}</b><span>${esc(snippet(m.quote.text) || fileWord(m.quote.files?.[0]))}</span></a>` : ""}${m.spoken ? `<span class="ref">${icon("mic")}Spoken</span>` : ""}${filesHtml(m.files, !m.text)}${m.who === "you" ? esc(m.text).replaceAll("\n", "<br>") : m.text ? markdown(m.text, "none") : ""}</div>${m.noted ? notedLine(m.noted) : ""}`).join("")}${list.length ? until(Infinity, list.at(-1).at) : ""}${
+  return `<div id="log" data-waiting="${waiting ? 1 : ""}">${list.length ? "" : `<div class="rest"><h1>What do you need?</h1><p class="sum">Ask anything, or describe some work and I'll start a session for it.</p></div>`}${list.map((m, n) => `${n ? until(m.at, list[n - 1].at) : ""}<div class="msg ${m.who}" id="m${m.id}" data-id="${m.id}" data-text="${esc(snippet(m.text) || fileWord(m.files?.[0]))}"${m.cid ? ` data-cid="${m.cid}"` : ""}>${m.about && m.who === "you" ? `<a class="ref" href="/t/${m.about}">${esc(about[m.about])}</a>` : ""}${m.quote ? `<a class="q" href="#m${m.quote.id}"><b>${m.quote.who === "agent" ? "Claude" : "You"}</b><span>${esc(snippet(m.quote.text) || fileWord(m.quote.files?.[0]))}</span></a>` : ""}${m.first && m.who === "you" ? `<span class="ref">${icon("first")}First</span>` : ""}${m.spoken ? `<span class="ref">${icon("mic")}Spoken</span>` : ""}${filesHtml(m.files, !m.text)}${m.who === "you" ? esc(m.text).replaceAll("\n", "<br>") : m.text ? markdown(m.text, "none") : ""}</div>${m.noted ? notedLine(m.noted) : ""}`).join("")}${list.length ? until(Infinity, list.at(-1).at) : ""}${
     !awake ? `<p class="line off">${icon("next")}Your laptop is offline. ${waiting ? "It will answer when it's back." : "Messages wait until it's back."}</p>` : waiting ? `<p class="line">${icon("working")}${esc(busy || "Got it")}</p>` : ""}</div>`;
 }
 // A text box you can also speak into (voice.js).
-const speakBox = (textarea, send = "") => `<input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="tray" hidden></div><template class="file-icon">${icon("file")}</template><div class="own">${textarea}<button class="toss" type="button">Throw away</button><button class="clip" type="button" aria-label="Add a picture or file" hidden>${icon("clip")}</button><input class="pick-file" type="file" multiple accept="image/*,video/*,application/pdf,text/plain,.md,.csv,.log,.json" hidden><button class="mic" type="button" aria-label="Speak" hidden>${icon("mic")}<b></b></button><button class="send"${send}>Send</button></div>`;
+const speakBox = (textarea, send = "") => `<input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="tray" hidden></div><template class="file-icon">${icon("file")}</template><div class="own">${textarea}<button class="toss" type="button">Throw away</button><button class="clip" type="button" aria-label="Add a picture or file" hidden>${icon("clip")}</button><input class="pick-file" type="file" multiple accept="image/*,video/*,application/pdf,text/plain,.md,.csv,.log,.json" hidden><button class="mic" type="button" aria-label="Speak" hidden>${icon("mic")}<b></b></button><button class="first" name="first" value="1" aria-label="Do this first" title="Do this first">${icon("first")}</button><button class="send"${send}>Send</button></div>`;
 const chatBox = (placeholder, about = "", more = "", say = "") => `<form class="talk" method="post" action="/chat">${more}${about ? `<input type="hidden" name="about" value="${about}">` : ""}${speakBox(`<textarea name="text" rows="1" maxlength="10000" required aria-label="${placeholder}" placeholder="${placeholder}">${say && `\n${esc(say)}`}</textarea>`)}</form>`;
 export const chatPage = (chat, vapid, say = "") => page("Chat", `${nav("", vapid, false, chat.machines)}${chatLog(chat)}<template class="going">${icon("sent")}</template>${chatBox("Message Claude", "", yesBar(chat.yes ?? []) + '<div class="quote" role="status" hidden><p><b></b><span></span></p><button type="button" aria-label="Remove the quote">×</button></div>', say)}<form id="yes-form" method="post" action="/yes"></form>`, { chat: true, tab: { here: "/chat", needs: needsCount(chat.yes ?? []) } });
 
@@ -866,18 +1016,72 @@ function reviewPage(i, r, { home, arrived, evening, open, all, midnight, sent, v
 <details class="w"${error && note ? " open" : ""}><summary aria-label="Write to the session">${icon("chat")}</summary>${answerStart(i, arrived)}${answerBox(i, note, "Write to the session")}</form></details></div><script src="/review.js" type="module"></script>`, { count: open.length, tab: { here: home ? "/" : "/all", needs: needsCount(all), inside: !home } });
 }
 
-export function itemPage(i, { place = null, home = false, arrived = false, evening = true, open = [], all = [], machines = [], midnight = 0, sent = null, vapid = "", error = "", note = "" } = {}) {
+// ---- a mail or message that waits for a typed yes (send.js) ----
+// Only the message, white also in the dark, and one line at the bottom. The same on its own page and in the sheet over the list.
+const sizeOf = (n) => (n < 1000 ? `${n} B` : n < 999_500 ? `${Math.round(n / 1000)} KB` : `${(n / 1e6).toFixed(1)} MB`);
+const mailState = (i) => i.sentAt ?? (i.frozen ? (i.state === "done" ? "Sent" : "Sending") : i.state === "done" ? "Not sent" : "Not sent yet");
+const WHAT_WENT = (list) => `<p class="mw">Taken out, so it will not be sent: ${esc(list.join(", "))}.</p>`;
+function mailView(i, at, { note = "", error = "", past = "", from = "", evening = true } = {}) {
+  const live = i.state === "review" && !i.frozen, message = i.frozen ?? changed(i.send, i.edits);
+  const before = i.frozen ? null : i.sendBefore ?? (i.edits?.length ? i.send : null);
+  const made = view(message, before), mail = message.kind === "mail", word = mail ? "mail" : "message", old = made.fields;
+  const tap = (field, html) => (live && mail && field ? `<span class="mf" data-f="${field}" data-t="${esc([message[field]].flat().join(", "))}">${html}</span>` : html);
+  const marked = (k, html) => (k in old ? `${old[k] ? `<span class="was">${esc(old[k])}</span>` : ""}<span class="now">${html}</span>` : html);
+  const line = (k, label, field) => (message[k]?.length || k in old ? `<p class="mr">${label} ${tap(field, marked(k, esc([message[k]].flat().join(", "))))}</p>` : "");
+  const named = /^(.*?)\s*<([^<>]+)>$/.exec(message.from), name = named?.[1].replace(/^"(.*)"$/, "$1") || (named ? named[2] : message.from);
+  const who = `<b>${marked("from", esc(name))}</b>${named?.[1] ? ` <span class="ma">${esc(named[2])}</span>` : ""}`;
+  const face = (cls) => `<i class="face ${cls}" aria-hidden="true">${esc(name[0]?.toUpperCase() ?? "?")}</i>`;
+  const lines = line("to", "to", "to") + line("cc", "cc", "cc") + line("bcc", "bcc") + line("thread", mail ? "in the thread" : "reply in the thread");
+  const place = marked("where", esc(message.where));
+  const head = mail ? `<h1 class="ms">${tap("subject", marked("subject", esc(message.subject)))}</h1><div class="mh">${face("")}<div>${who}${lines}${message.where ? `<p class="mr">${place}</p>` : ""}</div></div>`
+    : message.kind === "slack" ? `<h1 class="mc"># ${place}</h1><div class="mh sl">${face("sq")}<div>${who} <span class="ma">now</span>${lines}</div></div>`
+    : `<h1 class="mc">${"where" in old ? place : esc(message.where).replace(/(#\d+)$/, '<span class="ma">$1</span>')}</h1><div class="mh gh-">${face("")}<div>${who} <span class="ma">will comment</span>${lines}</div></div>`;
+  const frame = `<div class="mf-wrap"><iframe class="mframe" sandbox="allow-same-origin" title="The ${word}" srcdoc="${esc(screen(made, message, { origin: at.origin, path: `/t/${i.id}` }))}"></iframe></div>`;
+  const file = (f, cls = "") => `<a class="mfile${cls}" href="/t/${i.id}/mail/${f.sha}" target="_blank" rel="noopener"><i aria-hidden="true">${esc((/\.([A-Za-z0-9]{1,4})$/.exec(f.name)?.[1] ?? "file").toUpperCase())}</i><span>${esc(f.name)}<small>${sizeOf(f.size)}</small></span></a>`;
+  const had = new Set((before?.attachments ?? []).map((f) => f.sha + f.name));
+  const gone = "attachments" in old ? `<p class="mr">Before: <span class="was">${esc(old.attachments || "no files")}</span></p>` : "";
+  const files = message.attachments.length || gone ? `<div class="mfiles">${message.attachments.map((f) => file(f, gone && !had.has(f.sha + f.name) ? " now" : "")).join("")}${gone}</div>` : "";
+  const banner = made.changes && live ? `<form class="mban" method="post" action="/t/${i.id}/edit"><input type="hidden" name="version" value="${i.version}"><span>${made.changes} change${made.changes > 1 ? "s" : ""}, marked below</span><button name="do" value="undo">Undo</button></form>` : "";
+  const warn = [
+    made.hidden.length ? `<div class="mw"><p>This ${word} has text you cannot see:</p><ul>${made.hidden.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : "",
+    ...made.odd.map((l) => `<p class="mw">A link says <b>${esc(l.words)}</b> but goes to <b>${esc(l.href)}</b></p>`),
+    ...made.newLinks.map((h) => `<p class="mw">A link now goes to <b>${esc(h)}</b></p>`),
+    made.look ? `<p class="mw">The look changed, not the words.</p>` : "",
+    i.removed?.length && !i.frozen ? WHAT_WENT(i.removed) : "",
+  ].join("");
+  const said = i.answer && !i.frozen ? `<form class="mban" method="post" action="/t/${i.id}/undo"><span>You asked: ${esc([plain(i.answer.choice), i.answer.note].filter(Boolean).join(". ") || "see the file")}</span>${i.state === "answered" ? "<button>Undo</button>" : ""}</form>` : "";
+  const addresses = [...new Set(links(made.tree).map((l) => l.href))];
+  const details = (i.summary ? `<p>${esc(i.summary)}</p>` : "") + (i.why ? `<p>${esc(i.why)}</p>` : "");
+  const more = (i.body ? markdown(i.body, i.id) : "") + (i.research ? `<h2>What was checked</h2>${markdown(i.research, i.id)}` : "") + (addresses.length ? `<h2>Where the links go</h2><ul>${addresses.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : "") + past + from;
+  const options = i.options.map((o, n) => `<button class="opt" name="choice" value="${n}" formaction="/t/${i.id}/answer" formnovalidate>${esc(plain(o))}</button>`).join("");
+  const bar = !live ? "" : `<div class="mbar">${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}<form class="mail-say" method="post" action="/t/${i.id}/mail">
+<input type="hidden" name="version" value="${i.version}"><input type="hidden" name="hash" value="${at.hash}"><input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="tray" hidden></div>
+<div class="own"><details class="mplus"><summary aria-label="Why it goes out, details, don't send">+</summary><div class="pop">${details}${more ? `<details><summary>Details</summary><div class="body">${more}</div></details>` : ""}<button class="opt mic" type="button" hidden>${icon("mic")}<span>Say it</span><b></b></button>${options}</div></details>
+<textarea name="note" rows="1" maxlength="5000" required aria-label="yes, or what to change" placeholder="yes, or a change" autocapitalize="none">${esc(note)}</textarea><button class="toss" type="button">Throw away</button><button class="send">Send</button></div></form>
+<div class="medit" hidden></div></div>`;
+  return `<div class="mail ${message.kind}" data-id="${i.id}" data-version="${i.version}">${said}${banner}${warn}${live ? "" : error ? `<p class="mw" role="alert">${esc(error)}</p>` : ""}${head}${frame}${files}${bar}</div>`;
+}
+function mailPage(i, at, { home, open, all, sent, vapid, machines, error, note, past, from, evening }) {
+  const top = `<div class="mtop from" data-id="${i.id}">${home ? "<span></span>" : `<a class="back" href="${needsYes(i) || i.state === "review" ? "/all" : "/"}" aria-label="Back">${icon("back")}</a>`}<span class="mst">${esc(mailState(i))}</span></div>`;
+  const skip = home && open.length > 1 ? `<p class="mskip"><a href="/?after=${i.id}">Skip for now, ${open.length - 1} more</a></p>` : "";
+  return page(i.title || i.id, `${home ? nav("", vapid, false, machines) : ""}${toast(sent?.posting ? null : sent)}${top}${mailView(i, at, { note, error, past, from, evening })}${skip}`, { count: open.length, tab: home ? { here: "/", needs: needsCount(all) } : null });
+}
+
+export function itemPage(i, { mail = null, place = null, home = false, arrived = false, evening = true, open = [], all = [], machines = [], midnight = 0, sent = null, vapid = "", error = "", note = "" } = {}) {
   const asking = i.state === "review", deciding = asking || needsYes(i);
   // A swipe moves to the neighbour in the same lane, in the order the lane shows.
   const { asked, review, yes, ask, working, owes, awaits, next: waiting, done } = sort(all, running(all, machines), midnight), awaited = replying([i]).length > 0;
-  const lane = [review, [...yes, ...ask], asked, working.filter((o) => o.id), owes, awaits, ...[waiting, done].map((g) => g.flatMap(([, l]) => l))].find((l) => l.some((o) => o.id === i.id)) ?? [];
+  const lane = [review, [...yes, ...ask], asked, working.filter((o) => o.id), owes, awaits, onTop(waiting.flatMap(([, l]) => l)), done.flatMap(([, l]) => l)].find((l) => l.some((o) => o.id === i.id)) ?? [];
   const here = lane.findIndex((o) => o.id === i.id);
   const near = [["prev", lane[here - 1]], ["next", lane[here + 1]]].map(([k, o]) => (o && here >= 0 ? ` data-${k}="/t/${o.id}"` : "")).join("");
   const form = asking ? answerForm(i, { arrived, note }) : "";
   const skip = asking && open.length > 1 ? `<a href="/?after=${i.id}">Skip for now, ${open.length - 1} more</a>` : "";
   const later = !asking ? "" : i.back ? `<form class="later" method="post" action="/t/${i.id}/later"><p>This comes back ${esc(i.back)}.</p><button class="opt" name="in" value="now">Bring it back now</button></form>`
     : laterFold(i, evening);
-  const answered = i.answer ? answerCard(i) : asking || awaited ? "" : `<p>${status(i)}</p>`;
+  // "Do this first" at the end of the state line, for any open task that is not a question.
+  const ahead = asking || i.state === "done" ? "" : `<form method="post" action="/t/${i.id}/first"><button name="do" value="${i.first ? "off" : "on"}" aria-pressed="${Boolean(i.first)}">${icon("first")}${i.first ? "Goes first" : "Do this first"}</button></form>`;
+  const line = (words) => (ahead ? `<div class="sline">${words}${ahead}</div>` : words);
+  const answered = i.answer ? answerCard(i) : asking || awaited ? "" : line(`<p>${status(i)}</p>`);
   const talk = asking ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
   const next = !asking && open.length ? `<a class="opt nextq" href="/">Next question</a>` : "";
   // Only fills the box in Chat: nothing is sent until the person presses Send.
@@ -887,6 +1091,7 @@ export function itemPage(i, { place = null, home = false, arrived = false, eveni
   const fold = (name, body, isOpen) => (body ? `<details${isOpen ? " open" : ""}><summary>${name}</summary><div class="body">${body}</div></details>` : "");
   const from = `<p class="muted">From ${esc(i.session || i.project || "a session")}, ${ago(i.updated)}.${chat}</p>`;
   const past = i.history.map((a) => `<p>${esc(said(a))} <span class="muted">${ago(a.at)}</span></p>`).join("");
+  if (i.send) return mailPage(i, mail, { home, open, all, sent, vapid, machines, error, note, past: past ? `<h2>Earlier answers</h2>${past}` : "", from, evening });
   const r = reviewOf(i), planned = asking && i.plan;
   const checked = i.research ? markdown(i.research, i.id) : "", earlier = past ? `<h2>Earlier answers</h2>${past}` : "";
   // With a plan each part has its own name, and what was checked comes last. On the short page one row stands for all of them.
@@ -897,7 +1102,7 @@ export function itemPage(i, { place = null, home = false, arrived = false, eveni
   const summary = i.summary ? `<p class="sum${planned ? " pl-s" : ""}">${esc(i.summary)}</p>` : "";
   if (r) return reviewPage(i, r, { home, arrived, evening, open, all, midnight, sent, vapid, machines, error, note, near, from, past, place: place ?? { at: Math.max(0, here) + 1, of: Math.max(1, lane.length) } });
   return page(i.title || i.id, `${home ? nav("", vapid, false, machines) : nav(back(asking ? "/all" : "/"), vapid)}${toast(sent)}
-${top}<h1>${esc(i.title || i.id)}</h1>${i.answer ? answered : ""}${awaited ? replyLine(i) : ""}${planned ? `<div class="pt pl-f">${planWords(i.plan)}</div>` : ""}${summary}${shots}${deciding ? factsBox(i.facts) : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${awaited ? replyForm(i) : ""}${again}${talk}${next}${form}
+${top}<h1>${esc(i.title || i.id)}</h1>${i.answer ? answered + (awaited ? "" : line("")) : ""}${awaited ? line(replyLine(i)) : ""}${planned ? `<div class="pt pl-f">${planWords(i.plan)}</div>` : ""}${summary}${shots}${deciding ? factsBox(i.facts) : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${awaited ? replyForm(i) : ""}${again}${talk}${next}${form}
 <div class="folds">${about}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length, tab: { here: home ? "/" : "/all", needs: needsCount(all), inside: !home } });
 }
 

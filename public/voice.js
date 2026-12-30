@@ -32,7 +32,7 @@ export function voice(form, signal) {
   };
   const store = (text) => { try { text ? localStorage.setItem(key, text) : localStorage.removeItem(key); } catch {} };
   const spoken = (on) => { form.elements.spoken.value = on ? "1" : ""; row.classList.toggle("spoken", on); };
-  const put = (text) => { box.value = text; store(text); box.scrollTop = box.scrollHeight; if (answering && live) row.scrollIntoView({ block: "nearest" }); };
+  const put = (text) => { box.value = text; store(text); box.dispatchEvent(new Event("put")); box.scrollTop = box.scrollHeight; if (answering && live) row.scrollIntoView({ block: "nearest" }); };
   const done = () => { spoken(false); store(""); say(""); };
 
   let now = null; // the recogniser whose words still count

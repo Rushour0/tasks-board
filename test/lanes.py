@@ -27,7 +27,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe)
     for w, h in ((390, 844), (320, 568)):
         c = b.new_context(viewport={"width": w, "height": h}, has_touch=True, is_mobile=True)
-        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}])
+        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}])
         g = c.new_page()
         def seen(path):  # the groups with a row on the first screen
             g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(300)

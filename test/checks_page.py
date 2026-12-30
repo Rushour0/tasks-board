@@ -65,7 +65,7 @@ try:
         b = p.chromium.launch()
         def phone(w=390, h=844, scheme="dark"):
             c = b.new_context(viewport={"width": w, "height": h}, has_touch=w < 1000, is_mobile=w < 1000, device_scale_factor=2, color_scheme=scheme, service_workers="block")
-            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); return g
+            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); return g
         def shot(g, name): OUT and g.screenshot(path=f"{OUT}/{name}.png")
         api("PUT", "items/ship-the-cake", {"project": "Recipe site", "title": "Ship the cake page", "state": "done", "silent": True})
         report(usage=usage)

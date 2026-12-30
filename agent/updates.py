@@ -306,8 +306,9 @@ class Install:
         end, got = time.time() + CHECK, {}
         while True:
             try:
+                asked = time.time()  # before the request, so that a slow answer never makes an old check-in look new
                 got = self.api("GET", "/api/version")
-                if got["board"] == self.to and got["have"] == self.to and got["ago"] is not None and got["ago"] / 1000 <= time.time() - since:
+                if got["board"] == self.to and got["have"] == self.to and got["ago"] is not None and got["ago"] / 1000 <= asked - since:
                     return
             except (OSError, ValueError, KeyError, TypeError):
                 got = {}

@@ -13,7 +13,7 @@ CONFIG = next(c for c in ("wrangler.local.jsonc", "wrangler.jsonc") if (ROOT / c
 BASE, CONF = os.environ.get("BASE", "http://localhost:8799"), Path.home() / ".config/review-board"
 VIEW, PUB = (CONF / "view.key").read_text().strip(), (CONF / "publish.key").read_text().strip()
 COOKIE = hmac.new(VIEW.encode(), b"tasks-board-session-v1", hashlib.sha256).hexdigest()
-TABLES = ("items", "files", "parts", "messages", "spoken", "sent", "quotes", "seen", "machines", "reminded", "uploads", "attached", "noted", "subs", "pushlog")
+TABLES = ("items", "files", "parts", "messages", "firsts", "spoken", "sent", "quotes", "seen", "machines", "reminded", "uploads", "attached", "noted", "subs", "pushlog")
 BIG = b"\x89PNG\r\n\x1a\n" + os.urandom(5_000_000)  # more than one part
 NOTE = b"Seeds: basil, dill.\n"
 FID = "0f8fad5b-d9cb-469f-a165-70867728950e"
@@ -123,7 +123,7 @@ def fill():
     with ThreadPoolExecutor(16) as pool:  # more than one page of /move/out
         list(pool.map(lambda n: api("POST", "messages", {"text": f"Message {n}", "upto": 0}), range(1050)))
     page("/chat", form={"text": "", "cid": "cid-move-file", "files": FID})
-    page("/chat", form={"text": "spoken words about the beds", "cid": "cid-move-spoken", "spoken": "1", "about": "ask"})
+    page("/chat", form={"text": "spoken words about the beds", "cid": "cid-move-spoken", "spoken": "1", "first": "1", "about": "ask"})
     api("POST", "messages", {"text": "Which beds? 🌷", "upto": 0, "learned": {"id": "l1", "short": "beds first", "heard": False}})
     page("/chat", form={"text": "This one", "cid": "cid-move-quote", "quote": rows(BASE, "messages")[-1]["id"]})
     api("POST", "sessions", {"machine": {"id": "movemachine1", "name": "Shed laptop"}, "sessions": [{"name": "Beds", "project": "Garden", "busy": True, "started": 1}], "ended": [], "usage": []})

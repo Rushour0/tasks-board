@@ -80,7 +80,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe)
     def phone(w=390, h=844, scheme="dark", js=True):
         c = b.new_context(reduced_motion="reduce", viewport={"width": w, "height": h}, has_touch=w < 700, is_mobile=w < 700, color_scheme=scheme, java_script_enabled=js, service_workers="block")
-        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); g.on("dialog", lambda d: (g.errs.append("dialog: " + d.message), d.dismiss())); return g
+        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); g.on("dialog", lambda d: (g.errs.append("dialog: " + d.message), d.dismiss())); return g
     def shot(g, name):
         if OUT: g.screenshot(path=f"{OUT}/{name}.png")
     SMALL = "[...document.querySelectorAll('.rules :is(input:not([type=hidden]), textarea, button, a, summary), .noted :is(a, button), .learn a')].filter((e) => e.checkVisibility() && !e.closest('details:not([open]) > :not(summary)') && !e.closest('details[open] > summary:has(small)')).map((e) => [e.textContent.trim().slice(0, 20), e.getBoundingClientRect()]).filter(([, r]) => r.height < 43.5 || r.width < 43.5).map(([t, r]) => [t, r.width, r.height])"
@@ -142,7 +142,7 @@ with sync_playwright() as p:
 api("PUT", "learned", {**FULL, "done": 10 ** 15}); post({"do": "add", "rule": "Use green."})
 api("PUT", "learned", {"off": True, "done": 0, "rules": [], "heard": [], "dropped": [], "own": []})
 check("off: the page says so and takes no tap", "Auto learning is off" in page() and "Add a rule" not in page() and post({"do": "add", "rule": "Use green."})[0] == 400 and not taps())
-check("and Tasks says Off", "<time>Off</time>" in http("/all", cookie="board=" + COOKIE)[2])
+check("and Tasks says Off", "<time>Off</time>" in http("/all", cookie="board=" + COOKIE + "; layout=list")[2])
 api("DELETE", "items/a")
 print("FAILED" if fails else "ALL PASS", fails)
 sys.exit(bool(fails))

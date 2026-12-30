@@ -28,7 +28,7 @@ MEASURE = """(root) => {
   // Blocks of the page, one after the other: none may start before the last one ended.
   const flow = all('main>*, .folds>*, .calm>*').filter((e) => !['fixed', 'sticky', 'absolute'].includes(getComputedStyle(e).position) && !e.matches('.sr, script, template, .toast') && e.getBoundingClientRect().height);
   for (const e of flow) { const n = flow.find((x) => x.parentElement === e.parentElement && e.compareDocumentPosition(x) & 4); if (n && n.getBoundingClientRect().top < e.getBoundingClientRect().bottom - 1) out.over.push([name(e), name(n), n.getBoundingClientRect().top - e.getBoundingClientRect().bottom]); }
-  const first = flow.find((e) => !e.matches('nav, .offer, .say')); out.top = first ? (first.matches('.calm') ? words(first.querySelector('.gh h2')) : first.matches('.views, #log') ? null : first.getBoundingClientRect())?.top : null;
+  const first = flow.find((e) => !e.matches('nav, .offer, .say')); out.top = first ? (first.matches('.calm') ? first.querySelector('.vsw .i').getBoundingClientRect() : first.matches('.views, #log') ? null : first.getBoundingClientRect())?.top : null;
   const icon = all(at('.card>.i')).map((e) => { const i = e.getBoundingClientRect(), w = words(e.parentElement.querySelector('strong')); return (i.top + i.bottom) / 2 - (w.top + w.bottom) / 2; }); out.icons = icon;
   out.wide = document.documentElement.scrollWidth - innerWidth; return out; }"""
 
@@ -63,7 +63,7 @@ with sync_playwright() as p:
             item("l", "review", title=LONG, project="Neighbourhood garden newsletter", summary=LONG, **{**ASK, "options": [LONG, "Send the long list"]})
         for w, h, scheme in ((320, 568, "light"), (390, 844, "dark"), (760, 1000, "dark"), (1024, 768, "light"), (1280, 800, "dark"), (1440, 900, "light"), (1920, 1080, "dark"), (2560, 1300, "dark")):
             phone = w < 700; c = b.new_context(viewport={"width": w, "height": h}, has_touch=phone, is_mobile=phone, color_scheme=scheme, service_workers="block")
-            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); tops = {}
+            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); tops = {}
             left = 20 if w < 720 else w / 2 - 320; right = w - 20 if w < 720 else w / 2 + 320
             def look(what, root="main", l=left, r=right):
                 g.evaluate("document.querySelectorAll('.offer, #bell').forEach((e) => e.remove())"); m = g.evaluate(MEASURE, root); name = f"{w}, {what}"

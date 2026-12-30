@@ -84,6 +84,8 @@ try:
     r = ask("--plan", options=("Merge into one line", "Not now"))
     check("refused: --plan asks for one anyway", r.returncode != 0 and "add the plan" in r.stderr, r.stderr)
     check("a release needs none", ask("--yes", "Put the list live", options=("Not now", "Change something"), pick=False).returncode == 0)
+    said = lambda yes: "--send-file" in ask("--yes", yes, options=("Not now", "Change something"), pick=False).stderr
+    check("a yes for a mail or message without --send-file: the command says how to show it", said("Send the mail to Mia") and said("Post the comment on 42") and not said("Put the list live"))
     body = Path(home.name) / "review.md"; body.write_text("PR: [PR 4](https://example.com/pull/4)\n\nSmall change.\n\n## Approve\nFine.\n\n## Comments\n")
     check("a code review needs none", ask("--body-file", str(body), options=("Post it", "Change it")).returncode == 0)
     r = ask(plan=PLAN)
@@ -159,6 +161,8 @@ try:
                 g.locator(".sw button[value=full]").focus(); g.keyboard.press("Enter"); g.wait_for_timeout(250)
                 t = seen(g)
                 check(f"{n}: Full has the problem, what gets built and why two ways", all(x in t for x in ("The problem", "The soup needs 2 onions", "What gets built", "Why two ways", "Suggested: most people", "You get: One onion line", "Pick it when you shop for one dinner")) and "Two recipes can both need onions" not in t, t)
+                gap = g.evaluate("(() => { const b = (s) => document.querySelector(s).getBoundingClientRect(); return [b('.facts').top - b('.pt p:last-child').bottom, b('form.answer').top - b('.facts').bottom]; })()")
+                check(f"{n}: Full has room between the words, the facts and the answers", all(12 <= x <= 28 for x in gap), gap)
                 check(f"{n}: Full has the parts in view", folds(g) == [*NAMED, "Remind me later"], folds(g))
                 check(f"{n}: the risk and each cost are in Full too", "Old lists change" in t and all(c in t for c in costs), t)
                 check(f"{n}: no page was loaded, focus and typed words stay", g.loads == 0 and pressed(g) == ["Full"] and g.evaluate("document.activeElement.value") == "full" and g.locator("textarea[name=note]").input_value() == "what is a double?", (g.loads, pressed(g)))

@@ -42,7 +42,7 @@ def post(form, origin=BASE, cookie=COOKIE):
     return http("/version", "POST", urllib.parse.urlencode(form).encode(), cookie="board=" + cookie, origin=origin, **{"content-type": "application/x-www-form-urlencoded"})
 
 
-page = lambda path="/version": http(path, cookie="board=" + COOKIE)[2]
+page = lambda path="/version": http(path, cookie="board=" + COOKIE + "; layout=list")[2]
 body = lambda path="/version": page(path).split("<main>", 1)[1].split("</main>")[0]
 poll = lambda extra="&update=1": api("GET", f"messages?after=999999&machine={ME}&learn=1{extra}")
 pressed = lambda: (lambda got: got.get("update") if isinstance(got, dict) else None)(poll())
@@ -169,7 +169,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe)
     def phone(w=390, h=844, scheme="dark", js=True):
         c = b.new_context(reduced_motion="reduce", viewport={"width": w, "height": h}, has_touch=w < 700, is_mobile=w < 700, color_scheme=scheme, java_script_enabled=js, service_workers="block")
-        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); g.on("dialog", lambda d: (g.errs.append("dialog: " + d.message), d.dismiss())); return g
+        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); g.on("dialog", lambda d: (g.errs.append("dialog: " + d.message), d.dismiss())); return g
     def fine(g, what, name):
         g.wait_for_timeout(200)
         wide, small = g.evaluate("document.documentElement.scrollWidth - innerWidth"), g.evaluate(SMALL)

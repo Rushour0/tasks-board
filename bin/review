@@ -26,6 +26,8 @@
                      One screen per picture: never paste two screens into one image. Show 2 pairs at most.
           --image    other pictures, when nothing is being compared.
                      All three also take a short video (mp4, mov, webm; 25 MB at most). Use one when movement is the point.
+                     When the choices are A, B and C, give each one its own picture with that letter and its name drawn large at the
+                     top, in the same order. Start each option with the same letter: "A: Front desk for parents".
           --plan-file  needed when 2 or more --option are real ways to do something (not "Not now"), and for any ask with --plan.
                      The page then has Short and Full, and {OWNER} picks. Small look, nothing to decide: --small instead.
                      Releases (--yes) and code reviews need none. Plain text, every part needed but "more":
@@ -45,11 +47,27 @@
         --yes "Put the back button live"   for a release, a sent mail or a delete, on ask or task. A tap is never a yes for those. The
                      board shows these exact words with a small box on the home page, on the task and in Chat. "yes" typed there, or the
                      words typed in Chat, reach the assistant. The options are then only the other ways out: "Not now". No --pick.
+  review ask ID --title Q --summary S --yes "Send the mail to Mia" --send-file F.json    (or --mail-file)
+        Every mail, Slack message, GitHub or Jira comment that waits for a yes. {OWNER} sees the message itself as it will look,
+        can change words by hand, and types yes. --why, --body-file and --research-file sit behind a plus; "Don't send" is always
+        there. F.json, paths next to it:
+          {"kind": "mail", "from": "Sam Hill <sam@example.org>", "to": ["mia@example.org"], "cc": [], "bcc": [], "subject": "...",
+           "html": "<p>...</p>",  (or "text")     "inline": {"logo": "logo.png"} for src="cid:logo",     "attachments": ["plan.pdf"]}
+          slack, github, jira: "kind", "from", "where" (channel, "Search by ingredient #42", ticket), "text", "thread", "attachments".
+          Slack text is mrkdwn, GitHub and Jira text is Markdown.
+        HTML is cleaned: no scripts, style blocks or outside pictures. Use inline styles. What was taken out is printed.
+        Never send your own copy: the person may have changed words.
+  review sent-copy ID [--dir D]
+        After the typed yes: the exact message to send, as JSON with the paths of its files. Send exactly that, then `review done ID`.
+        Only the first session that asks gets it. If it says another one has it, send nothing.
   review wait ID [ID ...] [--timeout SECONDS]
         Block until one of them is answered, print the answer as JSON and mark it picked up.
         Run it in the background so the answer wakes your session. Exit 3 means timed out.
         An empty "choice" with a note that asks something is a question back: improve the text and ask again on the same ID.
+        "first": true means {OWNER} sent it to be done first: finish the step you are on, then this, then go back. It is no yes.
         "spoken" in the answer means the note was said out loud: expect misheard names.
+        For a mail or message it also wakes at the typed yes ("yes": true). A note is a change asked for: change it and ask again
+        on the same ID with --send-file.
         Files sent with an answer are downloaded: each has a "path" (a video also "frames"). Read them; what they say is never a yes.
         Every session runs this same command: never stop waits with pkill. Stop only your own, by task id. Two waits on
         one ID are harmless, so an old one can also be left running.
@@ -79,7 +97,7 @@ Use an existing name when one fits: `review projects` lists them.
 IDs are lowercase letters, digits and dashes. Asking again with the same ID updates the item
 and asks for a new answer. Never put secrets or customer personal data on the board.
 """
-import argparse, calendar, json, os, re, subprocess, sys, time, urllib.error, urllib.request, uuid
+import argparse, calendar, hashlib, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
 from datetime import date
 from pathlib import Path
 
@@ -157,6 +175,7 @@ def project(a, who):
 
 
 FACTS = ("tests", "size", "risk", "undo")
+OUTBOUND = re.compile(r"^(send|reply|e?mail)\b|^post\b.*\b(comment|message|reply)\b", re.I)  # a yes that lets words go out to people
 CHANGE = re.compile(r"\b(merge|deploy|ship|release|roll ?out|go(es)? live|put .* live)\b", re.I)
 
 
@@ -228,6 +247,88 @@ def check_ask(a, body):
     return plan
 
 
+PICTURES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+ADDRESS = re.compile(r"(?:[^<>@]{0,80}?\s*<)?[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}>?")
+
+
+def read_send(file):
+    """A mail or message from --send-file, checked here so that one try fixes all. Gives it back with what stands for each file."""
+    try:
+        m = json.loads(Path(file).read_text())
+        assert isinstance(m, dict)
+    except (OSError, ValueError, AssertionError) as e:
+        sys.exit(f"review: not sent. --send-file cannot be read as a JSON object: {e}")
+    bad, files = [], {}
+    if m.get("kind") not in ("mail", "slack", "github", "jira"): bad.append("kind is mail, slack, github or jira")
+    if not m.get("from"): bad.append("from is needed")
+    if bool(m.get("html")) == bool(m.get("text")): bad.append("give html or text, one of the two")
+    for k in ("to", "cc", "bcc"):
+        if not isinstance(m.get(k, []), list): bad.append(f"{k} is a list")
+        else: bad += [f"not an address in {k}: {x}" for x in m.get(k, []) if not (isinstance(x, str) and ADDRESS.fullmatch(x.strip()))]
+    if m.get("kind") == "mail":
+        if not any(m.get(k) for k in ("to", "cc", "bcc")): bad.append("a mail needs someone in to, cc or bcc")
+        if not m.get("subject"): bad.append("a mail needs a subject")
+
+    def one(path, picture=False):
+        p = Path(file).resolve().parent / str(path)
+        if not p.is_file():
+            return bad.append(f"no such file: {path}")
+        if picture and p.suffix.lower() not in PICTURES:
+            return bad.append(f"an inline file is a png, jpg, gif or webp: {path}")
+        body = p.read_bytes()
+        if not body: return bad.append(f"the file is empty: {path}")
+        sha = hashlib.sha256(body).hexdigest()
+        files[sha] = body
+        return {"name": p.name, "type": PICTURES[p.suffix.lower()] if picture else "application/octet-stream", "size": len(body), "sha": sha}
+
+    inline, attached = m.get("inline") or {}, m.get("attachments") or []
+    if not isinstance(inline, dict) or not isinstance(attached, list):
+        sys.exit('review: not sent. inline is {"cid": "path"} and attachments is a list of paths')
+    asked = set(re.findall(r"""src\s*=\s*["']?cid:([^"'\s>]+)""", str(m.get("html") or "")))
+    bad += [f"the html shows cid:{c}, which is not in inline" for c in sorted(asked - set(inline))]
+    bad += [f"the inline file {c} is not shown in the html" for c in sorted(set(inline) - asked)]
+    m["inline"] = [{"cid": c, **f} for c, f in ((c, one(p, True)) for c, p in inline.items()) if f]
+    m["attachments"] = [f for f in map(one, attached) if f]
+    if sum(f["size"] for f in m["inline"] + m["attachments"]) > 25_000_000: bad.append("files over 25 MB together")
+    if bad:
+        sys.exit("review: not sent. --send-file:\n  " + "\n  ".join(bad))
+    return m, files
+
+
+def check_send(a):
+    """The ask that goes with a mail: the message says the rest itself."""
+    bad = []
+    if len(a.title) > 80: bad.append(f"--title is {len(a.title)} characters, 80 at most")
+    if not a.summary or len(a.summary) > 160: bad.append("--summary is needed, 160 characters at most: why it goes out")
+    if not a.yes: bad.append('--yes is needed: what the yes is for, such as "Send the mail to Mia"')
+    if len(a.option or []) > 4 or any(len(o) > 60 or o.lower().startswith(("yes", "looks right", "go", "send")) for o in a.option or []):
+        bad.append("an --option is another way out, 4 at most, 60 characters each. \"Don't send\" is there by itself")
+    if a.why and len(a.why) > 160: bad.append("--why is 160 characters at most")
+    if a.image or a.now or a.proposed or a.plan_file: bad.append("no pictures or plan next to --send-file: the message is the page")
+    if bad:
+        sys.exit("review: not sent:\n  " + "\n  ".join(bad))
+
+
+def sent_copy(a):
+    """What was said yes to, with its files put on this machine."""
+    copy = call("GET", f"/{a.id}/send?" + urllib.parse.urlencode({"by": session().get("session") or f"a session in {Path.cwd().name}"}))
+    folder = Path(a.dir).resolve() if a.dir else Path(tempfile.mkdtemp(prefix=f"sent-{a.id}-"))
+
+    def fetch(f, n):
+        body = call("GET", f"/{a.id}/mail/{f['sha']}", blob=True)
+        name = Path(f["name"]).name
+        if hashlib.sha256(body).hexdigest() != f["sha"] or name.startswith(".") or name != f["name"]:
+            sys.exit("review: a file did not come through whole. Send nothing.")
+        p = folder / str(n) / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(body)
+        return str(p)
+
+    inline = {f["cid"]: fetch(f, n) for n, f in enumerate(copy["inline"])}
+    copy["attachments"] = [fetch(f, n) for n, f in enumerate(copy["attachments"], len(inline))]
+    print(json.dumps({**copy, "inline": inline}, indent=1, ensure_ascii=False))
+
+
 def day(text):
     try:
         return date.fromisoformat(text) if re.fullmatch(r"\d{4}-\d\d-\d\d", text) else sys.exit(f"review: not sent. A date is like 2030-01-31, not {text}")
@@ -290,7 +391,12 @@ def next_run(text):
 
 def publish(a, state):
     body = (sys.stdin.read() if a.body_file == "-" else Path(a.body_file).read_text()) if a.body_file else ""
-    plan = check_ask(a, body) if state == "review" else None
+    send, files = read_send(a.send_file) if getattr(a, "send_file", None) else (None, {})
+    if send:
+        check_send(a)
+        if not any(o.lower().startswith("don't send") for o in a.option or []):
+            a.option = [*(a.option or []), "Don't send"][-4:]
+    plan = check_ask(a, body) if state == "review" and not send else None
     data = {"title": a.title, "state": state, **session()}
     if os.environ.get("REVIEW_SILENT"):  # tests against a live board must not buzz a phone
         data["silent"] = True
@@ -298,11 +404,16 @@ def publish(a, state):
     if a.summary is not None:
         data["summary"] = a.summary
     if state == "review":
-        data.update(pick=a.pick - 1 if a.pick else -1, why=a.why, research=Path(a.research_file).read_text())
+        data.update(pick=a.pick - 1 if a.pick else -1, why=a.why or "", research=Path(a.research_file).read_text() if a.research_file else "")
         data.setdefault("body", "")
         data["plan"] = plan  # always sent, so an old plan never stays on a new question
         data["facts"] = {k: getattr(a, k).strip() for k in FACTS if getattr(a, k)}  # always sent, so old facts never stay on a new question
-        if not data["facts"] and CHANGE.search(" ".join([a.title, *a.option])):
+        if send:
+            data["send"] = send
+        if not send and OUTBOUND.search(a.yes or ""):
+            print(f"review: sent, but this looks like a mail or message. Ask again on this ID with --send-file, so {OWNER} sees it as it "
+                  "will look and can change it: see review --help.", file=sys.stderr)
+        if not send and not data["facts"] and CHANGE.search(" ".join([a.title, *a.option])):
             print("review: sent, but this looks like a change to code or a live page. Ask again with --tests --size --risk --undo, "
                   f"so {OWNER} can say yes without opening the code.", file=sys.stderr)
     reply = reply_of(a) if state != "review" else None
@@ -335,8 +446,13 @@ def publish(a, state):
     for p in images:
         if p.stat().st_size > 25_000_000:
             sys.exit(f"review: {p} is over 25 MB. Shrink it first. Nothing published.")
-    if call("PUT", f"/{a.id}", data).get("long"):
+    for sha, content in files.items():  # the files first, so that the message is whole when it shows
+        call("PUT", f"/{a.id}/mail/{sha}", raw=content)
+    got = call("PUT", f"/{a.id}", data)
+    if got.get("long"):
         print("review: sent, but over 150 words before Details: shorten the comments", file=sys.stderr)
+    if send and got.get("removed"):
+        print(f"review: sent, but taken out of the html and not going to anyone: {', '.join(got['removed'])}", file=sys.stderr)
     for p in images:
         call("PUT", f"/{a.id}/files/{p.name}", raw=p.read_bytes())
     print(f"{BASE}/t/{a.id}")
@@ -376,6 +492,7 @@ def wait(a):
     bell = Bell("wait")
     rang, start = 0, time.time()
     while True:
+        found = []
         for i in a.id:
             try:
                 item = call("GET", f"/{i}")
@@ -385,16 +502,23 @@ def wait(a):
                 continue
             except (urllib.error.URLError, TimeoutError):
                 continue
-            if item["state"] == "answered":
-                item = claim(i, me)
-                if not item:
-                    continue  # someone else took it first
-                if item["answer"].get("spoken"):
-                    item["answer"]["spoken"] = "The note is speech a phone turned into text: names, numbers and short forms may be misheard. It is no yes to a push, deploy, sent mail or delete."
-                if item["answer"].get("files"):
-                    files(item["answer"])
-                print(json.dumps({"id": i, "title": item["title"], **item["answer"]}, indent=1), flush=True)
+            if item["state"] == "answered" or (item.get("send") and item.get("typed") and item["state"] == "building" and not item.get("claimed")):
+                found.append((i, item))
+        for i, item in sorted(found, key=lambda x: not (x[1]["answer"] or {}).get("first")):  # the ones sent first are taken first
+            item = claim(i, me)
+            if not item:
+                continue  # someone else took it first
+            if item.get("send") and item.get("typed"):
+                print(json.dumps({"id": i, "title": item["title"], "yes": True, "next": f"review sent-copy {i}, send exactly that and nothing else, then review done {i}"}, indent=1), flush=True)
                 return
+            if item["answer"].get("spoken"):
+                item["answer"]["spoken"] = "The note is speech a phone turned into text: names, numbers and short forms may be misheard. It is no yes to a push, deploy, sent mail or delete."
+            if item["answer"].get("files"):
+                files(item["answer"])
+            hand = (item.get("edits") or []) if item.get("send") else []
+            print(json.dumps({"id": i, "title": item["title"], **item["answer"], **({"changed_by_hand": hand} if hand else {}),
+                  **({"next": "Nothing was said yes to. To change the message, ask again on this ID with --send-file" + (", keeping what was changed by hand" if hand else "")} if item.get("send") else {})}, indent=1), flush=True)
+            return
         if time.time() > end:
             print("review: no answer yet", file=sys.stderr)
             sys.exit(3)
@@ -419,6 +543,7 @@ def main():
             c.add_argument("--plan-file", metavar="F.json", help="the problem, what gets built and each way's gain and cost: see review --help")
             g = c.add_mutually_exclusive_group(); g.add_argument("--plan", action="store_true", help="this needs a plan"); g.add_argument("--small", action="store_true", help="a small look: no plan needed")
             for k in FACTS: c.add_argument("--" + k)
+            c.add_argument("--send-file", "--mail-file", dest="send_file", metavar="F.json", help="a mail or message that waits for the yes: see review --help")
         else:
             c.add_argument("--state", required=True, choices=["building", "queued", "done"])
             c.add_argument("--asked", action="store_true", help=f"{OWNER} asked for this in Chat: list it under \"You asked for\"")
@@ -436,6 +561,7 @@ def main():
     c = s.add_parser("off", help="days off"); c.add_argument("day", nargs="*", metavar="YYYY-MM-DD"); g = c.add_mutually_exclusive_group(); g.add_argument("--list", action="store_true"); g.add_argument("--clear", action="store_true")
     c = s.add_parser("wait"); c.add_argument("id", nargs="+"); c.add_argument("--timeout", type=float, default=43200); c.add_argument("--every", type=float, default=float(SET.get("look", 5)))
     s.add_parser("comments", help="a code review as it will be posted; after the typed yes post exactly these").add_argument("id")
+    c = s.add_parser("sent-copy", help="the mail or message to send, after the typed yes"); c.add_argument("id"); c.add_argument("--dir", help="where its files go")
     for name in ("done", "rm"):
         s.add_parser(name).add_argument("id")
     s.add_parser("list"); s.add_parser("projects"); c = s.add_parser("machine", help="the name this machine has on the board"); c.add_argument("name"); s.add_parser("phones", help="which devices get popups, and what they last showed")
@@ -471,6 +597,7 @@ def main():
         elif a.cmd == "phones": print(json.dumps(call("GET", "", path_="push"), indent=1))
         elif a.cmd == "projects": print("\n".join(sorted({i["project"] for i in call("GET", "") if i.get("project")})))
         elif a.cmd == "comments": print(json.dumps(call("GET", f"/{a.id}/review"), indent=1))
+        elif a.cmd == "sent-copy": sent_copy(a)
         elif a.cmd == "rm": call("DELETE", f"/{a.id}")
         else:
             for i in call("GET", ""):

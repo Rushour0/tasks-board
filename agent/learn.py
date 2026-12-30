@@ -55,8 +55,8 @@ def sources(messages, item=None):
     a task's text or the marks of the prompt."""
     typed, spoken = [], []
     for m in messages:
-        if m.get("about") and m["text"].startswith("Yes: "):
-            continue  # the box for a typed yes writes these words itself, from the task
+        if m.get("about") and (m["text"].startswith("Yes: ") or m.get("first") and m["text"] == "Do this task first."):
+            continue  # a box for a typed yes and the "Do this first" button write these words themselves
         (spoken if m.get("spoken") else typed).append(m["text"])
     count = len(typed)
     a = (item or {}).get("answer") or {}

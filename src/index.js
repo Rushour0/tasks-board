@@ -1,8 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge, peekFragment, replying, nudgeWords, reviewOf, learnedPage, versionPage } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge, peekFragment, findList, findPage, replying, nudgeWords, reviewOf, learnedPage, versionPage } from "./pages.js";
 import { parseReview, applied, wordsOf, ticketNote } from "./review.js";
+import { readSend, change, copyOf, markOf, filesOf, NOT_THIS_LINE } from "./send.js";
 import { wall as wallIn, fromWall as fromWallIn, age, dateWords, dayKey, dueAt, keepOff, stillGood, backFrom, morningOf, slot, nextMorning } from "./days.js";
 import { ASK, askedAt, openedSinceDone } from "./asked.js";
+import { fold, queryWords } from "./find.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 import { check as checkRule, apply as applyTap, clean as cleanRules, EMPTY } from "./learn.js";
 import pkg from "../package.json"; // the one place the version is written
@@ -35,6 +37,10 @@ const TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "
   mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
 const PART = 1_900_000; // Durable Object rows stop at 2 MB, so a longer file is kept in parts
 const MAX_FILE = 25_000_000;
+const SHA = /^[0-9a-f]{64}$/;
+const mailBox = (id) => "mail:" + id; // where the files of a mail that waits are kept: no item can have this name
+const everyFile = (i) => [i?.send, i?.sendBefore, i?.frozen].flatMap(filesOf);
+const CHANGED_MAIL = "This changed while you had it open. Read it again, then type yes.";
 const YEAR = 31536000;
 const UNDO_MS = 8000; // sessions see an answer only after this, so a wrong tap can be taken back
 const DAY = 86400_000;
@@ -44,7 +50,7 @@ const KEEP_DAYS = 30, KEEP_BYTES = 250e6; // a server that copies the whole data
 const COPY_PART = 450_000; // letters of up to 3 bytes: a row stops at 2 MB
 const MOVE_TABLES = {
   items: ["id", "state", "data", "version", "updated"], files: ["item", "name", "type", "body"], parts: ["item", "name", "n", "body"],
-  messages: ["id", "who", "text", "about", "at"], spoken: ["message"], sent: ["message", "cid"], quotes: ["message", "quoted"], seen: ["one", "message"],
+  messages: ["id", "who", "text", "about", "at"], firsts: ["message", "done"], spoken: ["message"], sent: ["message", "cid"], quotes: ["message", "quoted"], seen: ["one", "message"],
   machines: ["id", "at", "data"], reminded: ["item", "round", "at"], uploads: ["id", "name", "type", "size", "w", "h", "at", "used", "gone", "body"],
   attached: ["message", "upload", "n"], noted: ["message", "rule", "short", "heard"], subs: ["endpoint"], pushlog: ["kind", "data"],
 };
@@ -94,7 +100,7 @@ function replyOf({ who, mine, since, away }, old) {
   return { who: name, mine, since: since === undefined ? (same ? old.since : now) : Number.isFinite(since) && since <= now ? since : now, ...(same && old.later && { later: old.later }), ...(away ? { away: { from: away.from, to: away.to } } : away === undefined && same && old.away ? { away: old.away } : {}) };
 }
 // What get() works out is never stored.
-const bare = ({ id, state, version, updated, files, back, due, full, ...data }) => data;
+const bare = ({ id, state, version, updated, files, back, due, full, sentAt, ...data }) => data;
 // A plan for the short and the full page, cut to shape: every part there, and one way for each answer, left empty for an answer that only
 // leaves things as they are. Anything else is no plan.
 function planOf(p, options) {
@@ -137,6 +143,7 @@ export class Board extends DurableObject {
       CREATE TABLE IF NOT EXISTS parts (item TEXT NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY (item, name, n));
       CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT NOT NULL, text TEXT NOT NULL, about TEXT, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS spoken (message INTEGER PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS firsts (message INTEGER PRIMARY KEY, done INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS sent (message INTEGER PRIMARY KEY, cid TEXT NOT NULL UNIQUE);
       CREATE TABLE IF NOT EXISTS quotes (message INTEGER PRIMARY KEY, quoted INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS noted (message INTEGER PRIMARY KEY, rule TEXT NOT NULL, short TEXT NOT NULL, heard INTEGER NOT NULL);
@@ -223,7 +230,7 @@ export class Board extends DurableObject {
     if (!row) return null;
     const data = JSON.parse(row.data);
     const r = data.reply, home = r && backFrom(r.away, Date.now(), zone(this.env)), due = r && { off: home ? dateWords(morningOf(home, { zone: zone(this.env), hour: 12 }), zone(this.env)) : "", age: age(r.since, Date.now(), zone(this.env)), date: dateWords(r.since, zone(this.env)), back: r.later > Date.now() ? clock(r.later, this.env) : "" };
-    return { ...data, id, state: row.state, version: row.version, updated: row.updated, files: [...row.files], back: data.later > Date.now() ? clock(data.later, this.env) : "", ...(due && { due }), ...(data.plan && { full: this.fullPages() }) };
+    return { ...data, id, state: row.state, version: row.version, updated: row.updated, files: [...row.files], back: data.later > Date.now() ? clock(data.later, this.env) : "", ...(data.send && data.frozen && row.state === "done" && { sentAt: `Sent ${clock(data.finished ?? data.finishedBy ?? row.updated, this.env)}` }), ...(due && { due }), ...(data.plan && { full: this.fullPages() }) };
   }
   // Every open task, however old, and the finished ones that changed last.
   list(done = 300) {
@@ -239,11 +246,23 @@ export class Board extends DurableObject {
   waiting() {
     return waitingIn(this.list(0));
   }
+  // Find a task: every word somewhere in the title, the words for a yes, the summary, the text or the project, finished ones too. Open ones first, then the
+  // newest. The folded text is kept with the row in memory, so the next letter reads nothing and folds nothing again.
+  find(q) {
+    const words = queryWords(q);
+    if (!words.length) return { words, total: 0, list: [] };
+    const hits = [...this.rows().values()].filter((r) => {
+      const d = r.parsed ??= JSON.parse(r.data), text = r.text ??= fold([d.title || r.id, d.yes, d.summary, d.body, d.project].join("\n"));
+      return words.every((w) => text.includes(w));
+    }).sort((a, b) => (a.state === "done") - (b.state === "done") || b.updated - a.updated);
+    return { words, total: hits.length, list: hits.slice(0, 50).map((r) => this.get(r.id)) };
+  }
   // Chat with the always-on assistant. who is "you" (only the signed-in page) or "agent".
   // "spoken" marks words a phone turned from speech into text: names can be wrong, and they are never a typed yes.
   // "cid" is the phone's own id for a message: a second try with the same one changes nothing.
   // "quote" is the id of the message this one replies to. "files" are ids of uploads; one that is not here saves nothing.
-  say(who, text, about = null, { spoken = false, cid = "", quote = 0, files = [], learned = null } = {}) {
+  // "first": to be done before other work. It also marks the open task it is about. "ahead" (a reply): messages answered before older ones.
+  say(who, text, about = null, { spoken = false, first = false, cid = "", quote = 0, files = [], learned = null, ahead = [] } = {}) {
     if (who === "you" && about && !this.rows().has(about)) about = null;
     if (cid && this.sql.exec("SELECT 1 FROM sent WHERE cid = ?", cid).toArray().length) return;
     const missing = files.filter((f) => !this.upload(f));
@@ -251,6 +270,8 @@ export class Board extends DurableObject {
     this.ctx.storage.transactionSync(() => {
       const { id } = this.sql.exec("INSERT INTO messages (who, text, about, at) VALUES (?, ?, ?, ?) RETURNING id", who, text, about, Date.now()).one();
       if (spoken) this.sql.exec("INSERT INTO spoken (message) VALUES (?)", id);
+      if (first) this.sql.exec("INSERT INTO firsts (message) VALUES (?)", id);
+      for (const done of ahead) this.sql.exec("UPDATE firsts SET done = 1 WHERE message = ?", done);
       if (learned?.id) this.sql.exec("INSERT INTO noted (message, rule, short, heard) VALUES (?, ?, ?, ?)", id, String(learned.id).slice(0, 20), String(learned.short ?? "").slice(0, 60), learned.heard ? 1 : 0);
       if (cid) this.sql.exec("INSERT INTO sent (cid, message) VALUES (?, ?)", cid, id);
       if (quote && this.message(quote)) this.sql.exec("INSERT INTO quotes (message, quoted) VALUES (?, ?)", id, quote);
@@ -258,13 +279,30 @@ export class Board extends DurableObject {
     });
     if (who === "agent") { this.busy = ""; this.sql.exec("UPDATE alive SET busy = '' WHERE busy != ''"); }
     if (who === "you" && !spoken && text) this.typedYes(text);
+    if (who === "you" && first && about) this.mark(about, true);
     this.ring("page", ...(who === "you" ? ["agent"] : []));
+  }
+  // "Goes first" on an open task, until the session changes it, it is done, or the person takes it off. The task keeps its place in time.
+  mark(id, on) {
+    const old = this.get(id);
+    if (!old || old.state === "done" || Boolean(old.first) === on) return false;
+    const data = bare(old);
+    if (on) data.first = Date.now(); else delete data.first;
+    this.save(id, old.state, data, old.updated);
+    return true;
+  }
+  // "Do this first" for a task that was sent earlier: one message about it. Pressed again, only the mark goes.
+  doFirst(id, on) {
+    if (this.get(id)?.state === "review") return false;
+    if (!this.mark(id, on)) return false;
+    if (on) this.say("you", "Do this task first.", id, { first: true });
+    return true;
   }
   // Only the typed words themselves count, whatever the capitals, the quote marks or the full stop. The assistant still reads the message
   // and does the work; this takes the request off the list, so that nobody types it twice.
   typedYes(text) {
     const plain = (t) => t.toLowerCase().replace(/["'“”‘’*.!]/g, "").replace(/\s+/g, " ").trim();
-    this.markTyped((i) => plain(i.yes) === plain(text));
+    this.markTyped((i) => !i.send && plain(i.yes) === plain(text)); // a mail takes its yes only where the mail is on the screen
   }
   // "yes" typed in the box of a card. It counts for the words that card showed and for nothing else: if they changed since, nothing happens.
   // The assistant gets it with those words.
@@ -272,7 +310,7 @@ export class Board extends DurableObject {
   yes(id, words, word, seen = null) {
     const i = this.get(id);
     if (i && seen !== null && Number(seen) !== i.version) return "changed";
-    if (!/^\s*yes[.!]?\s*$/i.test(word) || !i || !needsYes(i) || i.yes !== words) return false;
+    if (!/^\s*yes[.!]?\s*$/i.test(word) || !i || i.send || !needsYes(i) || i.yes !== words) return false;
     this.markTyped((o) => o.id === id);
     this.say("you", `Yes: ${words}`, id);
     return true;
@@ -284,10 +322,52 @@ export class Board extends DurableObject {
       this.save(id, state === "review" ? "building" : state, { ...data, typed: Date.now(), asked: Date.now(), ...(state === "building" ? {} : { begun: Date.now() }) });
     }
   }
-  // What a review posts, with the person's changes. After the typed yes it is the copy made then.
+  // The typed yes on a mail or message. It counts for the version and the very words that were on the screen.
+  async yesSend(id, version, hash) {
+    const i = this.get(id);
+    if (!i?.send || i.state !== "review" || i.typed) return false;
+    const copy = copyOf(i.send, i.edits);
+    if (Number(version) !== i.version || hash !== (await markOf(copy)) || this.get(id)?.version !== i.version) return "changed";
+    if (filesOf(copy).some((f) => !this.fileInfo(mailBox(id), f.sha))) return "missing";
+    const data = bare(i), now = Date.now();
+    delete data.claimed; delete data.taker; delete data.sendBefore; delete data.later;
+    this.save(id, "building", { ...data, frozen: { ...copy, typed: now }, typed: now, begun: now });
+    this.say("you", `Yes: ${i.yes}`, id);
+    return true;
+  }
+  // A change by hand, { block, text } or { field, text }, or "undo": the last one by hand, then what the session changed. Returns why not, or "".
+  editSend(id, version, edit) {
+    const old = this.get(id);
+    if (!old?.send || old.state !== "review" || old.typed) return "This can no longer be changed.";
+    if (Number(version) !== old.version) return "This changed while you had it open. Nothing was saved.";
+    const data = bare(old), edits = [...(old.edits ?? [])];
+    if (edit !== "undo") {
+      const now = copyOf(old.send, edits), made = change(now, edit);
+      if (made.error) return made.error;
+      if (JSON.stringify(copyOf(made.message)) === JSON.stringify(now)) return "";
+      edits.push({ ...edit, was: made.was });
+    } else if (edits.length) edits.pop();
+    else if (old.sendBefore) { data.send = old.sendBefore; delete data.sendBefore; delete data.removed; }
+    else return "There is nothing to undo.";
+    this.save(id, "review", { ...data, edits }, old.updated);
+    return "";
+  }
+  putMailFile(id, sha, type, body) { this.store(mailBox(id), sha, type, body); }
+  // Every file a message names has to be here. Its type and size are what the board saw, not what the session said.
+  mailFiles(id, message) {
+    for (const f of filesOf(message)) {
+      const got = this.fileInfo(mailBox(id), f.sha);
+      if (!got || got.size !== f.size) return { error: `the file ${f.name} has not arrived` };
+      f.type = got.type;
+    }
+    const odd = message.inline.find((f) => !f.type.startsWith("image/"));
+    return odd ? { error: `${odd.name} is not a picture: it cannot be inline` } : { message };
+  }
+  // What a review posts, with the person's changes, or the copy of a mail to send. After the typed yes it is the copy made then.
   reviewOut(id) {
-    const i = this.get(id), review = i && !i.frozen && parseReview(i.body);
+    const i = this.get(id), review = i && !i.frozen && !i.send && parseReview(i.body);
     if (i?.frozen) return i.frozen;
+    if (i?.send) return { ...copyOf(i.send, i.edits), typed: 0 };
     if (!review) return null;
     const ticket = review.ticket && { key: review.ticket.text, url: review.ticket.url, note: i.edits?.note ? ticketNote(review, i.edits) : null };
     return { pr: review.pr, ticket, verdict: review.verdict, words: wordsOf(review, i.edits), typed: 0, comments: applied(review, i.edits).map(({ level, file, line, text }) => ({ level, file, line: line ?? 0, text })) };
@@ -407,13 +487,17 @@ export class Board extends DurableObject {
     if (why) this.say("you", `Version ${s.to} did not install. Look at why and tell me.\nThe reason given: ${why}`);
   }
   // The laptop asks this every few seconds, which also tells us it is awake. Kept in memory: no storage used.
-  inbox(after, machine, learn = false, update = false) {
+  inbox(after, machine, learn = false, update = false, first = false) {
     this.here = machine || this.here;
     this.aliveAt(machine, this.busyNow());
     this.prune();
-    const messages = this.sql.exec("SELECT id, text, about, id IN (SELECT message FROM spoken) AS spoken FROM messages WHERE id > ? AND who = 'you' ORDER BY id LIMIT 20", after).toArray()
+    const cols = "id, text, about, id IN (SELECT message FROM spoken) AS spoken, id IN (SELECT message FROM firsts) AS first";
+    const rows = this.sql.exec(`SELECT ${cols} FROM messages WHERE id > ? AND who = 'you' ORDER BY id LIMIT 20`, after).toArray();
+    // One sent first is not held back behind a long queue. "beyond": there are older ones that are not in this answer.
+    if (first && rows.length === 20) rows.push(...this.sql.exec(`SELECT ${cols}, 1 AS beyond FROM messages WHERE id IN (SELECT message FROM firsts WHERE done = 0 AND message > ?) ORDER BY id LIMIT 20`, rows[19].id).toArray());
+    const messages = rows
       .map((m) => ({ ...m, q: this.quoteOf(m.id), files: this.filesOf(m.id) }))
-      .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, files: m.files, quote: m.q && { who: m.q.who, text: m.q.text.slice(0, 6000), spoken: m.q.spoken === 1, files: m.q.files }, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
+      .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, ...(m.first === 1 && { first: true }), ...(m.beyond && { beyond: true }), files: m.files, quote: m.q && { who: m.q.who, text: m.q.text.slice(0, 6000), spoken: m.q.spoken === 1, files: m.q.files }, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
     const taps = learn ? this.taps() : [], press = update ? this.pressed() : null; // in the same answer, so neither costs a request of its own
     return taps.length || press ? { messages, taps, ...(press && { update: press }) } : messages;
   }
@@ -445,7 +529,7 @@ export class Board extends DurableObject {
     if (changed) this.ring("page");
   }
   chat(read) {
-    const rows = this.sql.exec("SELECT *, id IN (SELECT message FROM spoken) AS spoken, (SELECT cid FROM sent WHERE message = messages.id) AS cid FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse();
+    const rows = this.sql.exec("SELECT *, id IN (SELECT message FROM spoken) AS spoken, (SELECT cid FROM sent WHERE message = messages.id) AS cid, (SELECT done FROM firsts WHERE message = messages.id) AS done FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse();
     const first = rows[0]?.id ?? 0, files = rows.length ? this.filesFrom(first) : new Map();
     const quoted = (of) => (of >= first ? files.get(of) ?? [] : this.filesOf(of)); // only an older quoted message costs another look
     const notes = new Map(this.sql.exec("SELECT * FROM noted WHERE message >= ?", first).toArray().map((r) => [r.message, r])), rules = notes.size ? this.learnedView() : EMPTY;
@@ -456,7 +540,8 @@ export class Board extends DurableObject {
     const about = Object.fromEntries(list.filter((m) => m.about && m.who === "you").map((m) => [m.about, this.get(m.about)?.title ?? m.about]));
     // A reply's "about" is the last message it had read, so a message sent meanwhile still counts as waiting.
     const read_ = Math.max(0, ...list.filter((m) => m.who === "agent").map((m) => Number(m.about) || 0));
-    const waiting = list.some((m) => m.who === "you" && m.id > read_);
+    for (const m of list) m.first = m.done === 0 && m.id > read_; // the "First" mark, until it is answered
+    const waiting = list.some((m) => m.who === "you" && m.id > read_ && m.done !== 1);
     return { list, about, waiting, busy: this.busyNow(), awake: this.awake() };
   }
   lastSeen() { return this.sql.exec("SELECT message FROM seen").toArray()[0]?.message ?? 0; }
@@ -614,15 +699,29 @@ export class Board extends DurableObject {
     if (data.yes) data.yesAt = input.yes === undefined ? old.yesAt : Date.now();
     if (data.yes && old?.typed && input.yes === undefined) data.typed = old.typed;
     const state = input.state ?? old?.state ?? "review";
+    // A mail or message that waits for its yes. A new question without one takes the old one away.
+    const sending = input.send ?? (input.options && state === "review" ? null : old?.send);
+    const fresh = Boolean(input.send) && JSON.stringify(input.send) !== JSON.stringify(old?.send);
+    if (sending) {
+      data.send = sending;
+      if (input.send) data.removed = input.removed;
+      if (fresh) {
+        delete data.typed;
+        if (old?.send && !old.frozen) data.sendBefore = copyOf(old.send, old.edits); // what the person saw last, so the change is marked
+      } else {
+        for (const k of ["sendBefore", "edits", ...(input.send ? [] : ["removed"])]) if (old?.[k]) data[k] = old[k];
+        if (old?.frozen && input.yes === undefined) Object.assign(data, { frozen: old.frozen }, old.claimed && { claimed: old.claimed }, old.taker && { taker: old.taker });
+      }
+    }
     // A review that waits: the words come from its body and the person's changes, whatever was sent, and a new body drops the changes.
-    if (old?.edits && old.body === data.body) data.edits = old.edits;
-    const review = state === "review" && parseReview(data.body);
+    if (!sending && !old?.send && old?.edits && old.body === data.body) data.edits = old.edits;
+    const review = !sending && state === "review" && parseReview(data.body);
     if (review) {
       data.yes = wordsOf(review, data.edits);
       data.yesAt = old?.yes === data.yes && old.yesAt ? old.yesAt : Date.now();
       delete data.typed;
-    } else {
-      if (old?.frozen) data.frozen = old.frozen;
+    } else if (!sending) {
+      if (old?.frozen && !old.send) data.frozen = old.frozen;
       if (input.yes === undefined && old?.state === "review" && parseReview(old.body)) data.yes = ""; // no longer a review: its words go with it
     }
     // What a reviewer checks first. An empty set takes the box away; a set with gaps shows them as "Not checked".
@@ -647,7 +746,9 @@ export class Board extends DurableObject {
     else if (old?.begun) data.begun = old.begun;
     if (state === "review" && old?.state === "review" && old.later) data.later = old.later; // a changed text does not bring it back early
     // "quiet" is for relabelling: the item keeps its place in the lists.
-    return { item: this.save(id, state, data, input.quiet === true && old ? old.updated : undefined), asked: state === "review" && old?.state !== "review", replied: Boolean(had || data.reply) };
+    const item = this.save(id, state, data, input.quiet === true && old ? old.updated : undefined);
+    if (fresh || (old?.send && !sending)) this.dropMailFiles(id, everyFile(data));
+    return { item, asked: state === "review" && old?.state !== "review", replied: Boolean(had || data.reply) };
   }
   // A finished task that was asked for leaves "You asked for" once its page or its sheet was shown. Its place and version stay.
   sawDone(id) {
@@ -669,7 +770,7 @@ export class Board extends DurableObject {
     const old = this.get(id), { who, mine, since, away, title, summary, project, session } = input;
     if (old?.state === "review") return { error: "this is a question that waits for an answer", status: 409 };
     if (old && old.state !== "done") {
-      const data = bare(old); delete data.was;
+      const data = bare(old); delete data.was; delete data.first;
       return { item: this.save(id, old.state, { ...data, reply: replyOf(input, old.reply) }, old.updated) };
     }
     if (!String(title ?? "").trim()) return { error: "a new task needs a title", status: 400 };
@@ -739,28 +840,32 @@ export class Board extends DurableObject {
     const cal = this.cal(), due = this.overdue(now, cal);
     return due.length ? { key: "replies:" + dayKey(at, cal.zone), tag: "replies", ...nudgeWords(due), url: "/all#replies" } : null;
   }
-  answer(id, version, choice, note, spoken = false, files = []) {
+  answer(id, version, choice, note, spoken = false, files = [], first = false) {
     const old = this.get(id);
     if (!old) return { error: 404 };
     if (old.version !== version || old.state !== "review") return { error: 409 };
     const data = bare(old);
     delete data.later;
+    delete data.first;
+    if (first) data.first = Date.now();
     const sent = files.map((f) => this.upload(f));
     if (sent.includes(null)) return { error: "missing" };
     data.asked = Date.now();
-    data.answer = { choice, note, at: Date.now(), ...(spoken && note ? { spoken: true } : {}), ...(sent.length ? { files: sent.map(({ gone: _g, ...f }) => f) } : {}) };
+    data.answer = { choice, note, at: Date.now(), ...(spoken && note ? { spoken: true } : {}), ...(first ? { first: true } : {}), ...(sent.length ? { files: sent.map(({ gone: _g, ...f }) => f) } : {}) };
     for (const f of files) this.sql.exec("UPDATE uploads SET used = 1 WHERE id = ?", f);
     const item = this.save(id, "answered", data); this.ring("agent", "wait"); return { item };
   }
   // Answers nobody has taken yet, past the undo time. Asked every few seconds, so it parses only the answered ones.
   untaken() {
-    return this.newest((r) => r.state === "answered").slice(0, 20)
-      .map((r) => ({ id: r.id, ...JSON.parse(r.data) })).filter((i) => i.answer && Date.now() - i.answer.at >= UNDO_MS)
-      .map((i) => ({ id: i.id, session: i.session, age: Date.now() - i.answer.at }));
+    return this.newest((r) => r.state === "answered").map((r) => ({ id: r.id, ...JSON.parse(r.data) }))
+      .filter((i) => i.answer && Date.now() - i.answer.at >= UNDO_MS).sort((a, b) => Boolean(b.answer.first) - Boolean(a.answer.first)).slice(0, 20)
+      .map((i) => ({ id: i.id, session: i.session, age: Date.now() - i.answer.at, ...(i.answer.first && { first: true }) }));
   }
   // One taker per answer. The same taker may ask again (a lost reply, a restart) and gets the same answer.
   claim(id, by) {
     const old = this.get(id);
+    // The typed yes on a mail is taken once, like an answer, so that it is sent once.
+    if (old?.send && old.frozen && old.state === "building") return old.claimed && old.claimed !== by ? null : old.claimed ? old : this.save(id, "building", { ...bare(old), claimed: by });
     if (!old?.answer) return null;
     if (old.state === "building" && old.claimed === by) return old;
     if (old.state !== "answered" || Date.now() - old.answer.at < UNDO_MS) return null;
@@ -769,10 +874,27 @@ export class Board extends DurableObject {
   undo(id) {
     const old = this.get(id);
     if (old?.state !== "answered") return false;
-    this.save(id, "review", { ...bare(old), answer: null }); this.ring("wait");
+    const data = bare(old);
+    delete data.first;
+    this.save(id, "review", { ...data, answer: null }); this.ring("wait");
     return true;
   }
+  // The copy to send goes to one session only, so that nothing is sent twice. Asking again is fine. Gives the copy, or who has it.
+  takeSend(id, by) {
+    const i = this.get(id);
+    if (i.taker && i.taker !== by) return { taker: i.taker };
+    if (!i.taker) this.save(id, i.state, { ...bare(i), taker: by }, i.updated);
+    return { copy: i.frozen };
+  }
+  dropMailFiles(id, keep = []) {
+    const kept = new Set(keep.map((f) => f.sha));
+    for (const { name } of this.sql.exec("SELECT name FROM files WHERE item = ?", mailBox(id)).toArray()) {
+      if (kept.has(name)) continue;
+      for (const t of ["files", "parts"]) this.sql.exec(`DELETE FROM ${t} WHERE item = ? AND name = ?`, mailBox(id), name);
+    }
+  }
   remove(id) {
+    this.dropMailFiles(id);
     this.sql.exec("DELETE FROM files WHERE item = ?", id);
     this.sql.exec("DELETE FROM parts WHERE item = ?", id);
     this.sql.exec("DELETE FROM items WHERE id = ?", id);
@@ -783,14 +905,17 @@ export class Board extends DurableObject {
   // A file's row holds its first part; the rest are in "parts".
   putFile(item, name, type, body) {
     if (!this.get(item)) return false;
+    this.store(item, name, type, body);
+    this.stored(item);
+    this.ring("page");
+    return true;
+  }
+  store(item, name, type, body) {
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("DELETE FROM parts WHERE item = ? AND name = ?", item, name);
       this.sql.exec("INSERT OR REPLACE INTO files (item, name, type, body) VALUES (?, ?, ?, ?)", item, name, type, body.slice(0, PART));
       for (let n = 1; n * PART < body.byteLength; n++) this.sql.exec("INSERT INTO parts (item, name, n, body) VALUES (?, ?, ?, ?)", item, name, n, body.slice(n * PART, (n + 1) * PART));
     });
-    this.stored(item);
-    this.ring("page");
-    return true;
   }
   fileInfo(item, name) {
     return this.sql.exec(`SELECT type, length(body) + coalesce((SELECT sum(length(body)) FROM parts WHERE item = files.item AND name = files.name), 0) AS size
@@ -899,7 +1024,7 @@ async function cookieValue(env) {
 }
 
 const SECURE = {
-  "content-security-policy": "default-src 'none'; script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob:; media-src 'self' blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "content-security-policy": "default-src 'none'; script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "referrer-policy": "same-origin", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow", "cache-control": "no-store, no-transform",
 };
 const html = (body, status = 200, extra = {}) => new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8", ...SECURE, ...extra } });
@@ -911,7 +1036,7 @@ const placeOf = (params) => {
   return at && at <= of ? { at, of } : null;
 };
 const query = (more) => { const q = String(new URLSearchParams(more)); return q && "?" + q; };
-const safeNext = (p) => (/^\/(all|chat|learned|version|t\/[a-z0-9-]+)?$/.test(p ?? "") ? p : "/");
+const safeNext = (p) => (/^\/(all|chat|find|learned|version|t\/[a-z0-9-]+)?$/.test(p ?? "") ? p : "/");
 
 // iPhones play a video only if the server answers byte ranges.
 async function sendFile(request, board, item, name, more = {}) {
@@ -985,6 +1110,25 @@ async function sendUpload(request, board, id) {
     ...(u.type === "text/plain" ? { "content-type": "text/plain; charset=utf-8" } : {}) });
 }
 
+// A file of a mail that waits, by what is in it. Only pictures and PDFs open in the browser; everything else is saved.
+async function sendMailFile(request, board, id, sha) {
+  const i = await board.get(id), f = i && everyFile(i).find((x) => x.sha === sha);
+  if (!f) return html("Not found", 404);
+  const shown = /^image\/|^application\/pdf$/.test(f.type), name = f.name.replace(/[^ A-Za-z0-9._()-]/g, "-");
+  return sendFile(request, board, mailBox(id), sha, { "content-disposition": `${shown ? "inline" : "attachment"}; filename="${name}"; filename*=UTF-8''${encodeURIComponent(f.name.toWellFormed())}`, ...(!shown && { "content-type": "application/octet-stream" }) });
+}
+async function takeMailFile(request, board, id, sha) {
+  if (!SHA.test(sha ?? "")) return json({ error: "the name of a mail's file is its sha256" }, 400);
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_FILE) return json({ error: "file over 25 MB" }, 413);
+  const body = await request.arrayBuffer();
+  if (body.byteLength > MAX_FILE) return json({ error: "file over 25 MB" }, 413);
+  const sum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", body))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (!body.byteLength || sum !== sha) return json({ error: "the file is not the one that was named" }, 400);
+  const [type] = sniff(new Uint8Array(body, 0, Math.min(16, body.byteLength))) ?? ["application/octet-stream"];
+  await board.putMailFile(id, sha, type === "text/plain" ? "application/octet-stream" : type, body);
+  return json({ ok: true });
+}
+
 async function signIn(env, key, next) {
   if (!(await same(key, env.VIEW_KEY))) return html(loginPage(next, true), 401);
   return welcome(env, next);
@@ -1001,15 +1145,18 @@ async function shownNow(board, i) {
   return board.get(i.id);
 }
 
+// What a mail's page needs besides the item: where this board is, and the mark of the very message that is drawn.
+const onScreen = async (i, url) => (i?.send ? { origin: url.origin, hash: await markOf(copyOf(i.send, i.edits)) } : null);
+
 // Until the undo time is over, a session still sees the question as open.
-const held = (i) => (i.state === "answered" && Date.now() - i.answer.at < UNDO_MS ? { ...i, state: "review", answer: null } : i);
+const held = (i) => (i.state === "answered" && Date.now() - i.answer.at < UNDO_MS ? { ...i, state: "review", answer: null, first: undefined } : i);
 
 async function api(request, env, ctx, board, parts) {
   const bearer = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
   if (!(await same(bearer, env.PUBLISH_KEY))) return json({ error: "bad key" }, 401);
   const [, , id, sub, name] = parts;
   const query = new URL(request.url).searchParams;
-  if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(query.get("after")) || 0, MACHINE.exec(query.get("machine") ?? "")?.[0], query.get("learn") === "1", query.get("update") === "1"));
+  if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(query.get("after")) || 0, MACHINE.exec(query.get("machine") ?? "")?.[0], query.get("learn") === "1", query.get("update") === "1", query.get("first") === "1"));
   if (parts[1] === "version" && parts.length === 2) {
     if (request.method === "GET") return json(await board.versionGet());
     if (request.method !== "PUT") return json({ error: "method" }, 405);
@@ -1050,7 +1197,8 @@ async function api(request, env, ctx, board, parts) {
     if (parts[1] === "agent") { await board.setBusy(String(input.busy ?? "").slice(0, 120), MACHINE.exec(input.machine ?? "")?.[0]); return json({ ok: true }); }
     const text = String(input.text ?? "").trim().slice(0, 20000);
     if (!text) return json({ error: "empty" }, 400);
-    await board.say("agent", text, String(Number(input.upto) || 0), { learned: input.learned });
+    const ahead = (Array.isArray(input.ahead) ? input.ahead : []).map(Number).filter(Number.isInteger).slice(0, 100);
+    await board.say("agent", text, String(Number(input.upto) || 0), { learned: input.learned, ahead });
     ctx.waitUntil(notify(env, board, new URL(request.url).origin));
     return json({ ok: true });
   }
@@ -1093,9 +1241,20 @@ async function api(request, env, ctx, board, parts) {
     if (body.byteLength > MAX_FILE) return json({ error: "file over 25 MB" }, 413);
     return (await board.putFile(id, name, type, body)) ? json({ ok: true }) : json({ error: "no such item" }, 404);
   }
+  if (sub === "mail" && request.method === "PUT") return takeMailFile(request, board, id, name);
+  if (sub === "mail" && request.method === "GET" && SHA.test(name ?? "")) return sendMailFile(request, board, id, name);
   if (sub === "review" && !name && request.method === "GET") {
-    const out = await board.reviewOut(id);
+    const item = await board.get(id), out = item && !item.send && (await board.reviewOut(id));
     return out ? json(out) : json({ error: "no such review" }, 404);
+  }
+  if (sub === "send" && !name && request.method === "GET") {
+    const item = await board.get(id);
+    if (!item?.send) return json({ error: "no mail or message here" }, 404);
+    if (!item.frozen || !["building", "queued"].includes(item.state)) return json({ error: item.state === "done" ? "closed: nothing is left to send" : "no typed yes yet for what is on the board" }, 409);
+    const by = String(query.get("by") ?? "").trim().slice(0, 80);
+    if (!by) return json({ error: "say who takes it" }, 400);
+    const { copy, taker } = await board.takeSend(id, by);
+    return copy ? json(copy) : json({ error: `${taker} has it and sends it. Send nothing.` }, 409);
   }
   if (sub) return json({ error: "not found" }, 404);
   if (request.method === "GET") {
@@ -1111,6 +1270,14 @@ async function api(request, env, ctx, board, parts) {
   if (input.state && (!STATES.includes(input.state) || input.state === "answered")) return json({ error: "bad state" }, 400);
   if (input.options && !Array.isArray(input.options)) return json({ error: "options must be a list" }, 400);
   if (input.reply !== undefined && input.reply !== null && !goodReply(input.reply)) return json({ error: "reply needs who (1 to 40 characters) and mine (true or false), or null" }, 400);
+  delete input.removed;
+  if (input.send !== undefined) {
+    if (input.state !== "review" || !String(input.yes ?? "").trim()) return json({ error: "a mail or message is asked with state review and the words for the typed yes" }, 400);
+    const read = readSend(input.send), got = read.error ? read : await board.mailFiles(id, read.message);
+    if (got.error) return json({ error: got.error }, 400);
+    input.send = got.message;
+    input.removed = read.removed;
+  }
   const { item, asked, replied } = await board.put(id, input);
   const loud = asked && input.silent !== true;
   if (loud) ctx.waitUntil(notify(env, board, new URL(request.url).origin));
@@ -1233,6 +1400,11 @@ async function handle(request, env, ctx) {
     if (parts[0] === "yes" && request.method === "POST") {
       const form = await request.formData(), f = (k) => String(form.get(k) ?? "");
       if (!ID.test(f("id"))) return html("Not found", 404);
+      // From the sheet: it counts for the words and the version that were on the screen, and says why not when it does not.
+      if (f("from") === "sheet") {
+        const res = await board.yes(f("id"), f("words"), f("word"), f("version"));
+        return res === true ? json({ ok: true }) : json({ error: res === "changed" ? CHANGED_MAIL : "Not sent. This is no longer waiting for that yes." }, 409);
+      }
       if (!form.has("seen")) return go((await board.yes(f("id"), f("words"), f("word"))) === true ? "/chat" : `/t/${f("id")}`); // not taken: the task shows what it says now
       // From a review page: on to the next one that waits, in the order of the list. A posted review cannot be taken back, so no Undo.
       const queue = (await board.waiting()).filter(reviewOf), res = await board.yes(f("id"), f("words"), f("word"), f("seen")), place = placeOf(form);
@@ -1252,7 +1424,7 @@ async function handle(request, env, ctx) {
         const text = String(form.get("text") ?? "").trim().slice(0, 10000);
         const about = String(form.get("about") ?? ""), cid = /^[A-Za-z0-9-]{8,64}$/.exec(String(form.get("cid") ?? ""))?.[0];
         const files = fids(form);
-        const res = text || files.length ? await board.say("you", text, ID.test(about) ? about : null, { spoken: form.get("spoken") === "1", cid, quote: Number(form.get("quote")) || 0, files }) : null;
+        const res = text || files.length ? await board.say("you", text, ID.test(about) ? about : null, { spoken: form.get("spoken") === "1", first: form.get("first") === "1", cid, quote: Number(form.get("quote")) || 0, files }) : null;
         if (res?.missing) return json({ missing: res.missing }, 409);
         return cid ? json({ ok: true }) : go("/chat");
       }
@@ -1271,6 +1443,13 @@ async function handle(request, env, ctx) {
       const project = String((await request.formData()).get("project") ?? "");
       await board.askUpdates();
       return go("/all" + query(project ? { project } : {}));
+    }
+    // Find a task. "part" is the list alone, for the box over a page (find.js). Without scripts it is a page of its own.
+    if (url.pathname === "/find") {
+      const q = (url.searchParams.get("q") ?? "").slice(0, 200);
+      if (url.searchParams.has("part")) return html(findList(await board.find(q)));
+      const [found, all] = await board.many([["find", q], ["list"]]);
+      return html(findPage(q, found, { vapid, items: all }));
     }
     if (url.pathname === "/version") {
       let error = "";
@@ -1314,7 +1493,11 @@ async function handle(request, env, ctx) {
       const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "", later = url.searchParams.get("later"); // answered or put off from the sheet
       const replied = ID.test(url.searchParams.get("replied") ?? "") ? url.searchParams.get("replied") : "";
       const [open, done, machines, sent, got, learned, version, asking] = await board.many([["list", 0], ["finished"], ["machines"], ["get", sentId], ["get", replied], ["learnedView"], ["versionView"], ["updatesAsked"]]), put = ID.test(later ?? "") ? open.find((i) => i.id === later && i.back) : null;
-      return html(allPage([...open, ...done], vapid, url.searchParams.get("project"), machines, { midnight: dayAt(0, 0, env), sent: sent ?? put ?? got ?? (url.searchParams.has("posting") ? { posting: true } : null), learned, version, asking }));
+      // Columns or list: ?view= says it and is remembered on this device, else what was said last time, else columns.
+      const asked = url.searchParams.get("view"), chosen = asked === "columns" || asked === "list" ? asked : "";
+      const view = chosen || (/(?:^|;\s*)layout=list(?:;|$)/.test(request.headers.get("cookie") ?? "") ? "list" : "columns");
+      return html(allPage([...open, ...done], vapid, url.searchParams.get("project"), machines, { midnight: dayAt(0, 0, env), sent: sent ?? put ?? got ?? (url.searchParams.has("posting") ? { posting: true } : null), learned, version, view, asking }), 200,
+        chosen ? { "set-cookie": `layout=${chosen}; Path=/; Max-Age=${YEAR}; HttpOnly; Secure; SameSite=Lax` } : {});
     }
     if (url.pathname === "/") {
       const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "";
@@ -1323,7 +1506,7 @@ async function handle(request, env, ctx) {
       const after = open.findIndex((i) => i.id === url.searchParams.get("after"));
       const at = after < 0 ? Number(url.searchParams.get("at")) || 0 : after + 1; // "at" is where the answered one stood
       const item = await shownNow(board, open[at % open.length]), midnight = dayAt(0, 0, env);
-      return html(item ? itemPage(item, { home: true, open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines, midnight, done }).replace('data-empty="1"', `data-empty="1" data-seen="${seen}"`));
+      return html(item ? itemPage(item, { home: true, mail: await onScreen(item, url), open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines, midnight, done }).replace('data-empty="1"', `data-empty="1" data-seen="${seen}"`));
     }
     if (parts[0] === "f" && parts.length === 3 && ID.test(parts[1])) {
       return sendFile(request, board, parts[1], parts[2]);
@@ -1334,12 +1517,36 @@ async function handle(request, env, ctx) {
       const show = async (more, status) => {
         await shownNow(board, item);
         const [now, all, machines] = await board.many([["get", item.id], ["list"], ["machines"]]);
-        return html(itemPage(now, { open: waitingIn(all), all, machines, midnight: dayAt(0, 0, env), vapid, evening: wall(Date.now(), env).hour < 20, ...more }), status);
+        return html(itemPage(now, { open: waitingIn(all), all, machines, midnight: dayAt(0, 0, env), vapid, evening: wall(Date.now(), env).hour < 20, mail: await onScreen(now, url), ...more }), status);
       };
       // A form sent from the sheet over the list comes back to the list, to the same project.
       const toList = (form, what) => go("/all?" + new URLSearchParams({ ...(form.get("project") && { project: String(form.get("project")) }), [what]: item.id }));
       if (request.method === "GET" && (parts.length === 2 || parts[2] === "peek")) await board.sawDone(item.id);
-      if (parts[2] === "peek" && request.method === "GET") return html(peekFragment(item, wall(Date.now(), env).hour < 20));
+      if (parts[2] === "peek" && request.method === "GET") return html(peekFragment(item, wall(Date.now(), env).hour < 20, await onScreen(item, url)));
+      if (parts[2] === "mail" && parts.length === 4 && ["GET", "HEAD"].includes(request.method)) return sendMailFile(request, board, item.id, parts[3]);
+      // The box under a mail. Only the typed word yes sends it: anything else, and every spoken word, goes to the session as a change asked for.
+      if (parts[2] === "mail" && parts.length === 3 && request.method === "POST") {
+        const form = await request.formData(), note = String(form.get("note") ?? "").trim().slice(0, 5000), spoken = form.get("spoken") === "1", files = fids(form);
+        if (!item.send) return show({ error: "There is no mail here." }, 409);
+        if (!note && !files.length) return show({ error: "Type yes, or what to change." }, 400);
+        const done = (what) => (form.get("from") === "all" ? toList(form, what) : go(`/t/${item.id}`));
+        if (/^yes[.!]?$/i.test(note) && !files.length) {
+          if (spoken) return show({ error: "A spoken yes sends nothing. Type yes." }, 400);
+          const res = await board.yesSend(item.id, Number(form.get("version")), String(form.get("hash") ?? ""));
+          if (res === "changed") return form.get("from") === "all" ? show({ error: CHANGED_MAIL }, 409) : go(`/t/${item.id}?changed=1`);
+          if (res !== true) return show({ error: res === "missing" ? "A file has not arrived. Nothing is sent." : "This is no longer waiting for a yes." }, 409);
+          return done("posting");
+        }
+        const res = await board.answer(item.id, Number(form.get("version")), "", note, spoken, files, false);
+        if (res.error) return show({ error: res.error === "missing" ? "A file did not arrive, so nothing was sent. Add it again." : "This changed while you had it open, so nothing was sent. Read it again.", note }, 409);
+        return done("sent");
+      }
+      if (parts[2] === "edit" && request.method === "POST") {
+        const form = await request.formData(), block = String(form.get("block") ?? ""), field = String(form.get("field") ?? ""), text = String(form.get("text") ?? "").slice(0, 4001);
+        const edit = form.get("do") === "undo" ? "undo" : field ? { field, text } : /^\d{1,4}$/.test(block) ? { block: Number(block), text } : null;
+        const why = edit ? await board.editSend(item.id, Number(form.get("version")), edit) : "That change was not understood.";
+        return why ? show({ error: why }, why === NOT_THIS_LINE ? 422 : 409) : go(`/t/${item.id}`);
+      }
       if (parts[2] === "view" && request.method === "POST") {
         const form = await request.formData();
         await board.setFullPages(form.get("view") === "full");
@@ -1349,6 +1556,10 @@ async function handle(request, env, ctx) {
       }
       if (parts[2] === "undo" && request.method === "POST") {
         return (await board.undo(item.id)) ? go("/t/" + item.id) : show({ error: "Too late to undo: the session already has this answer. Tell it in its chat." }, 409);
+      }
+      if (parts[2] === "first" && request.method === "POST") {
+        await board.doFirst(item.id, (await request.formData()).get("do") === "on");
+        return go("/t/" + item.id);
       }
       if (parts[2] === "later" && request.method === "POST") {
         const form = await request.formData(), until = laterFrom(form, env);
@@ -1376,18 +1587,18 @@ async function handle(request, env, ctx) {
         const form = await request.formData();
         const pick = String(form.get("choice") ?? "");
         const choice = pick === "" ? "" : item.options[Number(pick)];
-        const note = String(form.get("note") ?? "").trim().slice(0, 5000), files = fids(form);
+        const note = String(form.get("note") ?? "").trim().slice(0, 5000), files = fids(form), first = form.get("first") === "1";
         if (choice === undefined || (!choice && !note && !files.length)) return show({ error: "Pick an answer or write one first." }, 400);
         const at = Math.max(0, (await board.waiting()).findIndex((i) => i.id === item.id));
         const done = form.get("from") === "all" ? toList(form, "sent") : go(`/?sent=${item.id}&at=${at}`);
-        if (item.answer && item.answer.choice === choice && item.answer.note === note && String((item.answer.files ?? []).map((f) => f.id)) === String(files)) return done; // a double tap
-        const res = await board.answer(item.id, Number(form.get("version")), choice, note, form.get("spoken") === "1", files);
+        if (item.answer && item.answer.choice === choice && item.answer.note === note && Boolean(item.answer.first) === first && String((item.answer.files ?? []).map((f) => f.id)) === String(files)) return done; // a double tap
+        const res = await board.answer(item.id, Number(form.get("version")), choice, note, form.get("spoken") === "1", files, first);
         if (res.error === "missing") return show({ error: "A file did not arrive, so nothing was sent. Add it again.", note }, 409);
         if (res.error) return show({ error: "This changed while you had it open, so nothing was sent. Read it again, then answer.", note }, 409);
         return done;
       }
       if (parts.length === 2) return show({ place: placeOf(url.searchParams), ...(url.searchParams.has("replied") && { sent: item }), ...(url.searchParams.has("posting") && { sent: { posting: true } }),
-        ...(url.searchParams.has("changed") && { error: "This changed while you had it open. Read it again, then type yes." }) });
+        ...(url.searchParams.has("changed") && { error: CHANGED_MAIL }) });
       if (parts[2] === "see" && parts.length === 4 && item.files.includes(parts[3])) return html(picturePage(item, parts[3]));
     }
     return html("Not found", 404);

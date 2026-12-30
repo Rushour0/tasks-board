@@ -33,7 +33,7 @@ try:
         b = p.chromium.launch()
         def phone(w=390, h=844, scheme="dark"):
             c = b.new_context(viewport={"width": w, "height": h}, has_touch=True, is_mobile=True, device_scale_factor=2, color_scheme=scheme, service_workers="block")
-            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); return g
+            c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); return g
         shot = lambda g, n: OUT and g.screenshot(path=f"{OUT}/{n}.png")
         g = phone(); say = lambda text, **k: g.request.post(BASE + "/chat", form={"text": text, **k}, headers={"Origin": BASE}, max_redirects=0)
         g.goto(BASE + "/"); check("nothing waits: no card on the home page", not g.locator(".yes").count())

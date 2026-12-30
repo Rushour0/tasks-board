@@ -31,7 +31,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe)
     def page(w=390, h=844, js=True, motion="no-preference", scheme="dark"):
         c = b.new_context(viewport={"width": w, "height": h}, has_touch=w < 700, is_mobile=w < 700, java_script_enabled=js, reduced_motion=motion, color_scheme=scheme, service_workers="block")
-        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); g.set_default_timeout(8000); return g
+        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); g.set_default_timeout(8000); return g
     def go(g, path="/all"): g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(300)
     def row(g, i): return g.locator(f".lane a.card[href='/t/{i}']")
     def open_(g, i):
@@ -68,7 +68,7 @@ with sync_playwright() as p:
         g = page(); go(g); open_(g, "y") if row(g, "y").count() else None
         check("what waits for a typed yes has no row, its box stays on the list", not row(g, "y").count() and g.locator(".lane.ask .yes .word").count() == 1)
         part = g.evaluate("fetch('/t/y/peek').then((r) => r.text())")
-        check("and its sheet shows Open, never a way to approve", ">Open</a>" in part and "Put it live" in part and "<form" not in part and "<button" not in part and "<input" not in part, part)
+        check("and its sheet has Open and the box to type yes in, never a way to approve with a tap", ">Open</a>" in part and "Put it live" in part and part.count("<button") == 1 and 'class="yes-go">Send</button>' in part and 'name="word" required pattern=' in part and 'name="choice"' not in part, part)
 
         # Answering: the same way as the page
         before = g.evaluate("scrollTo(0, 200), scrollY"); g.locator(".lane.done summary", has_text="more").click(); g.evaluate("scrollTo(0, 500)")

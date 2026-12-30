@@ -1,7 +1,7 @@
 // The keyboard: single keys for what a tap does, and focus that stays on its row when the board redraws. Pages work without this file.
 // It listens on the window, so every other key handler on the page has had its turn: one that used a key says so (defaultPrevented).
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
-const PAGES = { h: ["/", "Home"], e: ["/all", "Tasks"], c: ["/chat", "Chat"] };
+const PAGES = [[["h"], "/", "Home"], [["t", "e"], "/all", "Tasks"], [["c"], "/chat", "Chat"]];
 const MOVES = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }, SIDES = { ArrowRight: 1, ArrowLeft: -1 };
 
 const CHOICE = "input[type=radio], input[type=checkbox]"; // takes arrows, never letters
@@ -11,12 +11,12 @@ const shown = (e) => {
   const r = e.getBoundingClientRect(), middle = r.left + r.width / 2; // a view or a list that is swiped away is not on show
   return r.width > 0 && middle > 0 && middle < innerWidth;
 };
-// What the up and down arrows move through.
-const rows = () => $$(".views a[href], main>.yes>a[href], main>a.yes-more, .lane .card, .lane .yes>a, .lane summary, .machines li>a, .machines summary, .learn>a, .check>summary, .check.bad a[href]").filter((e) => shown(e) && !e.closest("[inert]")); // the list under an open sheet does not move
+// What the up and down arrows move through. Unfolded sessions lie over the page, so then it is that list.
+const rows = () => $$($("details.machines[open]") ? "details.machines summary, details.machines li>a" : ".views a[href], main>.yes>a[href], main>a.yes-more, .lane .card, .lane .yes>a, .lane summary, .machines li>a, .machines summary, .learn>a, .check>summary, .check.bad a[href]").filter((e) => shown(e) && !e.closest("[inert]")); // the list under an open sheet does not move
 // Only the answers of a question: never the box for a typed yes, and never its Send button.
 const answers = () => $$("form.answer button.opt[name=choice]").slice(0, 6);
 // The box to write in, with its voice and file buttons: a message, or the person's own answer. Nothing here sends it.
-const own = (what) => $("form.talk .own, form.answer .own")?.querySelector(what);
+const own = (what) => $("form.talk .own, form.answer .own, form.mail-say .own")?.querySelector(what);
 const voice = () => { const b = own(".mic"); return b?.checkVisibility() ? b : null; };
 const upload = () => (own(".clip:not([hidden])") ? own(".pick-file") : null);
 const scrollsSideways = (e) => { for (; e && e !== document.body; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX) && !e.matches(".views, .lanes")) return true; return false; };
@@ -34,10 +34,12 @@ function keyList() {
   if ($(".views")) add(["←", "→"], "Change view");
   if (rows().length) { add(["↑", "↓", "k", "j"], "Move"); add(["Enter"], "Open"); }
   add(["/"], $("form.talk textarea") ? "Write a message" : own("textarea") ? "Write your own answer" : "Go to Chat");
+  if ($("nav a.find")) add(["f"], "Find a task");
   if (voice()) add(["v"], "Speak, and stop");
   if (upload()) add(["u"], "Add a picture or file");
-  for (const [key, [path, name]] of Object.entries(PAGES)) if (here !== path) add([key], name);
-  if ($("nav a.back") || up()) add(["Esc"], "Close, or go back"); else if ($(".toast")) add(["Esc"], "Close");
+  if (own("textarea")) add([/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘⇧Enter" : "Ctrl+Shift+Enter"], "Send, do this first");
+  for (const [keys, path, name] of PAGES) if (here !== path) add(keys, name);
+  if ($("nav a.back") || up()) add(["Esc"], "Close, or go back"); else if ($("details.machines, .toast")) add(["Esc"], "Close");
   add(["?"], "This list");
   return out;
 }
@@ -82,8 +84,10 @@ function press(e) {
     e.preventDefault();
     return box ? box.focus() : location.assign("/chat");
   }
+  if (key === "f") { const find = $("nav a.find"); if (find) { e.preventDefault(); find.click(); } return; }
   if (key === "v" || key === "u") { const on = key === "v" ? voice() : upload(); if (on) { e.preventDefault(); on.click(); } return; }
-  if (PAGES[key]) { if (location.pathname !== PAGES[key][0]) location.assign(PAGES[key][0]); return; }
+  const to = PAGES.find(([keys]) => keys.includes(key))?.[1];
+  if (to) { if (location.pathname !== to) location.assign(to); return; }
   if (/^[1-6]$/.test(key)) {
     const button = answers()[key - 1];
     // A question that opened by itself holds its answers for a moment (see .hold in pages.js). A key waits like a finger.
@@ -127,11 +131,12 @@ function tell() {
   const on = (e, name) => e?.setAttribute("aria-keyshortcuts", name);
   answers().forEach((b, n) => on(b, String(n + 1)));
   on($(".tabbar a[href='/']"), "H");
-  on($("nav a[href='/all']:not(.back)"), "E");
+  on($("nav a[href='/all']:not(.back)"), "T E");
   on($(".tabbar a[href='/chat']"), "C");
   on($("nav a.go"), "C");
+  on($("nav a.find"), "F");
   on($("nav a.back"), "Escape");
-  on(own("textarea"), "/"); on(own(".mic"), "V"); on(own(".clip"), "U");
+  on(own("textarea"), "/"); on(own(".mic"), "V"); on(own(".clip"), "U"); on(own(".first"), "Meta+Shift+Enter Control+Shift+Enter");
 }
 if (matchMedia("(hover: hover) and (pointer: fine)").matches) tell();
 

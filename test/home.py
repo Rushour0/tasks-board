@@ -63,7 +63,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=exe)
         for w, h in ((390, 844), (320, 640)):
-            c = b.new_context(viewport={"width": w, "height": h}, has_touch=True, is_mobile=True, device_scale_factor=2); c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}])
+            c = b.new_context(viewport={"width": w, "height": h}, has_touch=True, is_mobile=True, device_scale_factor=2); c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}])
             g = c.new_page(); errs = []; g.on("pageerror", lambda e: errs.append(str(e))); t = c.new_cdp_session(g)
             def swipe(dx, y=None):
                 y = y or h * .6; x = w / 2 - dx / 2
@@ -102,7 +102,7 @@ try:
             box = g.locator(".talk textarea").bounding_box(); check(f"{w}: the box is on the screen", box["y"] + box["height"] <= h, box)
             check(f"{w}: no script errors", not errs, errs)
             c.close()
-        c = b.new_context(viewport={"width": 320, "height": 640}, has_touch=True, is_mobile=True); c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page()
+        c = b.new_context(viewport={"width": 320, "height": 640}, has_touch=True, is_mobile=True); c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page()
         for i in range(6): item(f"many{i}", "building", f"Project number {i}", f"{i} {LONG}", f"Many {i}", LONG)
         sessions(*[(f"Many {i}", True, "") for i in range(6)]); item("d0", "done", "Trail maps", LONG, summary=LONG)
         g.goto(BASE + "/"); g.wait_for_timeout(300)

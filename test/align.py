@@ -33,7 +33,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe)
     def page(w=390, h=844, scheme="dark", safe=False):
         c = b.new_context(viewport={"width": w, "height": h}, has_touch=w < 700, is_mobile=w < 700, color_scheme=scheme, service_workers="block")
-        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e)))
+        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}, {"name": "layout", "value": "list", "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e)))
         if safe: c.new_cdp_session(g).send("Emulation.setSafeAreaInsetsOverride", {"insets": {"top": 59, "bottom": 34}})
         return g
     def go(g, path="/all"): g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(400)
@@ -48,7 +48,11 @@ with sync_playwright() as p:
             "checks": [{"id": "c1", "name": "Backup", "problem": "It stopped.", "late": 0, "at": now(), "times": "Every night", "last": now()}]})
         for w, h, scheme in ((320, 568, "dark"), (390, 844, "light"), (390, 844, "dark"), (1440, 900, "light"), (1440, 900, "dark")):
             g = page(w, h, scheme); go(g); name = f"{w} {scheme}"
-            left = box(g, "main>nav")[0]; L, R = left["x"], left["r"]
+            # The smallest phone has no room for Notify me beside two accounts: until it is on, Find drops under them there.
+            if w == 320: g.evaluate("document.querySelector('#bell').hidden = true")
+            left, right, use = (box(g, s)[0] for s in ("main>nav", "nav a.find", "nav .left-line")); L, R = left["x"], left["r"]
+            tabs = box(g, ".tabbar")[0]
+            check(f"{name}: Find is in line with the {'usage' if w < 700 else 'tabs'}", abs(right["m"] - (use if w < 700 else tabs)["m"]) <= 1, (right, use, tabs))
             check(f"{name}: the top is two rows", left["b"] - left["y"] <= 90, left)
             check(f"{name}: names, rows and times keep the two edges", all(abs(e["x"] - L) <= .5 for e in box(g, ".gh h2")) and all(abs(e["r"] - R) <= .5 for e in box(g, ".card time")), (L, R))
             marks = box(g, ".card>.i, .machines li .i, .learn .i"); check(f"{name}: the marks are in one line, their edge on the edge of the headings", len(marks) > 5 and all(abs(e["x"] + 1.5 - L) <= .5 for e in marks), marks)

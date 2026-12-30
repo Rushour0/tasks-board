@@ -14,7 +14,7 @@ PLIST = H / "Library/LaunchAgents/com.tasks-board.agent.plist"
 START, END = "<!-- tasks-board:start -->", "<!-- tasks-board:end -->"
 LOOK = {"cloudflare": 15, "server": 4}  # seconds between looks for news: a server of your own has no daily limit
 BOARD = "sudo python3 -B /opt/tasks-board/current/server/board.py"
-NO_SERVER = 'This setup does not create a server. Get a small Linux server you can reach with ssh and read "Your own server" in README.md.'
+NO_SERVER = 'This setup does not create a server. Get a small Linux server you can reach with ssh and read "Your own server" in docs/guide.md.'
 HOOK = f'python3 "{HERE}/hooks/review-link.py"'
 RULES = """{start}
 ## Task board (every session)
@@ -34,6 +34,8 @@ RULES = """{start}
 - Keep the board current: `review ask` for what needs them, `review task` for what is building or up next,
   `review done` when finished. A task they put off is `--state queued --hold`, one that waits for a person `--state queued --for NAME`. When you or they wait for a person's reply, mark it (`review waiting ID
   --waiting NAME`, or `--owes NAME` when that person waits for them; `review replied ID` ends it). Run `review wait <id>` in the background so the answer wakes you.
+- Every mail, Slack message, GitHub or Jira comment that waits for a yes goes up with `review ask ID --yes "..." --send-file F.json`,
+  so {owner} sees it as it will look. After the yes send only what `review sent-copy ID` gives, never your own copy.
 - An answer on the board is {owner}'s decision. Pushes, deploys, sent mail and deletes still need their yes in chat.
 {usage}{end}
 """

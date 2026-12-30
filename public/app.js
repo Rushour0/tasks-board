@@ -3,6 +3,8 @@ import { replies } from "./reply.js";
 import * as files from "./files.js";
 import { wire } from "./box.js";
 import "./peek.js";
+import "./find.js";
+import "./mail.js";
 import "./marks.js";
 import { watch } from "./bell.js";
 import "./pick.js";
@@ -42,7 +44,7 @@ document.addEventListener("visibilitychange", tapped);
 addEventListener("pageshow", tapped);
 
 if (document.body.dataset.empty) {
-  const typing = () => !!document.querySelector("form.with") || [...document.querySelectorAll("textarea")].some((t) => t.value || t.readOnly || t === document.activeElement); // "with": files are on the box
+  const typing = () => !!document.querySelector("form.with, dialog.find[open]") || [...document.querySelectorAll("textarea")].some((t) => t.value || t.readOnly || t === document.activeElement); // "with": files are on the box
   const idle = () => document.visibilityState === "visible" && !typing();
   // The home page shows the first open question, if there is one. "sent" keeps the Undo of the last answer.
   let going = false; // coming back to the page asks twice (shown, and something new): one reload is enough
@@ -103,6 +105,7 @@ if (chatting) {
     n.dataset.cid = m.cid;
     if (m.about) { const a = make("a", "ref", m.title); a.setAttribute("href", "/t/" + m.about); n.append(a); }
     if (m.quote) n.append(reply.draw(m.quote));
+    if (m.first) n.append(make("span", "ref", clone(".first .i"), "First"));
     if (m.spoken) n.append(make("span", "ref", clone(".mic .i"), "Spoken"));
     if (m.files) n.append(files.drawFiles(m.files, !m.text));
     m.text.split("\n").forEach((t, k) => n.append(...(k ? [document.createElement("br")] : []), ...(t ? [t] : [])));
@@ -162,7 +165,7 @@ if (chatting) {
     e.preventDefault();
     const typed = !talk.elements.spoken.value;
     if (tray.busy && !(await ready())) return;
-    if (!take(reply.take)) return;
+    if (!take(reply.take, e.submitter?.name === "first")) return;
     out.go(true);
     draw();
     down();
@@ -179,6 +182,11 @@ if (chatting) {
       draw();
     }
   });
+  addEventListener("said", () => load()); // a yes or an answer from the sheet (peek.js)
+  // The keyboard takes half of a small phone: the yes box gets lower, so that the box to write in stays on the screen.
+  const low = () => document.documentElement.classList.toggle("low", visualViewport.height < 420);
+  visualViewport.addEventListener("resize", low);
+  low();
   if (outbox.list().length) out.go();
   draw();
   down();
@@ -195,9 +203,17 @@ if (document.querySelector("[data-going]")) {
   };
   setTimeout(again, 3000);
 }
-// A computer keyboard sends with Enter; a phone's Enter makes a new line.
+// A computer keyboard sends with Enter, in a message box and in an answer box; a phone's Enter makes a new line.
+// Cmd or Ctrl with Shift and Enter sends it to be done first.
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target.matches(".talk textarea") && matchMedia("(pointer:fine)").matches) { e.preventDefault(); e.target.form.requestSubmit(); }
+  const box = e.target;
+  if (e.key !== "Enter" || e.isComposing || !box.matches(".talk textarea, .answer textarea")) return;
+  const first = e.shiftKey && (e.metaKey || e.ctrlKey);
+  if (!first && (e.shiftKey || !matchMedia("(pointer:fine)").matches)) return;
+  e.preventDefault();
+  // Once for a held key, and never an empty box. The box's own Send button is the one pressed: never a suggested answer.
+  const send = box.form.querySelector(first ? ".first" : ".send");
+  if (!e.repeat && !box.readOnly && !send.disabled && (box.value.trim() || box.form.matches(".with"))) box.form.requestSubmit(send);
 });
 
 // Short or full: both are on the page already, so a press only marks which one shows and tells the board for next time.
@@ -208,6 +224,43 @@ document.addEventListener("submit", (e) => {
   fetch(e.target.action, { method: "POST", body: new URLSearchParams({ view: e.submitter.value }), redirect: "manual", keepalive: true }).catch(() => {});
 });
 document.addEventListener("change", (e) => e.target.matches(".only select") && e.target.form.submit()); // on the document: the list may be drawn again (peek.js)
+
+// The columns on Tasks: the tabs follow the swipe. All of it on the document, because the columns may be drawn again (peek.js).
+const lanes = () => document.querySelector(".lanes");
+const columnAt = (l, n) => l.children[n].offsetLeft - l.children[0].offsetLeft;
+function markTab() {
+  const l = lanes();
+  if (!l) return;
+  const n = [...l.children].findIndex((c) => c.offsetLeft + c.offsetWidth / 2 > l.scrollLeft + l.offsetLeft);
+  document.querySelectorAll(".tabs a").forEach((t, k) => t.classList.toggle("on", k === n));
+}
+document.addEventListener("scroll", (e) => e.target === lanes() && markTab(), { capture: true, passive: true });
+addEventListener("resize", markTab);
+document.addEventListener("click", (e) => {
+  const tab = e.target.closest(".tabs a"), view = e.target.closest(".vsw a");
+  if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  if (view) { e.preventDefault(); return location.replace(view.href); } // the other view takes this one's place: Back leaves Tasks
+  if (!tab) return;
+  e.preventDefault();
+  lanes().scrollTo({ left: columnAt(lanes(), [...tab.parentElement.children].indexOf(tab)), behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "instant" : "smooth" });
+  scrollTo({ top: 0 });
+});
+if (lanes()) {
+  // Nothing in the first column: open on the first one that holds something. A link to one column, or a place the browser put back, stays.
+  const full = [...document.querySelectorAll(".tabs b")].findIndex((b) => b.textContent !== "0");
+  if (full > 0 && !location.hash && !lanes().scrollLeft) lanes().scrollTo({ left: columnAt(lanes(), full), behavior: "instant" });
+  markTab();
+}
+// The sessions unfold over the page: a tap anywhere else closes them and does nothing more, and so does Esc.
+const sessions = () => document.querySelector("details.machines[open]");
+document.addEventListener("click", (e) => { const open = sessions(); if (open && !open.contains(e.target) && !e.target.closest("dialog, .toast")) { e.preventDefault(); e.stopPropagation(); open.open = false; } }, true);
+document.addEventListener("keydown", (e) => {
+  const open = sessions();
+  if (e.key !== "Escape" || e.defaultPrevented || !open || e.target.matches("textarea, input") || document.querySelector("dialog[open]")) return;
+  e.preventDefault();
+  if (open.contains(document.activeElement)) open.querySelector("summary").focus();
+  open.open = false;
+});
 
 // The home page's views: the dots follow the swipe. The page refreshes itself, so this tab remembers the view and the project.
 const views = document.querySelector(".views");
