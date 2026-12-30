@@ -19,7 +19,7 @@ if (navigator.setAppBadge && "count" in document.body.dataset) (count ? navigato
 
 // Back on a task, the usage page or the checks page goes to the list the person came from. Without this file it goes to the page it was drawn with.
 try {
-  const link = document.querySelector("nav .back"), task = document.querySelector(".from"), usage = /^\/(usage|checks)$/.test(location.pathname);
+  const link = document.querySelector("nav .back"), task = document.querySelector(".from"), usage = /^\/(usage|checks|learned)$/.test(location.pathname);
   if (location.pathname === "/" || (!task && !usage)) sessionStorage.setItem("list", location.pathname + (new URLSearchParams(location.search).get("project") ? location.search : ""));
   else if (link) {
     const last = document.referrer && new URL(document.referrer), list = sessionStorage.getItem("list");

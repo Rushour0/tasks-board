@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import checks, replies, sessions, usage
+import checks, learn, replies, sessions, usage
 from board import BASE, BIN, CONF, FILES, H, OWNER, SET, Bell, fetch_files, private
 
 HERE = Path(__file__).resolve().parent
@@ -24,6 +24,7 @@ LOOK, GRACE = float(os.environ.get("AGENT_LOOK", 15)), float(os.environ.get("AGE
 NAME = "Tasks chat"
 SESSIONS, USAGE = float(os.environ.get("AGENT_SESSIONS", 20)), float(os.environ.get("AGENT_USAGE", 120))  # usage: 0 never looks
 LOST = (OSError, http.client.HTTPException, ValueError)
+RULES = learn.Rules(CONF, SET.get("learn") is not False, lambda *a: log(*a))  # "learn": false turns Auto learning off
 KEY = (CONF / "publish.key").read_text().strip()
 
 
@@ -142,12 +143,34 @@ def run(text, session):
 
 
 def instructions():
-    """What the assistant is told: the shared part, plus this person's own rules if they wrote any."""
-    own = CONF / "assistant.md"
+    """What the assistant is told: the shared part, what it learned, this person's own rules if they wrote any, and the limits."""
     t = (HERE / "CLAUDE.template.md").read_text()
     for k, v in (("{OWNER}", OWNER), ("{BASE}", BASE), ("{BIN}", BIN)):
         t = t.replace(k, v)
-    return t + ("\n" + own.read_text() if own.exists() else "")
+    return RULES.compose(t, OWNER)
+
+
+def learning(what, *args, otherwise=None):
+    """Learning never stops the Chat."""
+    try:
+        return what(*args)
+    except Exception as e:
+        log("learning:", type(e).__name__, e)
+        return otherwise
+
+
+def publish(sent):
+    """The board's copy of the rules, sent when it is not the one the board has. Returns what the board has now."""
+    try:
+        view = RULES.view()
+        if view != sent:
+            call("PUT", "/api/learned", view)
+        return view
+    except LOST as e:
+        return view if "HTTP 404" in str(e) else sent  # an older board has no such page
+    except Exception as e:
+        log("learning:", type(e).__name__, e)
+        return sent
 
 
 def download(fid):
@@ -277,11 +300,14 @@ def main():
 
     threading.Thread(target=daily, daemon=True).start()
     log("ready")
-    quiet, looked, rang = 0, 0, 0
+    quiet, looked, rang, sent = 0, 0, 0, None
     while True:
         item = None
         try:
-            new = call("GET", f"/api/messages?after={s.get('last', 0)}&machine={me}")
+            new = call("GET", f"/api/messages?after={s.get('last', 0)}&machine={me}&learn=1")
+            if isinstance(new, dict):  # something was tapped on the Auto learning page
+                learning(RULES.taps, new["taps"])
+                new = new["messages"]
             if not new and time.time() - looked >= LOOK:
                 looked = time.time()
                 item = take(s)
@@ -294,6 +320,7 @@ def main():
                 log("board unreachable:", e)
             time.sleep(min(MOST, EVERY * quiet))
             continue
+        sent = publish(sent)
         if not new and not item:
             if bell.on:
                 if bell.wait(LOOK if s.get("open") or time.time() < rang else 60):  # an answer can be taken only after its undo time
@@ -308,12 +335,18 @@ def main():
         save(s)
         log("turn", item["id"] if item else [m["id"] for m in new])
         text, looked = answer_prompt(item) if item else prompt(new), 0
+        typed, spoken, count = learn.sources(new, item)
+        tidy = learning(RULES.tidy, count, otherwise=False)
+        if tidy:
+            text += "\n\n" + learn.TIDY_NOTE
         reply, sid = run(text, s.get("session"))
         if reply is None:
             reply, sid = run(text, None)
         s["session"] = sid
         save(s)
-        call("POST", "/api/messages", {"text": (reply or "Done.")[:20000], "upto": s.get("last", 0)}, tries=10)
+        reply, noted = RULES.take(reply, typed, spoken, count, tidy)
+        sent = publish(sent)  # before the reply, so that the line under it has its rule
+        call("POST", "/api/messages", {"text": (reply or "Done.")[:20000], "upto": s.get("last", 0), **({"learned": noted} if noted else {})}, tries=10)
         s["working"] = False
         save(s)
         log("replied")

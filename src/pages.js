@@ -1,4 +1,5 @@
 import { Marked } from "marked";
+import { dateWords } from "./days.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -108,6 +109,12 @@ h2{font-family:inherit;font-weight:650;font-size:17px;line-height:1.3;margin:28p
 .proj{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:hsl(var(--h) 60% 32%)}.proj i{flex:none;display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 4px;border-radius:var(--r-s);font:700 12px/1 system-ui;color:var(--pt);background:hsl(var(--h) var(--ps) var(--pl))}
 main:has(.from){touch-action:pan-y pinch-zoom}
 .from{margin:12px 0 0}.from+h1{margin-top:10px}.from .proj{font-size:17px}.from .proj i{min-width:30px;height:30px;font-size:14px;border-radius:var(--r-s)}
+/* Auto learning: the line under a reply, and the page. */
+.noted{display:flex;align-items:center;flex-wrap:wrap;column-gap:6px;margin:-6px 0 6px;font-size:14px;color:var(--muted)}.noted .i{width:16px;height:16px}.noted a,.noted span{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:inherit;text-decoration:none}.noted form{margin:0}.noted button{min-width:44px;min-height:44px;border:0;background:none;color:var(--go);font:600 14px system-ui;padding:0 8px;cursor:pointer}
+.rules .add{display:block;width:100%;min-height:48px;font:inherit;color:inherit;background:var(--soft);border:0;border-radius:var(--r-m);padding:10px 14px;margin:0 0 8px}.rules .add::placeholder{color:var(--muted)}
+.rules h2 b{margin-left:8px;color:var(--muted)}.rules .r{border-top:1px solid var(--line);padding:11px 0}.rules .r p{margin:0;line-height:1.4}.rules .r small{display:block;margin-top:2px;font-size:14px;color:var(--muted)}.rules details.r{padding:0}
+.rules .r summary{justify-content:start;min-height:48px;padding:11px 0;color:inherit}.rules .r summary::after{content:none}.rules .r summary>span{min-width:0}.rules .r[open]>summary:has(small){position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%)}.rules .r[open]>summary+*{padding:11px 0;margin:0}
+.rules textarea{display:block;width:100%}.rules .b{display:flex;gap:8px;margin-top:8px;align-items:center}.rules .b :is(button,a){display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--line);border-radius:var(--r-m);background:none;color:inherit;font:600 15px system-ui;text-decoration:none;cursor:pointer}.rules .b .k{background:var(--do);border-color:var(--do);color:var(--on-do)}.rules .b .d{margin-left:auto;border:0;color:var(--muted)}.learn{margin-top:12px}.learn time{font-size:13px;color:var(--muted);white-space:nowrap}
 @media (prefers-color-scheme:dark){.proj{color:hsl(var(--h) 24% 76%)}.asleep li{opacity:.8}}
 .later{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:2px 0 16px}.later p{grid-column:1/-1;margin:14px 0 0}.later .opt{margin:0;min-height:52px;text-align:center;font-size:16px;padding:8px}.later label{display:grid;gap:4px;font-size:15px;color:var(--muted);min-width:0}.later input{min-height:48px;min-width:0;width:100%;font:16px system-ui;color:inherit;background:var(--soft);border:0;border-radius:var(--r-m);padding:0 10px}.later div{grid-column:1/-1;display:flex;align-items:end;gap:10px}.later div label{flex:1}.later div .opt{width:88px;min-height:48px}
 /* Home, Tasks and Chat: at the bottom of a phone, a slim row at the top of anything wider. Their place hangs on the window and never on the
@@ -149,9 +156,9 @@ html.peeking{overflow:hidden}.scrim{position:fixed;inset:0;z-index:10;background
 .calm{padding-bottom:20px}.lane,.machines{margin-top:12px}.calm>:first-child{margin-top:0}
 .gh{position:sticky;top:env(safe-area-inset-top);z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;background:var(--bg)}.gh h2{margin:0;font-size:13px;font-weight:600;color:var(--muted)}.gh h2 b,.older summary b{margin-left:6px;font-weight:500}
 .calm .none{margin:0;padding:10px 0;font-size:15px;color:var(--muted)}.calm .yes{margin:4px 0 8px}
-.card,.machines li>*{display:flex;align-items:center;gap:12px;min-height:48px;margin:0 -10px;padding:0 10px;border-radius:var(--r-s);font-size:16px;text-decoration:none}
-a.card:active,.machines li>a:active{background:var(--soft)}@media(hover:hover){a.card:hover,.machines li>a:hover{background:var(--soft)}}
-.card>.i,.machines li .i{flex:none;width:18px;height:18px;color:var(--muted)}.lane:is(.ask,.working) .card>.i,.machines .busy .i{color:var(--go)}
+.card,.learn a,.machines li>*{display:flex;align-items:center;gap:12px;min-height:48px;margin:0 -10px;padding:0 10px;border-radius:var(--r-s);font-size:16px;text-decoration:none}
+a.card:active,.learn a:active,.machines li>a:active{background:var(--soft)}@media(hover:hover){a.card:hover,.learn a:hover,.machines li>a:hover{background:var(--soft)}}
+.card>.i,.learn .i,.machines li .i{flex:none;width:18px;height:18px;color:var(--muted)}.lane:is(.ask,.working) .card>.i,.machines .busy .i{color:var(--go)}
 .calm .t{flex:1;min-width:0}.calm .t>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.card strong{font-weight:400}.card small,.machines li span span{font-size:13px;color:var(--muted)}
 .lane.ask .card{align-items:flex-start;padding-block:13px}.lane.ask .card strong{font-weight:650;line-height:21px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.lane.ask .card>.i{margin-top:1.5px}.lane.ask .card :is(.tag,time){line-height:21px}
 .card .tag{flex:none;min-width:22px;text-align:right;font-size:12px;font-weight:600;color:var(--muted)}.card .who{max-width:96px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:400}.card time{flex:none;min-width:46px;text-align:right;font-size:13px;color:var(--muted);white-space:nowrap}
@@ -159,7 +166,7 @@ a.card:active,.machines li>a:active{background:var(--soft)}@media(hover:hover){a
 .only{margin:0}.only select{min-height:44px;max-width:220px;border:0;background:none;color:var(--muted);font:500 13px system-ui}.only .picker{flex:none;max-width:220px}.only .picker>button{min-height:44px;justify-content:flex-end;gap:8px;padding:0 0 0 8px;background:none;color:var(--muted);font:500 13px system-ui}.only .picker>button::after{margin-right:1.5px}.only .picker [role=listbox]{left:auto;right:0}
 .machines section.asleep li{opacity:.6}.machines h3{display:grid;margin:8px 0 2px;font-size:15px}.machines h3 small{font-size:13px;font-weight:400;color:var(--muted)}.machines ul{list-style:none;margin:0;padding:0}.machines li span span{line-height:1.4}.machines li>*{align-items:flex-start;padding-block:6px}.machines li .i{margin-top:3px}
 /* A round mark has a little air inside its own box: its edge, not the box, is in line with the headings. */
-:is(.card,.machines li>*,.status,.checks-line,#log .ev:not(.rest-of))>.i:first-child{margin-left:-1.5px}
+:is(.card,.learn a,.machines li>*,.status,.checks-line,#log .ev:not(.rest-of))>.i:first-child{margin-left:-1.5px}
 .views{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior:none;scrollbar-width:none;margin:0 -20px}
 /* A view never scrolls up and down: app.js leaves out what does not fit, and then marks it. Without room for even that, it scrolls. */
 .views>section{position:relative;container-type:size;flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden auto;padding:10px 20px 12px}.views>.fits{overflow:hidden}.head{display:flex;align-items:center;justify-content:space-between;gap:10px}.more-of{flex:none;display:flex;align-items:center;min-height:44px;margin:-8px 0;font-size:15px;font-weight:600}.views a{text-decoration:none}.views h2{margin:0}
@@ -230,7 +237,7 @@ form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.rest .talk{margin-t
 /* The list of keys (keys.js). */
 .keys dl{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 20px;margin:8px 0 0}.keys dt{display:flex;gap:4px}.keys dd{margin:0}.keys kbd{min-width:28px;text-align:center;font:600 14px/1.6 ui-monospace,Menlo,monospace;background:var(--soft);border-radius:var(--r-xs);padding:1px 7px}
 /* Focus that stays whole and can be seen: inside where a box cuts its edges, and in a colour that shows on green and black. */
-.card:focus-visible,.machines li>a:focus-visible,.older summary:focus-visible,.shots a:focus-visible,.panel .look:focus-visible,.circles a:focus-visible{outline-offset:-3px}
+.card:focus-visible,.learn a:focus-visible,.machines li>a:focus-visible,.older summary:focus-visible,.shots a:focus-visible,.panel .look:focus-visible,.circles a:focus-visible{outline-offset:-3px}
 /* A focused row is scrolled clear of the heading that sticks to the top and the bar at the bottom. */
 html:has(.calm){scroll-padding:48px 0 8px}@media (max-width:699px){html:has(.calm){scroll-padding-bottom:64px}}
 .sheet button:focus-visible{border-radius:var(--r-s)}.work a:focus-visible{outline-color:var(--on-live)}.msg.you a:focus-visible{outline-color:var(--on-do)}dialog:not(.sheet) :focus-visible{outline-color:#fff;outline-offset:-3px}
@@ -310,6 +317,7 @@ const ICONS = {
   await: '<path d="M6 18 17 7M8 7h9v9"/>',
   clip: '<path d="m20 11.5-7.8 7.8a5 5 0 0 1-7-7l8.3-8.4a3.3 3.3 0 0 1 4.7 4.7l-8.3 8.3a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/>',
   file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>',
+  bulb: '<path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0v3h-7Z"/>',
 };
 // One way back on every page: same place, same word, same look. app.js points it at the list the person came from.
 const back = (href) => `<a href="${href}" class="back">${icon("back")}Back</a>`;
@@ -464,10 +472,40 @@ export function peekFragment(i, evening = true) {
   return `<div class="pk-head">${project(i.project, asking ? " asks" : "") || "<span></span>"}<a href="/t/${i.id}">Open</a></div>
 <div class="pk-body"><h2 id="pk-title">${esc(i.title || i.id)}</h2>${i.answer ? answerCard(i) : ""}${awaited ? replyLine(i) : i.answer || asking ? "" : `<p>${status(i)}</p>`}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${pictures(i, asking)}${deciding ? factsBox(i.facts) : ""}${needsYes(i) || !asking ? "" : i.back ? `<p class="muted">This comes back ${esc(i.back)}.</p>` : answerForm(i, { arrived: true }) + laterFold(i, evening)}${awaited ? replyForm(i) : ""}</div>${foot && `\n<div class="pk-foot">${foot}</div>`}`;
 }
-export function allPage(items, vapid, only, machines = [], { midnight = 0, sent = null } = {}) {
+export function allPage(items, vapid, only, machines = [], { midnight = 0, sent = null, learned = null } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
-  return page("Tasks", nav("", vapid, true, machines, checksLine(machines)) + toast(sent) + `<h1 class="sr">Tasks</h1><div class="calm">${taskList(items, running(items, machines), only, midnight, isOff(machines))}${only ? "" : sessionRows(machines, items)}</div>`, { count: needsCount(items), wide: true, tab: { here: "/all", needs: needsCount(items) } });
+  return page("Tasks", nav("", vapid, true, machines, checksLine(machines)) + toast(sent) + `<h1 class="sr">Tasks</h1><div class="calm">${taskList(items, running(items, machines), only, midnight, isOff(machines))}${only ? "" : sessionRows(machines, items) + (learned ? learnedRow(learned) : "")}</div>`, { count: needsCount(items), wide: true, tab: { here: "/all", needs: needsCount(items) } });
+}
+// The last row of Tasks: the way to what the assistant learned.
+function learnedRow({ off, rules, own }) {
+  const n = rules.length + own.length;
+  return `<section class="learn"><a href="/learned">${icon("bulb")}<span class="t"><strong>Auto learning</strong></span><time>${off ? "Off" : n ? `${n} ${n === 1 ? "rule" : "rules"}` : ""}</time></a></section>`;
+}
+const REFUSED = { long: "Not kept: one line, 120 characters at most.", content: "Not kept: a rule can hold no address, link, long number, key or brackets.",
+  limit: "Not kept: rules about pushing, deploying, mail, deleting, permissions, keys or limits are not learned. Write that one in assistant.md on your laptop.",
+  gone: "That rule has changed since. This is the list now.", off: "Auto learning is off." };
+// What the assistant learned. Every button is a plain form, and a row opens in place without any script.
+export function learnedPage({ off, rules, heard, dropped, own }, { error = "", typed = null, zone = "UTC", vapid = "", items = [] } = {}) {
+  const newest = (list) => list.toSorted((a, b) => b.at - a.at), date = (at) => dateWords(at, zone).replace(/^\w+ /, "");
+  const why = (r) => ({ page: "You added it", changed: "You changed it", tidy: "Tidied", kept: "Spoken, you kept it", heard: "Spoken" })[r.by] ?? (r.from ? `You: "${r.from}"` : "You");
+  const small = (r) => `<small>${esc(why(r))}, ${date(r.at)}</small>`;
+  const form = (id, inner) => `<form method="post" action="/learned"><input type="hidden" name="id" value="${esc(id)}">${inner}</form>`;
+  const button = (what, name, kind = "") => `<button${kind && ` class="${kind}"`} name="do" value="${what}">${name}</button>`;
+  const failed = (id) => error && typed?.get("do") === "save" && typed.get("id") === id;
+  const rule = (r) => `<details class="r"${failed(r.id) ? " open" : ""}><summary><span><p>${esc(r.rule)}</p>${small(r)}</span></summary>${form(r.id, `<textarea name="rule" rows="2" maxlength="300" aria-label="The rule">${esc(failed(r.id) ? typed.get("rule") : r.rule)}</textarea><div class="b">${button("save", "Save", "k")}<a href="/learned">Cancel</a>${button("del", "Delete", "d")}</div>`)}</details>`;
+  const group = (name, n, inner) => `<section class="gh"><h2>${name}<b>${n}</b></h2></section>${inner}`;
+  const lists = off ? `<p class="sum">Auto learning is off. To turn it on, set "learn" to true in config.json on your laptop.</p>` : `<form method="post" action="/learned"><input type="hidden" name="do" value="add"><input class="add" name="rule" required maxlength="300" enterkeyhint="done" placeholder="Add a rule" aria-label="Add a rule" value="${error && typed?.get("do") === "add" ? esc(typed.get("rule")) : ""}"></form>
+${error ? `<p class="error" role="alert">${REFUSED[error] ?? REFUSED.gone}</p>` : ""}${heard.length ? group("Heard, not sure", heard.length, newest(heard).map((r) => `<div class="r"><p>${esc(r.rule)}</p><small>Spoken, ${date(r.at)}</small>${form(r.id, `<div class="b">${button("keep", "Keep", "k")}${button("no", "No")}</div>`)}</div>`).join("")) : ""}${
+    rules.length ? group("Learned", rules.length, newest(rules).map(rule).join("")) : heard.length ? "" : `<p class="sum">Nothing yet. Correct me in Chat and I remember it.</p>`}${
+    own.length ? group("Written by you", own.length, own.map((r) => `<details class="r"><summary><span><p>${esc(r)}</p></span></summary><p class="muted">Change this one in assistant.md on your laptop.</p></details>`).join("")) : ""}${
+    dropped.length ? `<div class="folds"><details><summary>Dropped, ${dropped.length}</summary>${newest(dropped).map((r) => `<div class="r"><p>${esc(r.rule)}</p>${form(r.id, `<div class="b">${button("back", "Put back")}</div>`)}</div>`).join("")}</details></div>` : ""}`;
+  return page("Auto learning", `${nav(back("/all"), vapid)}<h1>Auto learning</h1><div class="rules">${lists}</div>`, { count: needsCount(items), tab: { here: "/all", needs: needsCount(items), inside: true } });
+}
+// The line under a reply that learned something.
+function notedLine({ id, short, state }) {
+  if (state === "no") return `<div class="noted"><span>${icon("bulb")}Not kept</span></div>`;
+  return `<div class="noted"><a href="/learned">${icon("bulb")}${state === "heard" ? "Heard, not sure" : "Noted"}: ${esc(short)}</a>${state === "heard" ? "" : `<form method="post" action="/learned"><input type="hidden" name="id" value="${esc(id)}"><input type="hidden" name="from" value="chat"><button name="do" value="undo">Undo</button></form>`}</div>`;
 }
 const isOff = (machines) => machines.length > 0 && !machines.some((m) => m.online);
 // What is running now: the busy sessions, each with its newest task. A task can say Working long after its session stopped, so the
@@ -626,7 +664,7 @@ const between = (list) => {
 };
 export function chatLog({ list, about, waiting, busy, awake, marks = [] }) {
   const old = marks.toReversed(), until = (at, from) => between(old.filter((m) => m.at >= from && m.at < at));
-  return `<div id="log" data-waiting="${waiting ? 1 : ""}">${list.length ? "" : `<div class="rest"><h1>What do you need?</h1><p class="sum">Ask anything, or describe some work and I'll start a session for it.</p></div>`}${list.map((m, n) => `${n ? until(m.at, list[n - 1].at) : ""}<div class="msg ${m.who}" id="m${m.id}" data-id="${m.id}" data-text="${esc(snippet(m.text) || fileWord(m.files?.[0]))}"${m.cid ? ` data-cid="${m.cid}"` : ""}>${m.about && m.who === "you" ? `<a class="ref" href="/t/${m.about}">${esc(about[m.about])}</a>` : ""}${m.quote ? `<a class="q" href="#m${m.quote.id}"><b>${m.quote.who === "agent" ? "Claude" : "You"}</b><span>${esc(snippet(m.quote.text) || fileWord(m.quote.files?.[0]))}</span></a>` : ""}${m.spoken ? `<span class="ref">${icon("mic")}Spoken</span>` : ""}${filesHtml(m.files, !m.text)}${m.who === "you" ? esc(m.text).replaceAll("\n", "<br>") : m.text ? markdown(m.text, "none") : ""}</div>`).join("")}${list.length ? until(Infinity, list.at(-1).at) : ""}${
+  return `<div id="log" data-waiting="${waiting ? 1 : ""}">${list.length ? "" : `<div class="rest"><h1>What do you need?</h1><p class="sum">Ask anything, or describe some work and I'll start a session for it.</p></div>`}${list.map((m, n) => `${n ? until(m.at, list[n - 1].at) : ""}<div class="msg ${m.who}" id="m${m.id}" data-id="${m.id}" data-text="${esc(snippet(m.text) || fileWord(m.files?.[0]))}"${m.cid ? ` data-cid="${m.cid}"` : ""}>${m.about && m.who === "you" ? `<a class="ref" href="/t/${m.about}">${esc(about[m.about])}</a>` : ""}${m.quote ? `<a class="q" href="#m${m.quote.id}"><b>${m.quote.who === "agent" ? "Claude" : "You"}</b><span>${esc(snippet(m.quote.text) || fileWord(m.quote.files?.[0]))}</span></a>` : ""}${m.spoken ? `<span class="ref">${icon("mic")}Spoken</span>` : ""}${filesHtml(m.files, !m.text)}${m.who === "you" ? esc(m.text).replaceAll("\n", "<br>") : m.text ? markdown(m.text, "none") : ""}</div>${m.noted ? notedLine(m.noted) : ""}`).join("")}${list.length ? until(Infinity, list.at(-1).at) : ""}${
     !awake ? `<p class="line off">${icon("next")}Your laptop is offline. ${waiting ? "It will answer when it's back." : "Messages wait until it's back."}</p>` : waiting ? `<p class="line">${icon("working")}${esc(busy || "Got it")}</p>` : ""}</div>`;
 }
 // A text box you can also speak into (voice.js).

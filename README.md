@@ -7,6 +7,27 @@ on your phone, so you can answer with a tap and the work carries on.
 
 *Made-up tasks.* [Watch the 43-second video](docs/demo.mp4) for a walk through each step.
 
+## What's new
+
+### 30 Dec 2026: Auto learning
+
+Tell the Chat assistant "always" or "never", or correct it twice, and it keeps a short rule about tone, length, look or order of work.
+You see "Noted" under the reply, with Undo. All rules are on one page, the last row of Tasks, where you can change, add or delete them.
+
+<img src="docs/learned.png" width="320" alt="The Auto learning page: one rule to keep or not, three learned rules with the words they came from, and one written by hand">
+
+*Made-up rules.*
+
+- **Get it:** `cd ~/tasks-board && git pull && python3 setup.py`. On your own server: `git pull && bin/server update`, then `python3 setup.py` so the
+  Chat assistant restarts.
+- **Turn it off:** add `"learn": false` to `~/.config/review-board/config.json` and run `python3 setup.py`.
+- **Where the rules are:** in `~/.config/review-board/learned.json` on your laptop (the version before it in `learned.before.json`), and a copy on
+  your own board, with the list lines of your `assistant.md`. Code never writes `assistant.md`.
+
+A rule is kept only when the words it came from are in what you typed. From a spoken message it waits for your Keep. Code refuses rules
+that mention things like pushes, deploys, mail, deletes, permissions, keys or limits, in English words, and it refuses some harmless ones too.
+`python3 agent/learn.py --count` shows how often you had to correct it twice, per 100 typed messages, week by week.
+
 ## What it helps you with
 
 - **Stop checking on Claude.** Your phone buzzes when a session needs you, and tapping the popup opens that question.
@@ -291,7 +312,7 @@ It is off unless you say yes. It works only while the laptop is on and online. O
   Add `"calendar": "<name of a shared calendar of days off>"` and it also looks who is away: no popup on your own days off, and "Off until" on the row of a colleague.
   It needs the Google Calendar connector and can only list calendars and events.
 - Settings: `~/.config/review-board/config.json`. Run `python3 setup.py` again after a change.
-- Your own rules for the Chat assistant: `~/.config/review-board/assistant.md`.
+- Your own rules for the Chat assistant: `~/.config/review-board/assistant.md`. What it learned by itself: [Auto learning](#30-dec-2026-auto-learning).
 - Keep the laptop awake on battery too, for Chat: add `"awake_on_battery": true` to the settings and run the setup again. It uses more
   battery, and closing the lid still puts the laptop to sleep.
 - A second Claude account for some folders: add `"accounts": {"~/work": "~/.claude-work"}` to the settings. The setup writes its
@@ -336,7 +357,7 @@ your own server. To change it, set `"look"` in the settings to a number of secon
 Run `npm install` once. `python3 test/all.py` runs every test, each on its own empty board, and stops all it started;
 `python3 test/all.py home look` runs only those. To watch one yourself: `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
 `uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py`, `test/hook.py`,
-`test/files_agent.py`, `test/setup.py`, `test/sessions.py` and `test/checks.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
+`test/files_agent.py`, `test/setup.py`, `test/sessions.py`, `test/checks.py`, `test/learn_agent.py` and `test/learn_round.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
 port. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
 `test/demo.py` makes the pictures above again.
 
@@ -351,6 +372,8 @@ its answer, and `test/lanes.py` that Tasks opens with something on the screen, a
 `test/pictures.py` the Now and Proposed pictures, `test/boxes.py` that no page shows a key, and the Waiting list, and `test/take.py` Copy and Save.
 `test/toast.py` checks that nothing on the page moves for the note with Undo, and that it stays away once put away, and
 `test/answers.py` that a question shows every answer and the box for own words.
+`test/learn_page.py` tries the Auto learning page, the line in Chat and what is refused; `test/learn_agent.py` the checks on the laptop, and
+`test/learn_round.py` whole rounds with a stand-in assistant.
 `test/reads.py` counts the rows each page reads from storage (start its board with `--var COUNT_READS:1`): the free plan stops at 5 million a day.
 `test/budget.py` measures a whole day and fails when it would use a fifth of any free limit. `test/bell.py`, `test/paused.py` and
 `test/move.py` try the bell, a reached limit and a move. `test/server.py` installs the server for real in a Docker container.

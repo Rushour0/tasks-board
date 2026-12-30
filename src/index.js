@@ -1,7 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge, peekFragment, replying, nudgeWords } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge, peekFragment, replying, nudgeWords, learnedPage } from "./pages.js";
 import { wall as wallIn, fromWall as fromWallIn, age, dateWords, dayKey, dueAt, keepOff, stillGood, backFrom, morningOf, slot, nextMorning } from "./days.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
+import { check as checkRule, apply as applyTap, clean as cleanRules, EMPTY } from "./learn.js";
 
 const device = (agent) => (/iPhone|iPad/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "computer");
 const waitingIn = (list) => list.filter((i) => i.state === "review" && !(i.later > Date.now())).sort((a, b) => a.created - b.created);
@@ -24,7 +25,7 @@ const MOVE_TABLES = {
   items: ["id", "state", "data", "version", "updated"], files: ["item", "name", "type", "body"], parts: ["item", "name", "n", "body"],
   messages: ["id", "who", "text", "about", "at"], spoken: ["message"], sent: ["message", "cid"], quotes: ["message", "quoted"], seen: ["one", "message"],
   machines: ["id", "at", "data"], reminded: ["item", "round", "at"], uploads: ["id", "name", "type", "size", "w", "h", "at", "used", "gone", "body"],
-  attached: ["message", "upload", "n"], subs: ["endpoint"], pushlog: ["kind", "data"],
+  attached: ["message", "upload", "n"], noted: ["message", "rule", "short", "heard"], subs: ["endpoint"], pushlog: ["kind", "data"],
 };
 
 // What a file is, from its bytes alone: [type, the extensions that fit it]. Anything that reads as text is plain text, so SVG and HTML never run.
@@ -106,6 +107,7 @@ export class Board extends DurableObject {
       CREATE TABLE IF NOT EXISTS spoken (message INTEGER PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS sent (message INTEGER PRIMARY KEY, cid TEXT NOT NULL UNIQUE);
       CREATE TABLE IF NOT EXISTS quotes (message INTEGER PRIMARY KEY, quoted INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS noted (message INTEGER PRIMARY KEY, rule TEXT NOT NULL, short TEXT NOT NULL, heard INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS seen (one INTEGER PRIMARY KEY CHECK (one = 1), message INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS subs (endpoint TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS machines (id TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL);
@@ -206,7 +208,7 @@ export class Board extends DurableObject {
   // "spoken" marks words a phone turned from speech into text: names can be wrong, and they are never a typed yes.
   // "cid" is the phone's own id for a message: a second try with the same one changes nothing.
   // "quote" is the id of the message this one replies to. "files" are ids of uploads; one that is not here saves nothing.
-  say(who, text, about = null, { spoken = false, cid = "", quote = 0, files = [] } = {}) {
+  say(who, text, about = null, { spoken = false, cid = "", quote = 0, files = [], learned = null } = {}) {
     if (who === "you" && about && !this.rows().has(about)) about = null;
     if (cid && this.sql.exec("SELECT 1 FROM sent WHERE cid = ?", cid).toArray().length) return;
     const missing = files.filter((f) => !this.upload(f));
@@ -214,6 +216,7 @@ export class Board extends DurableObject {
     this.ctx.storage.transactionSync(() => {
       const { id } = this.sql.exec("INSERT INTO messages (who, text, about, at) VALUES (?, ?, ?, ?) RETURNING id", who, text, about, Date.now()).one();
       if (spoken) this.sql.exec("INSERT INTO spoken (message) VALUES (?)", id);
+      if (learned?.id) this.sql.exec("INSERT INTO noted (message, rule, short, heard) VALUES (?, ?, ?, ?)", id, String(learned.id).slice(0, 20), String(learned.short ?? "").slice(0, 60), learned.heard ? 1 : 0);
       if (cid) this.sql.exec("INSERT INTO sent (cid, message) VALUES (?, ?)", cid, id);
       if (quote && this.message(quote)) this.sql.exec("INSERT INTO quotes (message, quoted) VALUES (?, ?)", id, quote);
       files.forEach((f, n) => { this.sql.exec("INSERT INTO attached (message, upload, n) VALUES (?, ?, ?)", id, f, n); this.sql.exec("UPDATE uploads SET used = 1 WHERE id = ?", f); });
@@ -296,13 +299,36 @@ export class Board extends DurableObject {
     });
   }
   // The laptop asks this every few seconds, which also tells us it is awake. Kept in memory: no storage used.
-  inbox(after, machine) {
+  inbox(after, machine, learn = false) {
     this.here = machine || this.here;
     this.aliveAt(machine, this.busyNow());
     this.prune();
-    return this.sql.exec("SELECT id, text, about, id IN (SELECT message FROM spoken) AS spoken FROM messages WHERE id > ? AND who = 'you' ORDER BY id LIMIT 20", after).toArray()
+    const messages = this.sql.exec("SELECT id, text, about, id IN (SELECT message FROM spoken) AS spoken FROM messages WHERE id > ? AND who = 'you' ORDER BY id LIMIT 20", after).toArray()
       .map((m) => ({ ...m, q: this.quoteOf(m.id), files: this.filesOf(m.id) }))
       .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, files: m.files, quote: m.q && { who: m.q.who, text: m.q.text.slice(0, 6000), spoken: m.q.spoken === 1, files: m.q.files }, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
+    const taps = learn ? this.taps() : []; // in the same answer, so learning costs no request of its own
+    return taps.length ? { messages, taps } : messages;
+  }
+  // Auto learning. The laptop's file is the master; this is its last copy, with what was tapped since on top.
+  learnedView() { return JSON.parse(this.meta("taps", "[]")).reduce(applyTap, JSON.parse(this.meta("learned", "null")) ?? EMPTY); }
+  taps() { return JSON.parse(this.meta("taps", "[]")); }
+  putLearned(input) {
+    const text = JSON.stringify(cleanRules(input)), old = this.meta("learned"), taps = this.taps(), left = input?.off === true ? [] : taps.filter((t) => t.n > (Number(input?.done) || 0));
+    if (left.length !== taps.length) this.setMeta("taps", JSON.stringify(left));
+    if (text !== old) this.setMeta("learned", text);
+    if (text !== old || left.length !== taps.length) this.ring("page");
+  }
+  // A tap on the page, kept until the laptop has taken it. Returns why it was refused, or "".
+  tapRule(what, id, rule) {
+    const view = this.learnedView(), has = (list) => view[list].some((r) => r.id === id);
+    if (view.off) return "off";
+    if (what === "add" || what === "save") { const why = checkRule(rule); if (why) return why; }
+    if (what !== "add" && !{ save: ["rules"], del: ["rules", "heard"], undo: ["rules", "heard"], keep: ["heard"], no: ["heard"], back: ["dropped"] }[what]?.some(has)) return "gone";
+    const taps = this.taps(), n = Math.max(Date.now(), Number(this.meta("tap_n", 0)) + 1);
+    this.setMeta("tap_n", n);
+    this.setMeta("taps", JSON.stringify([...taps, { n, do: what, id: what === "add" ? "p" + n.toString(36) : id, ...((what === "add" || what === "save") && { rule }) }].slice(-100)));
+    this.ring("page", "agent");
+    return "";
   }
   // Sent during a long turn, when nothing else calls. It has to keep the machine online too, or the page says "Laptop offline" while it works.
   setBusy(text, machine = this.here) {
@@ -314,7 +340,9 @@ export class Board extends DurableObject {
     const rows = this.sql.exec("SELECT *, id IN (SELECT message FROM spoken) AS spoken, (SELECT cid FROM sent WHERE message = messages.id) AS cid FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse();
     const first = rows[0]?.id ?? 0, files = rows.length ? this.filesFrom(first) : new Map();
     const quoted = (of) => (of >= first ? files.get(of) ?? [] : this.filesOf(of)); // only an older quoted message costs another look
-    const list = rows.map((m) => ({ ...m, quote: m.who === "you" ? this.quoteOf(m.id, quoted) : null, files: files.get(m.id) ?? [] }));
+    const notes = new Map(this.sql.exec("SELECT * FROM noted WHERE message >= ?", first).toArray().map((r) => [r.message, r])), rules = notes.size ? this.learnedView() : EMPTY;
+    const noted = (n) => { const has = (list) => rules[list].some((r) => r.id === n.rule); return { id: n.rule, short: n.short, state: has("heard") ? "heard" : has("dropped") ? "no" : has("rules") || !n.heard ? "yes" : "heard" }; };
+    const list = rows.map((m) => ({ ...m, quote: m.who === "you" ? this.quoteOf(m.id, quoted) : null, files: files.get(m.id) ?? [], noted: notes.has(m.id) ? noted(notes.get(m.id)) : null }));
     const last = list.at(-1);
     if (read && last && last.id > this.lastSeen()) this.sql.exec("INSERT OR REPLACE INTO seen (one, message) VALUES (1, ?)", last.id);
     const about = Object.fromEntries(list.filter((m) => m.about && m.who === "you").map((m) => [m.about, this.get(m.about)?.title ?? m.about]));
@@ -733,7 +761,7 @@ const SECURE = {
 const html = (body, status = 200, extra = {}) => new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8", ...SECURE, ...extra } });
 const json = (body, status = 200) => Response.json(body, { status, headers: SECURE });
 const go = (to, extra = {}) => new Response(null, { status: 303, headers: { location: to, ...SECURE, ...extra } });
-const safeNext = (p) => (/^\/(all|chat|t\/[a-z0-9-]+)?$/.test(p ?? "") ? p : "/");
+const safeNext = (p) => (/^\/(all|chat|learned|t\/[a-z0-9-]+)?$/.test(p ?? "") ? p : "/");
 
 // iPhones play a video only if the server answers byte ranges.
 async function sendFile(request, board, item, name, more = {}) {
@@ -822,7 +850,17 @@ async function api(request, env, ctx, board, parts) {
   const bearer = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
   if (!(await same(bearer, env.PUBLISH_KEY))) return json({ error: "bad key" }, 401);
   const [, , id, sub, name] = parts;
-  if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(new URL(request.url).searchParams.get("after")) || 0, MACHINE.exec(new URL(request.url).searchParams.get("machine") ?? "")?.[0]));
+  const query = new URL(request.url).searchParams;
+  if (parts[1] === "messages" && request.method === "GET") return json(await board.inbox(Number(query.get("after")) || 0, MACHINE.exec(query.get("machine") ?? "")?.[0], query.get("learn") === "1"));
+  if (parts[1] === "learned") {
+    if (request.method !== "PUT") return json({ error: "method" }, 405);
+    const text = await request.text();
+    if (text.length > 400_000) return json({ error: "too long" }, 413);
+    let input;
+    try { input = JSON.parse(text); } catch { return json({ error: "bad json" }, 400); }
+    await board.putLearned(input);
+    return json({ ok: true });
+  }
   if (parts[1] === "reads" && env.COUNT_READS) return json(await board.readsNow());
   if (parts[1] === "answers" && request.method === "GET") return json(await board.untaken());
   if (parts[1] === "uploads" && parts.length === 3 && request.method === "GET") return sendUpload(request, board, parts[2]);
@@ -843,7 +881,7 @@ async function api(request, env, ctx, board, parts) {
     if (parts[1] === "agent") { await board.setBusy(String(input.busy ?? "").slice(0, 120), MACHINE.exec(input.machine ?? "")?.[0]); return json({ ok: true }); }
     const text = String(input.text ?? "").trim().slice(0, 20000);
     if (!text) return json({ error: "empty" }, 400);
-    await board.say("agent", text, String(Number(input.upto) || 0));
+    await board.say("agent", text, String(Number(input.upto) || 0), { learned: input.learned });
     ctx.waitUntil(notify(env, board, new URL(request.url).origin));
     return json({ ok: true });
   }
@@ -1049,6 +1087,18 @@ async function handle(request, env, ctx) {
       const [open, done, machines, got] = await board.many([["list", 0], ["finished"], ["machines"], ["chat", true]]);
       return html(chatPage({ ...got, yes: open, machines, marks: marks([...open, ...done], machines) }, vapid));
     }
+    if (url.pathname === "/learned") {
+      let error = "", form = null;
+      if (request.method === "POST") {
+        form = await request.formData();
+        const what = String(form.get("do") ?? "add"), rule = String(form.get("rule") ?? "").trim();
+        if (!["add", "save", "del", "keep", "no", "back", "undo"].includes(what)) return html("Not found", 404);
+        error = await board.tapRule(what, String(form.get("id") ?? "").slice(0, 20), rule.slice(0, 1000));
+        if (!error) return go(form.get("from") === "chat" ? "/chat" : "/learned");
+      }
+      const [view, all] = await board.many([["learnedView"], ["list"]]);
+      return html(learnedPage(view, { error, typed: form, zone: env.TIMEZONE || "UTC", vapid, items: all }), error ? 400 : 200);
+    }
     if (url.pathname === "/usage") {
       const [machines, all] = await board.many([["machines"], ["list"]]);
       return html(usagePage(machines, env.TIMEZONE || "UTC", vapid, all));
@@ -1065,8 +1115,8 @@ async function handle(request, env, ctx) {
     if (url.pathname === "/all") {
       const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "", later = url.searchParams.get("later"); // answered or put off from the sheet
       const replied = ID.test(url.searchParams.get("replied") ?? "") ? url.searchParams.get("replied") : "";
-      const [open, done, machines, sent, got] = await board.many([["list", 0], ["finished"], ["machines"], ["get", sentId], ["get", replied]]), put = ID.test(later ?? "") ? open.find((i) => i.id === later && i.back) : null;
-      return html(allPage([...open, ...done], vapid, url.searchParams.get("project"), machines, { midnight: dayAt(0, 0, env), sent: sent ?? put ?? got }));
+      const [open, done, machines, sent, got, learned] = await board.many([["list", 0], ["finished"], ["machines"], ["get", sentId], ["get", replied], ["learnedView"]]), put = ID.test(later ?? "") ? open.find((i) => i.id === later && i.back) : null;
+      return html(allPage([...open, ...done], vapid, url.searchParams.get("project"), machines, { midnight: dayAt(0, 0, env), sent: sent ?? put ?? got, learned }));
     }
     if (url.pathname === "/") {
       const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "";

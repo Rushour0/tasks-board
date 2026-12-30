@@ -180,7 +180,7 @@ try:
         l = http("GET", "/all", Cookie=cookie)[1].decode(); l = l[l.index('class="machines"'):]
         check("each machine keeps its own list, and its new name", all(x in l for x in ("Laptop<small>", "Studio Mac<small>", "Try colours", "Render", "4 open")) and l.count("<strong>Tasks chat</strong>") == 1 and "Studio<small>" not in l)
         check("a session shows if it is busy, its account and its age", "Busy, work. Opened 2 h ago" in l and "Idle. Opened 1 min ago" in l and "Old one</strong><span>Closed 1 h ago" in l)
-        check("only real chat links, and names stay text", l.count('href="') == 2 and l.count('href="/chat"') == 1 and "https://claude.ai/code/session_01Abc" in l and "evil" not in l and "<b>search" not in l)
+        check("only real chat links, and names stay text", l.count('href="') == 3 and l.count('href="/learned"') == 1 and l.count('href="/chat"') == 1 and "https://claude.ai/code/session_01Abc" in l and "evil" not in l and "<b>search" not in l)
     if "localhost" in BASE:  # live, the real assistant would act on it
         auth = {"Authorization": "Bearer " + PUB}
         check("chat is locked", http("GET", "/chat")[0] == 401 and http("POST", "/chat", {"text": "x"}, Origin=BASE)[0] == 401 and http("GET", "/api/messages")[0] == 401)

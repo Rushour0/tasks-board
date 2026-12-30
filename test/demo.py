@@ -77,6 +77,12 @@ with sync_playwright() as p:
     m = api("GET", "messages?after=0")[-1]["id"]
     api("POST", "messages", {"text": "Started **Dark mode** for the recipe site.\n\nI'll put a before and after picture on your board when it's ready.", "upto": m}); hold(6)
     shot("chat.png", "/chat")
+    # Auto learning, with made-up rules only.
+    rule = lambda i, text, said, days, by="typed": {"id": i, "rule": text, "from": said, "short": "x", "at": int((time.time() - days * 86400) * 1000), "by": by}
+    api("PUT", "learned", {"done": 0, "rules": [rule("r1", "Pages: the result first, 150 words at most.", "too long again", 2), rule("r2", "New look: show pictures before building.", "always show me first", 3),
+                                              rule("r3", "Call the recipe site \"the kitchen\".", "I meant the kitchen", 8)],
+                           "heard": [rule("m1", "Put the garden news first on Fridays.", "", 1, "heard")], "dropped": [rule("d1", "Use big letters.", "", 20)], "own": ["Times always say which time zone."]})
+    shot("learned.png", "/learned")
     c.close(); video = next(Path(tmp).glob("*.webm"))
     b.close()
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "0.4", "-i", str(video), "-vf",

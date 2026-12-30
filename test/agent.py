@@ -31,6 +31,8 @@ class Board(BaseHTTPRequestHandler):
         if self.path == "/api/answers":
             return self.answer([{"id": i, "session": a["session"], "age": a["age"]} for i, a in answers.items() if not a.get("taken")])
         self.answer([m for m in ([{"id": 1, "text": "hi", "about": None}] if ask[0] else []) + extra if m["id"] > int(self.path.split("after=")[1].split("&")[0])])
+    def do_PUT(self):  # the copy of the learned rules: without this the server would close the connection
+        self.rfile.read(int(self.headers["Content-Length"])); self.answer({"ok": True})
     def do_POST(self):
         d = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.dropped(): return
@@ -154,7 +156,7 @@ try:
 finally:
     p.terminate()
 # Another Claude account for the assistant, and back: on a copy of the code inside the test's home, as it is for a person.
-app = home / "app"; [shutil.copytree(HERE / d, app / d, ignore=shutil.ignore_patterns("CLAUDE.md", "__pycache__")) for d in ("agent", "bin")]; (app / ".git").mkdir()
+app = home / "app"; [shutil.copytree(HERE / d, app / d, ignore=shutil.ignore_patterns("CLAUDE.md", "__pycache__")) for d in ("agent", "bin", "src")]; (app / ".git").mkdir()
 slug = lambda d: "projects/" + re.sub(r"[^A-Za-z0-9]", "-", str(d)); here, notes = slug(app / "agent"), slug(app) + "/memory"
 old, new = home / ".claude", home / ".claude-work"
 def put(f, t, at): f.parent.mkdir(parents=True, exist_ok=True); f.write_text(t); os.utime(f, (at, at))
