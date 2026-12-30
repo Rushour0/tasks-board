@@ -21,6 +21,10 @@
 - **See everything in one place.** Tasks is one list: what needs you, what's being worked on, what's waiting, what's done and the open
   sessions, for all your projects. Home, Tasks and Chat are in a bar at the bottom of a phone, at the
   same place on every page. On a laptop they are at the top, and every page keeps to one column under them.
+- **Find a task.** Find, at the top right of Home, Tasks and Chat, searches titles, summaries, texts and projects while you type,
+  finished tasks too. Open ones come first.
+- **See what you say yes to.** In Chat, See task (or See mail) by the yes box opens the task over the chat, with its own box for
+  the typed yes. After it comes the next one that waits.
 - **Answer without leaving the list.** A tap on a row opens the task over the list, on a laptop beside it. What waits for a typed yes
   can only be opened from there.
 - **Compare before you choose.** When a question shows how something looks now and how it could look, the two
@@ -35,7 +39,7 @@
   Cmd+Shift+Enter or Ctrl+Shift+Enter. An open task you sent earlier has the same button on its page. It never stops what is running,
   and it is no yes to anything.
 - **Reply to one message.** Swipe a message in Chat to the right. On a computer, double-click it or press the up arrow in the empty box.
-- **Use the keyboard.** 1 to 6 answer a question, the arrows move, / goes to the text box, v starts and stops the voice, u adds a file, h, t (or e) and c open Home,
+- **Use the keyboard.** 1 to 6 answer a question, the arrows move, / goes to the text box, v starts and stops the voice, u adds a file, f finds a task, h, t (or e) and c open Home,
   Tasks and Chat. Enter sends, also in the box under a question, and Shift+Enter is a new line. ? lists them all.
 - **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
   project at a time, or for every session with its latest note. At the end of Tasks is a list of the open Claude sessions on your laptop (with Chat on).

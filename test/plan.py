@@ -84,6 +84,8 @@ try:
     r = ask("--plan", options=("Merge into one line", "Not now"))
     check("refused: --plan asks for one anyway", r.returncode != 0 and "add the plan" in r.stderr, r.stderr)
     check("a release needs none", ask("--yes", "Put the list live", options=("Not now", "Change something"), pick=False).returncode == 0)
+    said = lambda yes: "--send-file" in ask("--yes", yes, options=("Not now", "Change something"), pick=False).stderr
+    check("a yes for a mail or message without --send-file: the command says how to show it", said("Send the mail to Mia") and said("Post the comment on 42") and not said("Put the list live"))
     body = Path(home.name) / "review.md"; body.write_text("PR: [PR 4](https://example.com/pull/4)\n\nSmall change.\n\n## Approve\nFine.\n\n## Comments\n")
     check("a code review needs none", ask("--body-file", str(body), options=("Post it", "Change it")).returncode == 0)
     r = ask(plan=PLAN)

@@ -200,7 +200,8 @@ session is the id of a task on your board.
 - A spoken message or answer is marked "Spoken". Claude expects misheard names in it, and it never counts as your yes to a push, deploy, sent
   mail or delete. Words from the mic on your keyboard look typed, and get no mark.
 - What waits for your typed yes shows its exact words with a small box, on the home page, on the task and in Chat. Type "yes" there and
-  tap Send. It counts for those words only. Sessions set it with `review ask --yes "words"` or `review task --yes "words"`.
+  tap Send. It counts for those words only. In Chat, See task opens the task with the same box, and a yes typed there counts
+  only while the task is as you see it. Sessions set it with `review ask --yes "words"` or `review task --yes "words"`.
 - No mic button? That browser has no speech recognition. The mic on your keyboard works everywhere.
 
 ## Mails and messages
@@ -303,7 +304,8 @@ what `review ask` refuses, the short and the full page, and the switch.
 `test/budget.py` measures a whole day and fails when it would use a fifth of any free limit. `test/bell.py`, `test/paused.py` and
 `test/move.py` try the bell, a reached limit and a move. `test/server.py` installs the server for real in a Docker container.
 `test/keys.py` tries every key and what must never be pressed by one, and `test/pick.py` the list of projects by
-keyboard, by tap and without scripts.
+keyboard, by tap and without scripts. `test/yes_dock.py` tries the task opened from the yes box in Chat, and `test/find.py` Find a task,
+also with 1,000 long tasks.
 They all need an
 empty board and run like `test/swipe.py`.
 

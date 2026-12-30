@@ -1,8 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge, peekFragment, replying, nudgeWords, reviewOf, learnedPage, versionPage } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge, peekFragment, findList, findPage, replying, nudgeWords, reviewOf, learnedPage, versionPage } from "./pages.js";
 import { parseReview, applied, wordsOf, ticketNote } from "./review.js";
 import { readSend, change, copyOf, markOf, filesOf, NOT_THIS_LINE } from "./send.js";
 import { wall as wallIn, fromWall as fromWallIn, age, dateWords, dayKey, dueAt, keepOff, stillGood, backFrom, morningOf, slot, nextMorning } from "./days.js";
+import { fold, queryWords } from "./find.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
 import { check as checkRule, apply as applyTap, clean as cleanRules, EMPTY } from "./learn.js";
 import pkg from "../package.json"; // the one place the version is written
@@ -243,6 +244,17 @@ export class Board extends DurableObject {
   }
   waiting() {
     return waitingIn(this.list(0));
+  }
+  // Find a task: every word somewhere in the title, the summary, the text or the project, finished ones too. Open ones first, then the
+  // newest. The folded text is kept with the row in memory, so the next letter reads nothing and folds nothing again.
+  find(q) {
+    const words = queryWords(q);
+    if (!words.length) return { words, total: 0, list: [] };
+    const hits = [...this.rows().values()].filter((r) => {
+      const d = r.parsed ??= JSON.parse(r.data), text = r.text ??= fold([d.title || r.id, d.summary, d.body, d.project].join("\n"));
+      return words.every((w) => text.includes(w));
+    }).sort((a, b) => (a.state === "done") - (b.state === "done") || b.updated - a.updated);
+    return { words, total: hits.length, list: hits.slice(0, 50).map((r) => this.get(r.id)) };
   }
   // Chat with the always-on assistant. who is "you" (only the signed-in page) or "agent".
   // "spoken" marks words a phone turned from speech into text: names can be wrong, and they are never a typed yes.
@@ -1001,7 +1013,7 @@ const placeOf = (params) => {
   return at && at <= of ? { at, of } : null;
 };
 const query = (more) => { const q = String(new URLSearchParams(more)); return q && "?" + q; };
-const safeNext = (p) => (/^\/(all|chat|learned|version|t\/[a-z0-9-]+)?$/.test(p ?? "") ? p : "/");
+const safeNext = (p) => (/^\/(all|chat|find|learned|version|t\/[a-z0-9-]+)?$/.test(p ?? "") ? p : "/");
 
 // iPhones play a video only if the server answers byte ranges.
 async function sendFile(request, board, item, name, more = {}) {
@@ -1365,6 +1377,11 @@ async function handle(request, env, ctx) {
     if (parts[0] === "yes" && request.method === "POST") {
       const form = await request.formData(), f = (k) => String(form.get(k) ?? "");
       if (!ID.test(f("id"))) return html("Not found", 404);
+      // From the sheet: it counts for the words and the version that were on the screen, and says why not when it does not.
+      if (f("from") === "sheet") {
+        const res = await board.yes(f("id"), f("words"), f("word"), f("version"));
+        return res === true ? json({ ok: true }) : json({ error: res === "changed" ? CHANGED_MAIL : "Not sent. This is no longer waiting for that yes." }, 409);
+      }
       if (!form.has("seen")) return go((await board.yes(f("id"), f("words"), f("word"))) === true ? "/chat" : `/t/${f("id")}`); // not taken: the task shows what it says now
       // From a review page: on to the next one that waits, in the order of the list. A posted review cannot be taken back, so no Undo.
       const queue = (await board.waiting()).filter(reviewOf), res = await board.yes(f("id"), f("words"), f("word"), f("seen")), place = placeOf(form);
@@ -1396,6 +1413,13 @@ async function handle(request, env, ctx) {
       }
       const [open, done, machines, got] = await board.many([["list", 0], ["finished"], ["machines"], ["chat", true]]);
       return html(chatPage({ ...got, yes: open, machines, marks: marks([...open, ...done], machines) }, vapid));
+    }
+    // Find a task. "part" is the list alone, for the box over a page (find.js). Without scripts it is a page of its own.
+    if (url.pathname === "/find") {
+      const q = (url.searchParams.get("q") ?? "").slice(0, 200);
+      if (url.searchParams.has("part")) return html(findList(await board.find(q)));
+      const [found, all] = await board.many([["find", q], ["list"]]);
+      return html(findPage(q, found, { vapid, items: all }));
     }
     if (url.pathname === "/version") {
       let error = "";

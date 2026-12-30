@@ -172,6 +172,7 @@ def project(a, who):
 
 
 FACTS = ("tests", "size", "risk", "undo")
+OUTBOUND = re.compile(r"^(send|reply|e?mail)\b|^post\b.*\b(comment|message|reply)\b", re.I)  # a yes that lets words go out to people
 CHANGE = re.compile(r"\b(merge|deploy|ship|release|roll ?out|go(es)? live|put .* live)\b", re.I)
 
 
@@ -395,6 +396,9 @@ def publish(a, state):
         data["facts"] = {k: getattr(a, k).strip() for k in FACTS if getattr(a, k)}  # always sent, so old facts never stay on a new question
         if send:
             data["send"] = send
+        if not send and OUTBOUND.search(a.yes or ""):
+            print(f"review: sent, but this looks like a mail or message. Ask again on this ID with --send-file, so {OWNER} sees it as it "
+                  "will look and can change it: see review --help.", file=sys.stderr)
         if not send and not data["facts"] and CHANGE.search(" ".join([a.title, *a.option])):
             print("review: sent, but this looks like a change to code or a live page. Ask again with --tests --size --risk --undo, "
                   f"so {OWNER} can say yes without opening the code.", file=sys.stderr)

@@ -3,6 +3,7 @@ import { replies } from "./reply.js";
 import * as files from "./files.js";
 import { wire } from "./box.js";
 import "./peek.js";
+import "./find.js";
 import "./mail.js";
 import "./marks.js";
 import { watch } from "./bell.js";
@@ -43,7 +44,7 @@ document.addEventListener("visibilitychange", tapped);
 addEventListener("pageshow", tapped);
 
 if (document.body.dataset.empty) {
-  const typing = () => !!document.querySelector("form.with") || [...document.querySelectorAll("textarea")].some((t) => t.value || t.readOnly || t === document.activeElement); // "with": files are on the box
+  const typing = () => !!document.querySelector("form.with, dialog.find[open]") || [...document.querySelectorAll("textarea")].some((t) => t.value || t.readOnly || t === document.activeElement); // "with": files are on the box
   const idle = () => document.visibilityState === "visible" && !typing();
   // The home page shows the first open question, if there is one. "sent" keeps the Undo of the last answer.
   let going = false; // coming back to the page asks twice (shown, and something new): one reload is enough
@@ -181,6 +182,11 @@ if (chatting) {
       draw();
     }
   });
+  addEventListener("said", () => load()); // a yes or an answer from the sheet (peek.js)
+  // The keyboard takes half of a small phone: the yes box gets lower, so that the box to write in stays on the screen.
+  const low = () => document.documentElement.classList.toggle("low", visualViewport.height < 420);
+  visualViewport.addEventListener("resize", low);
+  low();
   if (outbox.list().length) out.go();
   draw();
   down();

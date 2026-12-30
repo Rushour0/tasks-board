@@ -34,6 +34,7 @@ function keyList() {
   if ($(".views")) add(["←", "→"], "Change view");
   if (rows().length) { add(["↑", "↓", "k", "j"], "Move"); add(["Enter"], "Open"); }
   add(["/"], $("form.talk textarea") ? "Write a message" : own("textarea") ? "Write your own answer" : "Go to Chat");
+  if ($("nav a.find")) add(["f"], "Find a task");
   if (voice()) add(["v"], "Speak, and stop");
   if (upload()) add(["u"], "Add a picture or file");
   if (own("textarea")) add([/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘⇧Enter" : "Ctrl+Shift+Enter"], "Send, do this first");
@@ -83,6 +84,7 @@ function press(e) {
     e.preventDefault();
     return box ? box.focus() : location.assign("/chat");
   }
+  if (key === "f") { const find = $("nav a.find"); if (find) { e.preventDefault(); find.click(); } return; }
   if (key === "v" || key === "u") { const on = key === "v" ? voice() : upload(); if (on) { e.preventDefault(); on.click(); } return; }
   const to = PAGES.find(([keys]) => keys.includes(key))?.[1];
   if (to) { if (location.pathname !== to) location.assign(to); return; }
@@ -132,6 +134,7 @@ function tell() {
   on($("nav a[href='/all']:not(.back)"), "T E");
   on($(".tabbar a[href='/chat']"), "C");
   on($("nav a.go"), "C");
+  on($("nav a.find"), "F");
   on($("nav a.back"), "Escape");
   on(own("textarea"), "/"); on(own(".mic"), "V"); on(own(".clip"), "U"); on(own(".first"), "Meta+Shift+Enter Control+Shift+Enter");
 }

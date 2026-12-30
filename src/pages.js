@@ -1,3 +1,4 @@
+import { pieces, fold as folded } from "./find.js";
 import { Marked } from "marked";
 import { dateWords } from "./days.js";
 import { parseReview, applied, buttonWords, ticketNote, VERDICT } from "./review.js";
@@ -143,9 +144,9 @@ main:has(.from){touch-action:pan-y pinch-zoom}
 nav.tabbed{flex-wrap:wrap;row-gap:0}.tabbed .right{order:1;margin-left:auto}nav.tabbed .left-line{order:-1;flex:0 1 auto;min-height:44px;align-content:center}@media (max-width:699px){nav.tabbed .left-line{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:center;gap:0;line-height:1.45}}.left-line i{font-style:normal}.left-line i+i::before{content:"· "}
 html:has(.tabbar){scrollbar-gutter:stable}.tabbar{position:fixed;z-index:5;justify-content:start;gap:40px}.tabbar a{position:relative}.tabbar a[aria-current]{color:var(--go);font-weight:600}.tabbar .i{display:none}
 .tabbar span[data-name]::after{content:attr(data-name)/"";display:block;height:0;overflow:hidden;visibility:hidden;font-weight:600}
-/* The counts sit beside the tabs, or beside the usage on a phone. A check that needs a look comes under them, so it moves nothing. */
+/* Find sits beside the tabs, or beside the usage on a phone. A check that needs a look comes under it, so it moves nothing. */
 nav.tabbed .checks-line{order:2}
-/* Wider than a phone the top is two rows on every page: the tabs and the counts, then the usage or Back, with the checks at the right. */
+/* Wider than a phone the top is two rows on every page: the tabs and Find, then the usage or Back, with the checks at the right. */
 @media (min-width:700px){.tabbar{top:max(14px,env(safe-area-inset-top));left:calc(var(--left) + 20px)}body:not(.chat) .tabbar{position:absolute}.tabbar b{position:absolute;left:calc(100% + 6px)}
 main>nav{position:relative;min-height:88px;padding-top:44px}main>nav .right{position:absolute;top:0;right:0}main>nav .checks-line{margin-left:auto}.foot .checks-line{display:none}.chat main>nav .right{top:max(14px,env(safe-area-inset-top));right:20px}}
 .tabbar b{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:50%;background:var(--do);color:var(--on-do);font:700 11px/1 system-ui}
@@ -215,7 +216,7 @@ html.peeking{overflow:hidden}.scrim{position:fixed;inset:0;z-index:10;background
 .pk-grab{flex:none;height:20px;touch-action:none}.pk-grab::before{content:"";display:block;width:36px;height:5px;margin:8px auto 0;border-radius:var(--r-xs);background:var(--line)}
 .pk-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 20px;touch-action:none}.pk-head .proj{margin:0;padding:0}.pk-head a{display:flex;align-items:center;justify-content:flex-end;min-width:44px;min-height:44px;color:var(--go);font-weight:600;text-decoration:none}
 .pk-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 20px 8px}.pk-body:last-child{padding-bottom:max(14px,env(safe-area-inset-bottom))}.pk-body form.answer{margin:0 0 14px}.pk-body h2{margin:4px 0 8px;font:650 23px/1.25 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;text-wrap:balance}
-.pk-foot{flex:none;max-height:70dvh;overflow-y:auto;overscroll-behavior:contain;padding:0 20px}.pk-foot form.talk{margin:0;padding:8px 0 max(14px,env(safe-area-inset-bottom))}.pk-foot>.words{font-weight:600}.pk-foot>a.opt{display:block;margin-bottom:max(14px,env(safe-area-inset-bottom));text-align:center;text-decoration:none}
+.pk-foot{flex:none;max-height:70dvh;overflow-y:auto;overscroll-behavior:contain;padding:0 20px}.pk-foot form.talk{margin:0;padding:8px 0 max(14px,env(safe-area-inset-bottom))}.pk-foot>.words{font-weight:600}.pk-foot>.yes{margin:0 0 max(14px,env(safe-area-inset-bottom))}.pk-foot .yes .words{font-size:17px}.pk-more{flex:none;justify-content:center;min-height:44px}.pk-foot:has(+.pk-more)>.yes{margin-bottom:4px}.peek>.pk-more{margin-bottom:max(6px,env(safe-area-inset-bottom))}.peek .mbar{bottom:max(12px,env(safe-area-inset-bottom))}.pk-foot>a.opt{display:block;margin-bottom:max(14px,env(safe-area-inset-bottom));text-align:center;text-decoration:none}
 /* The panel stands beside the column. Where the screen has no room for both, the list ends sooner; its left edge and the tabs stay. */
 @media (min-width:1200px){.scrim{display:none}html.peeking{overflow:auto}.peeking main{max-width:min(680px,calc(100% - var(--left) - 540px))}.peeking .toast{top:auto;bottom:20px;left:calc((100% - 540px)/2);max-width:min(520px,calc(100% - 580px))}.peek{left:auto;top:16px;right:max(20px,calc(50% - 860px));bottom:16px;width:520px;max-width:none;max-height:none;margin:0;border:1px solid var(--line);border-radius:var(--r-l);box-shadow:none;overflow:hidden;translate:24px 0;opacity:0;transition:translate .22s ease-out,opacity .22s ease-out}.peek.in{translate:0 0;opacity:1}.pk-grab{display:none}.pk-head{padding-top:8px}.card.peeked{background:var(--soft)}}
 @media (min-width:1200px) and (max-width:1719px){.peeking main>nav .checks-line{display:none}.peeking main>nav .left-line{flex-wrap:nowrap;overflow:hidden}}
@@ -250,10 +251,20 @@ a.card:active,.learn a:active,.machines li>a:active{background:var(--soft)}@medi
 nav:has(.left-line){flex-wrap:wrap;row-gap:0}nav .left-line{flex:0 0 100%;min-height:32px;flex-wrap:wrap;align-content:center;gap:0 14px;font-size:13px;white-space:nowrap;color:var(--muted)}.left-line b{color:inherit;font-weight:600}.left-line b.low{color:var(--warn)}
 /* What waits for a typed yes. */
 .yes{flex:none;border:2px solid var(--go);border-radius:var(--r-m);padding:12px 14px;margin:12px 0 10px}.yes p{margin:0}.yes>a.two{margin:0 0 4px;text-decoration:none;color:var(--muted);font-size:15px;line-height:1.35}.yes .words{margin:0;overflow-wrap:anywhere;font-size:20px;line-height:1.3;font-weight:650;user-select:none;-webkit-user-select:none}.yes-box{display:flex;gap:8px;margin:10px 0 0}.word{flex:1;min-width:0;min-height:44px;font:inherit;font-size:16px;color:inherit;background:var(--soft);border:1.5px solid transparent;border-radius:var(--r-m);padding:0 14px}.yes-go{min-height:44px;font-family:inherit;font-weight:600;font-size:16px;line-height:1;color:var(--on-do);background:var(--do);border:0;border-radius:var(--r-m);padding:0 18px;cursor:pointer}
-#yes .yes{padding:8px 14.5px;margin:0 0 8px;border-width:1.5px}#yes .words{font-size:17px}#yes .words a{color:inherit;text-decoration:none}#yes .yes-box{margin-top:6px}.yes-more{display:flex;align-items:center;min-height:36px;color:var(--go);font-size:15px;font-weight:600;text-decoration:none}
-/* The other quiet marks (marks.js): the count in the bar with its list, the note above the box, and the circles. */
+#yes .yes{padding:8px 14.5px;margin:0 0 8px;border-width:1.5px}#yes .words{font-size:17px}#yes .words a{color:inherit;text-decoration:none}#yes .yes-box{margin-top:6px}#yes .ysee{display:flex;align-items:center;gap:12px;margin:-6px 0}.ysee span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;color:var(--muted)}.ysee .see{flex:none;display:flex;align-items:center;justify-content:flex-end;min-width:44px;min-height:44px;margin:0 0 0 auto;font-size:15px;font-weight:600;color:var(--go);text-decoration:none}
+/* The keyboard is up on a small phone (app.js): the summary goes, and See task stands beside the words. */
+.low #yes .yes{display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:center}.low #yes .words{max-height:3.9em;overflow:auto}.low #yes .ysee{grid-area:1/2}.low #yes .ysee span{display:none}.low #yes .yes-box{grid-column:1/-1}.yes-more{display:flex;align-items:center;min-height:36px;color:var(--go);font-size:15px;font-weight:600;text-decoration:none}
+/* The other quiet marks (marks.js): the note above the box and the circles. */
 .ev{display:flex;align-items:center;gap:10px;min-height:44px;text-decoration:none}.ev .i{flex:none;color:var(--go)}.ev .one{flex:1}.ev time{flex:none;font-size:14px;color:var(--muted)}#log .ev{min-height:32px;padding:0;color:var(--muted);font-size:15px}#log .ev+.ev{margin-top:-8px}#log .ev.rest-of{justify-content:center;gap:16px}.rest-of span{display:inline-flex;align-items:center;gap:5px}.rest-of .i{width:18px;height:18px}#log .ev .i{color:inherit}
-nav .count{gap:8px;min-height:44px;font-weight:600}.count span{display:inline-flex;align-items:center;gap:3px}.count .i{width:20px;height:20px}.right:has(.count){gap:12px}nav>a{white-space:nowrap}@media (max-width:374px){.right:has(#bell:not([hidden])):has(.count:not([hidden])) .go:not(.off){font-size:0;gap:0}}
+nav>a{white-space:nowrap}
+/* Find a task: at the right of the top line, then a box over the page (find.js) or, without scripts, a page. */
+nav a.find{justify-content:flex-end;gap:7px;min-width:44px;color:var(--go);font-weight:600}.find>.i{width:22px;height:22px}@media (max-width:374px){nav a.find span{display:none}
+/* Notify me and Install app keep Find on the top line: the usage goes under them. */
+nav.tabbed:has(.right>button:not([hidden])) :is(.left-line,.vline){order:2;flex:0 0 100%}}
+dialog.find{width:min(680px,100%);margin:0 0 0 var(--left);padding:max(14px,env(safe-area-inset-top)) 20px 0;background:var(--bg);color:var(--ink)}dialog.find::backdrop{background:var(--bg)}html:has(dialog.find[open]){overflow:hidden}
+.fbar{flex:none;display:flex;align-items:center;gap:10px;min-height:52px;padding:0 4px 0 14px;border:1.5px solid transparent;border-radius:var(--r-m);background:var(--soft)}.fbar:focus-within{border-color:var(--go)}.fbar>.i{flex:none}.fbar input{flex:1;min-width:0;min-height:49px;padding:0;border:0;background:none;color:inherit;font:inherit;outline:0}.fbar button{flex:none;min-width:56px;min-height:44px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);font:inherit;cursor:pointer}
+.found{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:max(14px,env(safe-area-inset-bottom))}.fn{margin:20px 0 4px;font-size:15px;font-weight:600;color:var(--muted)}
+.fr{display:block;padding:12px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;line-height:1.35}.fr>*{display:block}.fr strong{font-weight:600}.fr span,.fr small{margin-top:4px;font-size:15px;color:var(--muted)}.fr small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}.fr mark{background:none;color:var(--go);font-weight:700}.fr:focus-visible{outline-offset:-3px}
 dialog.sheet{width:100%;max-width:680px;height:fit-content;max-height:80dvh;margin:auto auto 0;padding:8px 20px max(20px,env(safe-area-inset-bottom));border-radius:var(--r-l) var(--r-l) 0 0;background:var(--bg);color:var(--ink);overflow:auto;overscroll-behavior:contain}dialog.sheet::backdrop{background:rgb(0 0 0/.5)}.sheet h2{margin:12px 0 2px;font-size:15px;color:var(--muted)}.sheet button{align-self:flex-end;min-height:44px;padding:0 0 0 20px;border:0;background:none;color:var(--go);font:600 16px system-ui;cursor:pointer}
 .talk{position:relative}.note{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);z-index:3;pointer-events:none;width:max-content;max-width:calc(100% - 40px);padding:0 18px 0 10px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--bg);box-shadow:0 4px 18px rgb(0 0 0/.25);font-size:15px;animation:note 4s both}.note time{display:none}@keyframes note{0%,100%{opacity:0}8%,88%{opacity:1}}
 .circles label{position:relative}.circles .dot{position:absolute;top:36px;right:0;display:flex;align-items:center;gap:1px;height:24px;padding:0 6px 0 2px;border-radius:var(--r-m);background:var(--bg);color:var(--go);font:700 13px/1 system-ui}.circles .dot .i{width:20px;height:20px}
@@ -310,7 +321,7 @@ form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.rest .talk{margin-t
 .card:focus-visible,.learn a:focus-visible,.machines li>a:focus-visible,.older summary:focus-visible,.shots a:focus-visible,.panel .look:focus-visible,.circles a:focus-visible{outline-offset:-3px}
 /* A focused row is scrolled clear of the heading that sticks to the top and the bar at the bottom. */
 html:has(.calm){scroll-padding:48px 0 8px}@media (max-width:699px){html:has(.calm){scroll-padding-bottom:64px}}
-.sheet button:focus-visible{border-radius:var(--r-s)}.work a:focus-visible{outline-color:var(--on-live)}.msg.you a:focus-visible{outline-color:var(--on-do)}dialog:not(.sheet) :focus-visible{outline-color:#fff;outline-offset:-3px}
+.sheet button:focus-visible{border-radius:var(--r-s)}.work a:focus-visible{outline-color:var(--on-live)}.msg.you a:focus-visible{outline-color:var(--on-do)}dialog:not(.sheet,.find) :focus-visible{outline-color:#fff;outline-offset:-3px}
 /* A small phone: the words in the empty box stay on one line beside the buttons. */
 @media (max-width:374px){.own{gap:4px}.own textarea{padding-left:10px;padding-right:10px}.own:not(.live) .mic{min-width:44px;padding:0 10px}.own .send{padding:0 10px}.own .clip{margin:0 -6px}.with .own textarea{padding-left:6px;padding-right:4px}.with .own .send{padding:0 6px}.own .first{margin:0 -4px}.own:has(textarea:not(:placeholder-shown)) .clip{display:none}}
 /* Pictures and files (files.js): the button, the row above the box, and how a message shows them. */
@@ -328,7 +339,7 @@ html:has(.calm){scroll-padding:48px 0 8px}@media (max-width:699px){html:has(.cal
 @media (min-width:700px){form.answer{margin-top:8px}}
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}.opt:active{transform:none}.live .mic::before,.att.wait{animation:none}.toast{animation:leave 0s 9s forwards}.toast.away{animation:leave 0s forwards}}
 `;
-const page = (title, body, { count = 0, empty = false, wide = false, chat = false, tab = null } = {}) => `<!doctype html><html lang="en" data-look="20"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#fbfcfb" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#131514" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Tasks"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-192.png">${chat || empty ? '<link rel="modulepreload" href="/voice.js"><link rel="modulepreload" href="/outbox.js"><link rel="modulepreload" href="/reply.js"><link rel="modulepreload" href="/files.js"><link rel="modulepreload" href="/keys.js"><link rel="modulepreload" href="/pick.js"><link rel="modulepreload" href="/bell.js"><link rel="modulepreload" href="/toast.js"><link rel="modulepreload" href="/copy.js"><script src="/app.js" type="module" blocking="render"></script>' : ""}<title>${esc(title)}</title><style>${CSS}</style></head><body${chat ? "" : ` data-count="${count}"`}${wide ? ' class="wide"' : chat ? ' class="chat"' : ""}${empty ? ' data-empty="1"' : ""}>${tab ? tabBar(tab) : ""}<main>${body}</main>${chat || empty ? "" : '<script src="/app.js" type="module"></script>'}</body></html>`;
+const page = (title, body, { count = 0, empty = false, wide = false, chat = false, tab = null } = {}) => `<!doctype html><html lang="en" data-look="20"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#fbfcfb" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#131514" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Tasks"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-192.png">${chat || empty ? '<link rel="modulepreload" href="/voice.js"><link rel="modulepreload" href="/outbox.js"><link rel="modulepreload" href="/reply.js"><link rel="modulepreload" href="/files.js"><link rel="modulepreload" href="/keys.js"><link rel="modulepreload" href="/pick.js"><link rel="modulepreload" href="/bell.js"><link rel="modulepreload" href="/toast.js"><link rel="modulepreload" href="/copy.js"><link rel="modulepreload" href="/find.js"><script src="/app.js" type="module" blocking="render"></script>' : ""}<title>${esc(title)}</title><style>${CSS}</style></head><body${chat ? "" : ` data-count="${count}"`}${wide ? ' class="wide"' : chat ? ' class="chat"' : ""}${empty ? ' data-empty="1"' : ""}>${tab ? tabBar(tab) : ""}<main>${body}</main>${chat || empty ? "" : '<script src="/app.js" type="module"></script>'}</body></html>`;
 
 function ago(ms) {
   const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
@@ -364,11 +375,13 @@ const tabBar = ({ here, needs, inside = false }) => `<nav class="tabbar" aria-la
 const needsCount = (items) => items.filter((i) => needsYes(i) || (i.state === "review" && !i.back)).length;
 const nav = (left, vapid, setup = false, machines = [], checks = "", first = "") => {
   const buttons = `<button id="install" type="button" hidden>Install app</button><button id="bell" type="button" hidden data-key="${esc(vapid)}">${setup ? "Notify me" : "Turn on"}</button>`;
-  return `<nav${left ? "" : ' class="tabbed"'}>${first}${left}<span class="right">${setup ? buttons : ""}</span>${left ? "" : usageLine(machines, true)}${checks}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
+  const find = left ? "" : `<a class="find" href="/find" aria-label="Find a task">${icon("find")}<span>Find</span></a>`; // Home, Tasks and Chat
+  return `<nav${left ? "" : ' class="tabbed"'}>${first}${left}<span class="right">${setup ? buttons : ""}${find}</span>${left ? "" : usageLine(machines, true)}${checks}</nav>${setup ? "" : `<div class="offer"><span>Get a popup when something needs you.</span>${buttons}</div>`}<p class="say" id="bell-help" role="status" hidden></p>`;
 };
 const undone = (i) => `<div class="toast" role="status"><span>${esc(i.due?.back ? `Back ${i.due.back}` : i.was.reply.mine ? "Marked as replied" : "Got a reply")}</span><form method="post" action="/t/${i.id}/reply"><button name="do" value="undo">Undo</button></form></div>`;
 const toast = (i) => (i?.was && i.was.v === i.version ? undone(i) : i?.back ? `<div class="toast" role="status"><span>Back ${esc(i.back)}</span><form method="post" action="/t/${i.id}/later"><button name="in" value="now">Undo</button></form></div>` : i?.posting ? `<div class="toast" role="status"><span>Posting</span></div>` : i?.state === "answered" ? `<div class="toast" role="status"><span>Sent: ${esc(said(i.answer).slice(0, 80))}</span><form method="post" action="/t/${i.id}/undo"><button>Undo</button></form></div>` : "");
 const ICONS = {
+  find: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   first: '<path d="M12 19V7M6.5 12.5 12 7l5.5 5.5M5 4h14"/>',
   up: '<path d="M12 19V6M6 11.5 12 5.5l6 6"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
@@ -470,9 +483,13 @@ const oldest = (items) => items.filter(needsYes).sort((a, b) => a.updated - b.up
 const yesBox = (i, form = "", more = {}) => `<${form ? "div" : 'form method="post" action="/yes"'} class="yes-box">${Object.entries({ id: i.id, words: i.yes, ...more }).map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}"${form}>`).join("")}<input class="word" name="word" required pattern="\\s*[Yy][Ee][Ss][.!]?\\s*" title="Type yes" placeholder="Type yes" aria-label="Type yes to: ${esc(i.yes)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="send" maxlength="8"${form}><button class="yes-go"${form}>Send</button></${form ? "div" : "form"}>`;
 const yesCard = (i, { title = true } = {}) => `<section class="yes" aria-label="Waiting for your typed yes">${title ? `<a class="two" href="/t/${i.id}">${esc(i.title || i.id)}</a>` : ""}<p class="words">${esc(i.yes)}</p>${yesBox(i)}</section>`;
 // Above the box in Chat: the one that has waited longest. Always there, so that app.js can fill or empty it.
+// See task opens it in the sheet (peek.js), which goes through "data-ids". A mail has no box here: nobody types yes to it without it in view.
 export function yesBar(items) {
-  const list = oldest(items).filter((i) => !reviewOf(i) && !i.send), i = list[0]; // nobody should type yes to a review or a mail without it in view
-  return `<div id="yes">${i ? `<div class="yes"><p class="words"><a href="/t/${i.id}">${esc(i.yes)}</a></p>${yesBox(i, ' form="yes-form"')}</div>` : ""}${list.length > 1 ? `<a class="yes-more" href="/all">${list.length - 1} more waiting for a typed yes</a>` : ""}</div>`;
+  const list = oldest(items).filter((i) => !reviewOf(i) && (!i.send || (i.state === "review" && !i.frozen))), i = list[0];
+  if (!i) return `<div id="yes"></div>`;
+  const word = !i.send ? "task" : i.send.kind === "mail" ? "mail" : "message", why = (i.send && i.why) || i.summary;
+  const see = `<div class="ysee">${why ? `<span>${esc(why)}</span>` : ""}<a class="see" href="/t/${i.id}" aria-label="See ${word}: ${esc(i.title || i.id)}">See ${word}</a></div>`;
+  return `<div id="yes" data-ids="${list.map((o) => o.id).join(" ")}"><div class="yes"><p class="words"><a href="/t/${i.id}">${esc(i.yes)}</a></p>${see}${i.send ? "" : yesBox(i, ' form="yes-form"')}</div>${list.length > 1 ? `<a class="yes-more" href="/all">${list.length - 1} more waiting for a typed yes</a>` : ""}</div>`;
 }
 const LISTED = 1000; // rows in one group
 const SHOWN_DONE = 4, SHOWN_WAITING = 8, SHOWN_REPLIES = 6; // rows before the fold
@@ -570,15 +587,34 @@ function sessionRows(machines, items) {
   return `<section class="machines">${heading("Sessions", `${open} open`)}${machines.map((m) => `<section${m.online ? "" : ' class="asleep"'}><h3>${esc(m.name)}<small>${m.online ? `Online, updated ${ago(m.seen)}` : `Asleep or offline. This is from ${ago(m.seen)}.`}</small></h3>
 <ul>${m.assistant ? line("chat", `<strong>${ASSISTANT}</strong><span>${m.assistant}</span>`, "/chat") : ""}${m.sessions.toSorted((a, b) => b.busy - a.busy || b.started - a.started).map((s) => row(s, m)).join("")}</ul>${m.assistant || m.sessions.length ? "" : `<p class="none">No open sessions.</p>`}${m.ended.length ? fold("Started from Chat, now closed", `<ul>${m.ended.map((s) => line("done", `<strong>${esc(s.name)}</strong><span>Closed ${ago(s.ended)}</span>`)).join("")}</ul>`) : ""}</section>`).join("")}</section>`;
 }
-// The task in the sheet over the list: what the page shows first, and the same forms. What waits for a typed yes has no button here.
+// The task in the sheet over the list or over Chat: what the page shows first, and the same forms. What waits for a typed yes has the box to
+// type it in, with the version on the screen. A code review needs its page.
 export function peekFragment(i, evening = true, mail = null) {
   if (i.send) return `<div class="pk-head">${project(i.project, needsYes(i) ? " asks" : "") || "<span></span>"}<a href="/t/${i.id}">Open</a></div>
 <div class="pk-body mailed"><h2 id="pk-title" class="sr">${esc(i.title || i.id)}</h2>${mailView(i, mail)}</div>`;
   const asking = i.state === "review", deciding = asking || needsYes(i), awaited = replying([i]).length > 0;
-  const foot = needsYes(i) ? `<p class="words">${esc(i.yes)}</p><a class="opt" href="/t/${i.id}">Open</a>` : asking || awaited ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
+  const foot = needsYes(i) ? (reviewOf(i) ? `<p class="words">${esc(i.yes)}</p><a class="opt" href="/t/${i.id}">Open</a>` : `<section class="yes" aria-label="Waiting for your typed yes"><p class="words">${esc(i.yes)}</p>${yesBox(i, "", { version: i.version, from: "sheet" })}</section>`) : asking || awaited ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
   return `<div class="pk-head">${project(i.project, asking ? " asks" : "") || "<span></span>"}<a href="/t/${i.id}">Open</a></div>
 <div class="pk-body"><h2 id="pk-title">${esc(i.title || i.id)}</h2>${i.answer ? answerCard(i) : ""}${awaited ? replyLine(i) : i.answer || asking ? "" : `<p>${status(i)}</p>`}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${pictures(i, asking)}${deciding ? factsBox(i.facts) : ""}${needsYes(i) || !asking ? "" : i.back ? `<p class="muted">This comes back ${esc(i.back)}.</p>` : answerForm(i, { arrived: true, long: false }) + laterFold(i, evening)}${awaited ? replyForm(i) : ""}</div>${foot && `\n<div class="pk-foot">${foot}</div>`}`;
 }
+// Find a task: the same rows in the box over a page and on the page without scripts. Each word is coloured where it stands.
+const marked = (text, words) => pieces(text, words).map(([t, hit]) => (hit ? `<mark>${esc(t)}</mark>` : esc(t))).join("");
+const stateWords = (i) => (needsYes(i) ? "Needs you" : i.state === "done" ? `Done ${ago(i.finished ?? i.finishedBy ?? i.updated)}` : why(i) || STATUS[i.state][1]);
+// A line of the text, only when a word shows in neither the title nor the project.
+function around(i, words) {
+  const shown = folded(`${i.title || i.id}\n${i.project}`), missing = words.filter((w) => !shown.includes(w));
+  for (const text of missing.length ? [i.summary, i.body] : []) {
+    const plain = plainText(text), at = Math.min(...missing.map((w) => folded(plain).indexOf(w)).filter((n) => n >= 0));
+    if (at < Infinity) return `<small>${at > 30 ? "…" : ""}${marked(plain.slice(at > 30 ? at - 30 : 0, at + 90), words)}</small>`;
+  }
+  return "";
+}
+export function findList({ words, total, list }) {
+  if (!words.length) return "";
+  if (!total) return `<p class="fn">No task has these words.</p>`;
+  return `<p class="fn">${total} task${total === 1 ? "" : "s"}${total > list.length ? `, ${list.length} shown` : ""}</p>${list.map((i) => `<a class="fr" href="/t/${i.id}"><strong>${marked(i.title || i.id, words)}</strong><span>${esc(stateWords(i))}${i.project ? ` · ${marked(i.project, words)}` : ""}</span>${around(i, words)}</a>`).join("")}`;
+}
+export const findPage = (q, found, { vapid, items }) => page("Find a task", `${nav(back("/all"), vapid)}<h1 class="sr">Find a task</h1><form class="fbar" method="get" action="/find" role="search">${icon("find")}<input name="q" value="${esc(q)}" aria-label="Find a task" placeholder="Find a task" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"${q ? "" : " autofocus"}><button>Find</button></form>${findList(found)}`, { tab: { here: "/all", needs: needsCount(items), inside: true } });
 export function allPage(items, vapid, only, machines = [], { midnight = 0, sent = null, learned = null, version = null } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
@@ -797,7 +833,8 @@ export function homePage(items, { sent, vapid, machines = [], midnight = 0, done
 }
 
 // The start of a message as plain text, for a quote.
-const snippet = (text) => text.replace(/\]\([^)]*\)|^\s*[-#>]+ |[*_`#[]/gm, "").replace(/\s+/g, " ").trim().slice(0, 160);
+const plainText = (text) => text.replace(/\]\([^)]*\)|^\s*[-#>]+ |[*_`#[]/gm, "").replace(/\s+/g, " ").trim();
+const snippet = (text) => plainText(text).slice(0, 160);
 // The marks between two messages, on one line: what it was, or how many.
 export const needsBadge = (items) => needsMark(needsCount(items));
 const between = (list) => {

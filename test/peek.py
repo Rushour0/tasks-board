@@ -68,7 +68,7 @@ with sync_playwright() as p:
         g = page(); go(g); open_(g, "y") if row(g, "y").count() else None
         check("what waits for a typed yes has no row, its box stays on the list", not row(g, "y").count() and g.locator(".lane.ask .yes .word").count() == 1)
         part = g.evaluate("fetch('/t/y/peek').then((r) => r.text())")
-        check("and its sheet shows Open, never a way to approve", ">Open</a>" in part and "Put it live" in part and "<form" not in part and "<button" not in part and "<input" not in part, part)
+        check("and its sheet has Open and the box to type yes in, never a way to approve with a tap", ">Open</a>" in part and "Put it live" in part and part.count("<button") == 1 and 'class="yes-go">Send</button>' in part and 'name="word" required pattern=' in part and 'name="choice"' not in part, part)
 
         # Answering: the same way as the page
         before = g.evaluate("scrollTo(0, 200), scrollY"); g.locator(".lane.done summary", has_text="more").click(); g.evaluate("scrollTo(0, 500)")

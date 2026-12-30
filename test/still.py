@@ -12,7 +12,7 @@ fails = 0
 PLACE = """() => [...document.querySelectorAll('.tabbar a')].map((a) => { const n = a.querySelector('span'), r = a.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(n.firstChild); const w = t.getBoundingClientRect(), i = a.querySelector('.i').getBoundingClientRect();
   return { name: n.firstChild.data, box: [r.x, r.y, r.width, r.height], text: [w.y, w.height], mid: w.x + w.width / 2, icon: [i.x, i.y, i.width] }; })"""
 OVER = """() => { const t = [...document.querySelectorAll('.tabbar a')].map((e) => e.getBoundingClientRect()), hits = [];
-  for (const e of document.querySelectorAll('main>nav a, main>nav button, main>nav .count, main>nav .left-line')) { if (!e.checkVisibility()) continue; const r = e.getBoundingClientRect(); for (const x of t) if (r.width && r.x < x.right + 8 && x.x < r.right + 8 && r.y < x.bottom - 1 && x.y < r.bottom - 1) hits.push(e.textContent.trim().slice(0, 40)); } return hits; }"""
+  for (const e of document.querySelectorAll('main>nav a, main>nav button, main>nav .left-line')) { if (!e.checkVisibility()) continue; const r = e.getBoundingClientRect(); for (const x of t) if (r.width && r.x < x.right + 8 && x.x < r.right + 8 && r.y < x.bottom - 1 && x.y < r.bottom - 1) hits.push(e.textContent.trim().slice(0, 40)); } return hits; }"""
 
 
 def api(method, path, d=None):
