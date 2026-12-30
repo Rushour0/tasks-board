@@ -175,7 +175,7 @@ try:
                     g.wait_for_load_state(); g.wait_for_timeout(300)  # a new page scrolled to its row takes no tap for a moment
             buttons = lambda n: row(n).locator(".acts :is(button, a)").all_text_contents()
             got = {n: buttons(n) for n in names}
-            check(f"{how}: buttons only where they work", got == {"Stuck session": ["Fix it"], "Stuck own": ["Run now", "Pause"], "Club mail": ["Run now", "Pause"], "Job log": ["Run now"],
+            check(f"{how}: buttons only where they work", got == {"Stuck session": ["Fix it", "Open its session"], "Stuck own": ["Run now", "Pause"], "Club mail": ["Run now", "Pause"], "Job log": ["Run now"],
                   "Plain files": [], "Quiet session": [], "Old timer": ["Run now", "Pause"], "Resting": ["Run now", "Resume"]}, got)
             stuck = words(row("Stuck session"))
             check(f"{how}: stuck since when, why, and what was not read", stuck.startswith("Stuck session Stuck since ") and " IST" in stuck and "Its session waits for an OK. No mail read since " in stuck, stuck)

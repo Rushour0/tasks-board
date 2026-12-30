@@ -179,7 +179,7 @@ from a session is the id of a task on your board. A check the laptop runs itself
   there is something new. Every field is checked and cut. These words go to your board, also what it says about a mail.
 - `every` is 30 minutes or more. One check runs at a time, never during an update. With under 10% left on the account it waits, and
   the page says so. The last 5 results are kept on the laptop, in `checks-runs.json`.
-- To run a session check this way when it is stuck, add `"ask"` and `"tools"` to its `from`. The page then offers "Fix it".
+- To run a session check this way when it is stuck, add `"ask"` and `"tools"` to its `from`. The page then offers "Fix it", beside "Open its session".
 
 ### Buttons on the page
 

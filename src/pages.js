@@ -899,8 +899,9 @@ export function checksPage(machines, zone, vapid, tasks, items = [], version = "
     const reason = state === "failed" ? sentence(c.problem) : c.why ? sentence(c.why) : "It has not run.";
     const none = c.ran ? ` ${/mail/i.test(c.reads) ? "No mail" : "Nothing"} read since ${when(c.ran)}.` : "";
     const open = c.chat && !/closed|not open/.test(c.problem);
-    // One way forward, the first that works.
-    const main = offered(x, "fix", "Fix it", true) || (open ? `<a class="go" href="https://claude.ai/code/${esc(c.chat)}">Open its session</a>` : offered(x, "run", "Run now", true) || '<a class="go" href="/chat">Ask Claude in Chat</a>');
+    // The first that works is the main way forward. Beside "Fix it" stays the way to its session, which may do more than this check.
+    const fix = offered(x, "fix", "Fix it", true), its = open ? `<a${fix ? "" : ' class="go"'} href="https://claude.ai/code/${esc(c.chat)}">Open its session</a>` : "";
+    const main = fix + its || ( offered(x, "run", "Run now", true) || '<a class="go" href="/chat">Ask Claude in Chat</a>');
     return `<section class="check bad" ${key(x)}><div class="hd"><strong>${esc(c.name)}</strong></div><p class="st">Stuck${since ? ` since ${when(since)}` : ""}</p><p>${reason}${none}</p>${oldTimer(c)}${acts(main + offered(x, "pause", "Pause"))}</section>`;
   };
   const lost = machines.map((m) => {
