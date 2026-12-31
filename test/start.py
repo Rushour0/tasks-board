@@ -110,7 +110,7 @@ with sync_playwright() as p:
     put(other).click(); other.wait_for_timeout(800)
     check("a second press makes nothing twice", len(items()) == 4 and items()["start-000000000001"]["version"] == one["version"], list(items()))
     job = api("POST", "start-job", {"by": "laptop-one"})
-    check("the laptop takes the picks once", [(x["task"], x["name"], x["open"]) for x in job["picks"]][:2] == [("start-000000000001", "signup", True), ("start-000000000002", "recipes", True)] and api("POST", "start-job", {"by": "laptop-two"}) == 409, job)
+    check("the laptop takes the picks once", [(x["task"], x["name"], x["open"]) for x in job["picks"][:2]] == [("start-000000000001", "signup", True), ("start-000000000002", "recipes", True)] and api("POST", "start-job", {"by": "laptop-two"}) == 409, job)
     check("and may ask again until it is done", api("POST", "start-job", {"by": "laptop-one"}) == job and api("POST", "start-job", {"done": True}) == {"ok": True} and api("POST", "start-job", {"by": "laptop-one"}) == 409)
     check("the page is over", g.goto(BASE + "/") and g.locator("form.start").count() == 0 and api("POST", "found", {"list": FOUND})["wanted"] is False)
     check("and /start leads home", g.goto(BASE + "/start") and g.url == BASE + "/", g.url)

@@ -234,6 +234,16 @@ class Rules:
                     self.drop(d, i)
                 d["rules"].append(self.new(rule, by="tidy"))
 
+    def chosen(self, rule, short):
+        """A rule the person picked at the first questions. The same check as for every other one."""
+        if not self.on or check(rule):
+            return
+        d = self.load()
+        if not any(same(r["rule"]) == same(rule) for r in d["rules"]):
+            d["rules"].append(self.new(rule, short=short, by="start"))
+        self.cap(d)
+        self.save(d)
+
     def week(self, d):
         return d["weeks"].setdefault(time.strftime("%G-W%V", time.localtime(self.now())), {"typed": 0, "again": 0})
 

@@ -738,7 +738,7 @@ function learnedRow({ off, rules, own }) {
 const REFUSED = { long: "Not kept: one line, 120 characters at most.", content: "Not kept: a rule can hold no address, link, long number, key or brackets.",
   limit: "Not kept: rules about pushing, deploying, mail, deleting, permissions, keys or limits are not learned. Write that one in assistant.md on your laptop.",
   gone: "That rule has changed since. This is the list now.", off: "Auto learning is off." };
-const ruleWhy = (r) => ({ page: "You added it", changed: "You changed it", tidy: "Tidied", kept: "Spoken, you kept it", heard: "Spoken" })[r.by] ?? (r.from ? `You: "${r.from}"` : "You");
+const ruleWhy = (r) => ({ start: "You chose it at the start", page: "You added it", changed: "You changed it", tidy: "Tidied", kept: "Spoken, you kept it", heard: "Spoken" })[r.by] ?? (r.from ? `You: "${r.from}"` : "You");
 // What the assistant learned. Every button is a plain form, and a row opens in place without any script.
 export function learnedPage({ off, rules, heard, dropped, own }, { error = "", typed = null, zone = "UTC", vapid = "", items = [], version = "" } = {}) {
   const newest = (list) => list.toSorted((a, b) => b.at - a.at), date = (at) => dateWords(at, zone).replace(/^\w+ /, "");

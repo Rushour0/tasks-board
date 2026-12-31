@@ -539,7 +539,7 @@ export class Board extends DurableObject {
     return taps.length || press ? { messages, taps, ...(press && { update: press }) } : messages;
   }
   // What the laptop has to do for the first page, in the same answer as the messages: look for work, or take what was picked.
-  startNews() { return this.startState() ? { want: true, ...(!this.found() && { none: true }) } : this.startJob() ? { job: true } : null; }
+  startNews() { const s = this.startState(); return s ? { want: true, ...(s === "new" && { new: true }), ...(!this.found() && { none: true }) } : this.startJob() ? { job: true } : null; }
   // Presses on the Checks page. Each is handed to its laptop once; one nobody took for 10 minutes is dropped. A taken one stays until
   // that laptop has reported, so that the page does not fall back to the old state in between.
   orders() { return (this.ords ??= JSON.parse(this.meta("orders", "[]"))).filter((o) => Date.now() - o.at < ORDER_KEPT); }
@@ -603,11 +603,14 @@ export class Board extends DurableObject {
         summary: r.open ? `Open on your laptop.${chat ? " It was asked where it stands." : ""}` : `Last worked on ${dateWords(r.at, zone(this.env))}. Not open now.` });
       picks.push({ id: r.id, task, title: r.title, name: r.name, open: r.open, at: r.at });
     }
-    let made = "";
-    if (words) this.put(made = "new-" + Date.now().toString(36), { state: "queued", title: words.replace(/\s+/g, " ").slice(0, 80).trim(), body: words, asked: true, summary: "You asked for this." });
+    if (words) {
+      const task = "new-" + Date.now().toString(36), title = words.replace(/\s+/g, " ").slice(0, 80).trim();
+      this.put(task, { state: "queued", title, body: words, asked: true, summary: "You asked for this." });
+      picks.push({ task, title, open: false });
+    }
     this.setStart("done");
     this.setMeta("found", "null");
-    if (chat && (picks.length || made)) this.setMeta("startjob", JSON.stringify({ at: Date.now(), picks, made }));
+    if (chat && picks.length) this.setMeta("startjob", JSON.stringify({ at: Date.now(), picks }));
     this.ring("page", "agent");
     return true;
   }
@@ -880,6 +883,7 @@ export class Board extends DurableObject {
     if (state === "building" && old?.state !== "building") data.begun = Date.now();
     else if (old?.begun) data.begun = old.begun;
     if (state === "review" && old?.state === "review" && old.later) data.later = old.later; // a changed text does not bring it back early
+    if (input.first === true) data.first = Date.now(); // "do this first", said in Chat: until the session changes the task
     // "quiet" is for relabelling: the item keeps its place in the lists.
     const item = this.save(id, state, data, input.quiet === true && old ? old.updated : undefined);
     if (fresh || (old?.send && !sending)) this.dropMailFiles(id, everyFile(data));

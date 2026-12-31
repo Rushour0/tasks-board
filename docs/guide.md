@@ -201,6 +201,13 @@ from a session is the id of a task on your board. A check the laptop runs itself
 - Claude is told that pushes, deploys, sent mail and deletes need your typed yes, and to ask for it with the small box (`--yes`).
 - Never put secrets or customer data on the board. The command blocks common key formats, and nothing catches everything.
 
+## The first page
+
+A board with no task and no message asks "What are you working on?". With Chat on, your laptop sends it the titles, folder names and
+times of your recent Claude work, and no more. Session ids stay on the laptop. Each open session you pick gets one message: what the
+board is, and its task's id. Then Chat asks up to four questions. The answers about how you like things become rules under Auto
+learning, where you can change or undo them. None of them is a yes to anything that goes out.
+
 ## Do this first
 
 - The button with the arrow to a line, left of Send, sends a message or an answer to be done first. So do Cmd+Shift+Enter and

@@ -312,6 +312,20 @@ def take(s, only_first=False):
 
 
 
+def ask_next(s, said):
+    """The first question that is due, with what the last answer did above it. s["first"] is gone after the last one."""
+    text = "\n".join(x for x in (said, start.question(s["first"]) if s.get("first") else "") if x)
+    save(s)
+    if text:
+        call("POST", "/api/messages", {"text": text, "upto": s.get("last", 0), "ahead": s.get("ahead", [])}, tries=10)
+
+
+def step_on(s):
+    s["first"]["n"] += 1
+    if s["first"]["n"] >= s["first"]["of"]:
+        s["first"] = None
+
+
 def alone():
     """Two assistants would both answer, each half of the messages. The lock goes with the process, however that ends. Keep what this returns."""
     f = open(STATE.with_name(STATE.name + ".lock"), "a+")
@@ -443,6 +457,9 @@ def main():
                 if orders:
                     poke()
             # The board's first page waits for what is on this laptop: sent at once when it has nothing, else each minute.
+            if begin and begin.get("new") and "since" not in s:
+                s["since"] = time.time()  # two weeks of learning how they like things count from a new board's first day
+                save(s)
             if begin and begin.get("want") and time.time() - listed >= (5 if begin.get("none") else 60):
                 listed = time.time()
                 try:
@@ -475,7 +492,9 @@ def main():
                     s["started"] = job["at"]
                     save(s)
                     log("start:", len(job["picks"]))
-                    start.go(job, call, unheard)
+                    s["first"] = start.go(job, call, unheard, RULES.on)
+                    if s["first"]:
+                        ask_next(s, "")
                 call("POST", "/api/start-job", {"done": True}, tries=5)
             except Refused:
                 pass  # another laptop has it
@@ -514,6 +533,25 @@ def main():
             else:
                 bell.wait(EVERY)
             continue
+        note, again_ask = "", False
+        if batch and s.get("first"):  # a first question is waiting for its answer
+            k = start.answer(s["first"], batch[0])
+            if k is not None:
+                mark_taken(new, batch[:1], s)
+                state = s["first"]
+                try:
+                    said, note = start.take(state, k, call, unheard, RULES)
+                    step_on(s)
+                    if not note:
+                        sent = publish(sent)
+                        ask_next(s, said)
+                        continue
+                    batch, s["first"] = batch[:1], None  # the assistant takes it from here
+                except LOST as e:
+                    log("start:", e)
+                    continue
+            else:
+                note, again_ask = start.note(s["first"]), True
         if batch:
             mark_taken(new, batch, s)
         s["working"] = item["title"] if item else True
@@ -522,6 +560,10 @@ def main():
         log("turn", item["id"] if item else [m["id"] for m in batch])
         text, looked = answer_prompt(item) if item else prompt(batch), 0
         typed, spoken, count = learn.sources(batch, item)
+        if note:
+            text += "\n\n" + note
+        if batch and RULES.on and (today_note := start.learning_note(s, time.time())):
+            text += "\n\n" + today_note
         tidy = learning(RULES.tidy, count, otherwise=False)
         if tidy:
             text += "\n\n" + learn.TIDY_NOTE
@@ -535,11 +577,14 @@ def main():
             reply, sid = run(text, None)
         s["session"] = sid
         save(s)
-        reply, noted = RULES.take(reply, typed, spoken, count, tidy)
+        reply, noted = RULES.take(start.asked(s, reply, time.time()), typed, spoken, count, tidy)
         sent = publish(sent)  # before the reply, so that the line under it has its rule
         call("POST", "/api/messages", {"text": (reply or "Done.")[:20000], "upto": s.get("last", 0), "ahead": s.get("ahead", []), **({"learned": noted} if noted else {})}, tries=10)
         s["working"] = False
         save(s)
+        if again_ask and s.get("first"):  # they wrote something of their own: the question counts as skipped
+            step_on(s)
+            ask_next(s, "")
         log("replied")
 
 

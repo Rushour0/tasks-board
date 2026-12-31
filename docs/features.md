@@ -32,8 +32,13 @@
   can only be opened from there.
 - **Compare before you choose.** When a question shows how something looks now and how it could look, the two
   pictures stand side by side. Tap one to see it full screen.
+- **Start with what you have open.** A new board's first page lists the Claude work on your laptop, the open sessions ticked. One
+  press puts them on the board and asks each where it stands. "Find my work" at the bottom of Tasks opens it again.
+- **Four short questions, then it learns.** After the first page, Chat asks what goes first, how to write, when to go ahead and what
+  to make next, each with buttons and a Skip. In the first two weeks it may ask one more such question a day.
+- **Tap a choice.** When a reply ends in a choice, Chat shows it as buttons.
 - **Start work from anywhere.** Type in Chat and Claude on your laptop picks it up. A tapped answer starts the work too, even when
-  the session that asked has ended. This is off until you turn it on.
+  the session that asked has ended. Setup turns this on; `python3 setup.py --chat no` turns it off.
 - **Say it.** Tap the mic on the empty home page, in Chat or under a question and talk, also about several things at once. You see the words, can change
   them, and send them with one tap. Chat has to be on for Claude to pick them up.
 - **Show it.** Send pictures, videos, PDFs and text files in Chat or with an answer, 25 MB each at most. Claude on your laptop gets them.
