@@ -572,8 +572,8 @@ w = world(offer=False); looked(w); later(25); looker = looked(w); (w.copy / "not
 check("a changed copy is not picked", pick(looker) is None)
 allowed(w); r = by_itself(w)
 check("and not written over", (w.copy / "notes.txt").read_text() == "mine" and head(w) == w.old and not calls() and not said() and not states(), (r.stderr, states()))
-w = world(offer=False, started=False); told.clear(); lone = updates.Looker(w.copy, auto="on"); lone.due = 0; lone.tick(call)
-check("an assistant that setup.py did not start says nothing about going in by itself", told and "mode" not in told[-1][-1] and not lone.ripe(), told)
+w = world(offer=False, started=False); heard = []; lone = updates.Looker(w.copy, auto="on"); lone.due = 0; lone.tick(lambda m, path, d=None: heard.append(d) or {})
+check("an assistant that setup.py did not start says nothing about going in by itself", heard and "mode" not in heard[-1] and not lone.ripe(), heard)
 w = world(offer=False, started=False); looked(w); later(25)
 never("an assistant that setup.py did not start", w, "1.3.0")
 
