@@ -27,6 +27,7 @@
   finished tasks too. Open ones come first.
 - **See what you say yes to.** In Chat, See task (or See mail) by the yes box opens the task over the chat, with its own box for
   the typed yes. After it comes the next one that waits.
+- **Know your yes arrived.** It reaches the session that asked, once. If nobody takes it in 3 minutes, the task and its row say so.
 - **Answer without leaving the list.** A tap on a card or row opens the task over Tasks, on a laptop beside it. What waits for a typed yes
   can only be opened from there.
 - **Compare before you choose.** When a question shows how something looks now and how it could look, the two

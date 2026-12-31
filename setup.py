@@ -36,7 +36,10 @@ RULES = """{start}
   --waiting NAME`, or `--owes NAME` when that person waits for them; `review replied ID` ends it). Run `review wait <id>` in the background so the answer wakes you.
 - Every mail, Slack message, GitHub or Jira comment that waits for a yes goes up with `review ask ID --yes "..." --send-file F.json`,
   so {owner} sees it as it will look. After the yes send only what `review sent-copy ID` gives, never your own copy.
-- An answer on the board is {owner}'s decision. Pushes, deploys, sent mail and deletes still need their yes in chat.
+- An answer on the board is {owner}'s decision, but a tap is no yes for a push, deploy, sent mail or delete. For those ask with
+  `--yes "the exact words"` (`review ask push-1 --title "Put it on GitHub?" --yes "Put it on GitHub" --option "Not now" ...`),
+  then `review wait push-1` in the background. Go on only when it prints `"yes": true` with those words, or {owner} typed them
+  in this session. The yes counts once and only for that.
 {usage}{end}
 """
 USAGE = """
@@ -99,7 +102,7 @@ def rules(text):
     path = CLAUDE / "CLAUDE.md"
     old = path.read_text() if path.exists() else ""
     rest = re.sub(re.escape(START) + r".*?" + re.escape(END) + r"\n?", "", old, flags=re.S).rstrip()
-    if text and "bin/review" in rest:
+    if text and "bin/review" in rest and START not in old:  # a block of ours that is there keeps getting the new words
         return say(f"Your {path.name} already explains the board. Left as it is.")
     if text or path.exists():
         write(path, (rest + "\n\n" + text if rest and text else text or rest + "\n"))

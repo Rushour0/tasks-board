@@ -35,6 +35,7 @@ const firstShort = (text) => {
 };
 // The line under a title in "You asked for".
 export function askedLine(item, items, machines, now = Date.now()) {
+  if (item.nobody) return item.nobody.words;
   if (item.state === "answered") return "Not picked up yet";
   const hours = Math.floor((now - item.updated) / HOUR);
   if (item.state === "building" && now - item.updated > HOUR) return `No news for ${hours} ${hours === 1 ? "hour" : "hours"}`;

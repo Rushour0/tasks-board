@@ -130,7 +130,7 @@ REASON = f"""{OWNER} reviews on their phone through {BASE}, and this message ask
    No local file paths, artifact links, secrets or customer personal data.
 2. Run `{BIN}/review wait <id> ...` in the background. The answer wakes you.
 3. Send the message again, short, with the printed link beside each ask.
-Answers from the board are {OWNER}'s decisions. Pushes, deploys, sent mail and deletes still need their yes in this chat.
+Answers from the board are {OWNER}'s decisions, but a tap is no yes for a push, deploy, sent mail or delete. For those ask with `--yes "the exact words"` (`{BIN}/review ask push-1 --title "Put it on GitHub?" --yes "Put it on GitHub" --option "Not now" ...`), then `{BIN}/review wait push-1` in the background. Go on only when it prints "yes": true with those words, or {OWNER} typed them in this session. The yes counts once and only for that.
 If you are not asking for anything, repeat your message without the wording that sounds like an ask."""
 
 NEWS_REASON = f"""{OWNER} follows everything from {BASE}, and this message says something is released or finished without telling them there:

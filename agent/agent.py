@@ -22,6 +22,7 @@ EVERY, TURN_LIMIT = float(os.environ.get("AGENT_EVERY", SET.get("look", 4))), 30
 BEAT, MOST, WAIT = float(os.environ.get("AGENT_BEAT", 20)), 15, 12  # during a turn; between failed polls; for one answer
 LOOK, GRACE = float(os.environ.get("AGENT_LOOK", 15)), float(os.environ.get("AGENT_GRACE", 90))  # how often to look for answers; how long the session that asked has to take its own
 NAME = "Tasks chat"
+HEAD = float(os.environ.get("AGENT_YES_HEAD", 10))  # how long the session that asked has to take a typed yes first
 SESSIONS, USAGE = float(os.environ.get("AGENT_SESSIONS", 20)), float(os.environ.get("AGENT_USAGE", 120))  # usage: 0 never looks
 LOST = (OSError, http.client.HTTPException, ValueError)
 RULES = learn.Rules(CONF, SET.get("learn") is not False, lambda *a: log(*a))  # "learn": false turns Auto learning off
@@ -251,8 +252,26 @@ def prompt(messages):
                     f"{lines}\n[End of the quote. What {OWNER} says now:]\n{text}")
         if m.get("first"):
             text = f"{FIRST}\n{text}"
+        if m.get("held"):
+            text = f"{m['held']}\n{text}"
         out.append((f"[About the board item \"{a['title']}\" (id {a['id']}, state {a['state']}, from session \"{a['session']}\")]\n" if a else "") + text)
     return "\n\n".join(out)
+
+
+def take_yes(batch):
+    """Says on each message whose typed yes is ours. The session that asked waits for it too, and goes first. Only the board's own
+    answer settles it: a claim that could not be made leaves the message unread, and it is all tried again."""
+    said = [(m, y) for m in batch for y in m.get("yes") or []]
+    if said:
+        time.sleep(HEAD)
+    for m, y in said:
+        on = f"the typed yes on \"{y['title']}\" (id {y['id']})"
+        try:
+            call("POST", "/api/claim", {"id": y["id"], "by": "tasks-agent-" + sessions.machine()["id"]}, tries=5)
+            line = f"[{on[0].upper() + on[1:]} is yours: act on it or pass it on, once. The session that asked has not taken it.]"
+        except Refused:
+            line = f"[The session that asked already has {on}, or has changed the item since. Do not act on it or pass it on. Say so in one line.]"
+        m["held"] = f"{m['held']}\n{line}" if m.get("held") else line
 
 
 def answer_prompt(i):
@@ -403,7 +422,7 @@ def main():
                 time.sleep(EVERY)
                 continue
         try:
-            new = call("GET", f"/api/messages?after={s.get('last', 0)}&machine={me}&learn=1&update=1&first=1&checks=1")
+            new = call("GET", f"/api/messages?after={s.get('last', 0)}&machine={me}&learn=1&update=1&first=1&checks=1&yes=1")
             if isinstance(new, dict):  # something was tapped on the Auto learning, Version or Checks page
                 if new["taps"]:
                     learning(RULES.taps, new["taps"])
@@ -424,6 +443,7 @@ def main():
                 item = take(s, only_first=bool(batch))  # an answer sent first does not wait behind ordinary messages
                 if item:
                     batch = []
+            take_yes(batch)
             if quiet > 3:
                 log("back after", quiet, "failed tries")
             quiet = 0

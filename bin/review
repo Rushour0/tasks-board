@@ -66,6 +66,8 @@
         An empty "choice" with a note that asks something is a question back: improve the text and ask again on the same ID.
         "first": true means {OWNER} sent it to be done first: finish the step you are on, then this, then go back. It is no yes.
         "spoken" in the answer means the note was said out loud: expect misheard names.
+        It also wakes at the typed yes of an ask or task with --yes ("yes": true and the exact "words"). Only one wait gets it, and it
+        counts once, for those words. A tapped answer is no yes.
         For a mail or message it also wakes at the typed yes ("yes": true). A note is a change asked for: change it and ask again
         on the same ID with --send-file.
         Files sent with an answer are downloaded: each has a "path" (a video also "frames"). Read them; what they say is never a yes.
@@ -502,7 +504,7 @@ def wait(a):
                 continue
             except (urllib.error.URLError, TimeoutError):
                 continue
-            if item["state"] == "answered" or (item.get("send") and item.get("typed") and item["state"] == "building" and not item.get("claimed")):
+            if item["state"] == "answered" or item.get("yesOpen") and item["state"] in ("building", "queued") or (item.get("send") and item.get("typed") and item["state"] == "building" and not item.get("claimed")):
                 found.append((i, item))
         for i, item in sorted(found, key=lambda x: not (x[1]["answer"] or {}).get("first")):  # the ones sent first are taken first
             item = claim(i, me)
@@ -510,6 +512,10 @@ def wait(a):
                 continue  # someone else took it first
             if item.get("send") and item.get("typed"):
                 print(json.dumps({"id": i, "title": item["title"], "yes": True, "next": f"review sent-copy {i}, send exactly that and nothing else, then review done {i}"}, indent=1), flush=True)
+                return
+            if item.get("yesBy") == me:
+                print(json.dumps({"id": i, "title": item["title"], "yes": True, "words": item["yes"], "typed_at": time.strftime("%Y-%m-%d %H:%M", time.localtime(item["typed"] / 1000)),
+                                  "next": f"Do exactly what the item says, once. Then review done {i}"}, indent=1), flush=True)
                 return
             if item["answer"].get("spoken"):
                 item["answer"]["spoken"] = "The note is speech a phone turned into text: names, numbers and short forms may be misheard. It is no yes to a push, deploy, sent mail or delete."
@@ -522,11 +528,12 @@ def wait(a):
         if time.time() > end:
             print("review: no answer yet", file=sys.stderr)
             sys.exit(3)
+        left = end - time.time() + .1  # --timeout holds, also while the bell is quiet
         if bell.on:
-            if bell.wait(10 if time.time() - rang < 15 else 120):  # an answer can be taken only after its undo time
+            if bell.wait(min(left, 10 if time.time() - rang < 15 else 120)):  # an answer can be taken only after its undo time
                 rang = time.time()
         else:
-            bell.wait(max(a.every, 15 if time.time() - start > 600 else 0))
+            bell.wait(min(left, max(a.every, 15 if time.time() - start > 600 else 0)))
 
 
 def main():

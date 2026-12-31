@@ -50,6 +50,10 @@ check("the answer is kept for the next run", "### Save usage" in setup(*base))
 check("no takes them out", "Save usage" not in setup(*base, "--save-usage", "no") and "Save usage" not in setup(*base))
 check("your own model setting stays", json.loads(settings.read_text())["model"] == "haiku")
 setup(*base, "--save-usage", "yes")
+rules.write_text("# Mine\nI like bin/review.\n\n" + rules.read_text().split("# Mine\n", 1)[1].replace("Task board (every session)", "Task board (old words)")); t = setup(*base)
+check("our block gets new words also when your own text names the board", "old words" not in t and t.count("## Task board") == 1 and t.startswith("# Mine\nI like bin/review.\n"), t[:300])
+rules.write_text("# Mine\nI use bin/review.\n"); check("without a block, your own words about the board are enough", setup(*base) == "# Mine\nI use bin/review.\n")
+rules.write_text("# Mine\n"); setup(*base)
 check("the uninstall leaves only your own text", setup("--uninstall").strip() == "# Mine")
 
 

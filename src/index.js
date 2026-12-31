@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, steady, checksPage, needsBadge, peekFragment, findList, findPage, replying, nudgeWords, reviewOf, learnedPage, versionPage } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, clockIn, steady, checksPage, needsBadge, peekFragment, findList, findPage, replying, nudgeWords, reviewOf, learnedPage, versionPage } from "./pages.js";
 import { parseReview, applied, wordsOf, ticketNote } from "./review.js";
 import { readSend, change, copyOf, markOf, filesOf, NOT_THIS_LINE } from "./send.js";
 import { wall as wallIn, fromWall as fromWallIn, age, dateWords, dayKey, dueAt, keepOff, stillGood, backFrom, morningOf, slot, nextMorning } from "./days.js";
@@ -101,7 +101,7 @@ function replyOf({ who, mine, since, away }, old) {
   return { who: name, mine, since: since === undefined ? (same ? old.since : now) : Number.isFinite(since) && since <= now ? since : now, ...(same && old.later && { later: old.later }), ...(away ? { away: { from: away.from, to: away.to } } : away === undefined && same && old.away ? { away: old.away } : {}) };
 }
 // What get() works out is never stored.
-const bare = ({ id, state, version, updated, files, back, due, full, sentAt, ...data }) => data;
+const bare = ({ id, state, version, updated, files, back, due, full, sentAt, nobody, ...data }) => data;
 // A plan for the short and the full page, cut to shape: every part there, and one way for each answer, left empty for an answer that only
 // leaves things as they are. Anything else is no plan.
 function planOf(p, options) {
@@ -231,7 +231,14 @@ export class Board extends DurableObject {
     if (!row) return null;
     const data = JSON.parse(row.data);
     const r = data.reply, home = r && backFrom(r.away, Date.now(), zone(this.env)), due = r && { off: home ? dateWords(morningOf(home, { zone: zone(this.env), hour: 12 }), zone(this.env)) : "", age: age(r.since, Date.now(), zone(this.env)), date: dateWords(r.since, zone(this.env)), back: r.later > Date.now() ? clock(r.later, this.env) : "" };
-    return { ...data, id, state: row.state, version: row.version, updated: row.updated, files: [...row.files], back: data.later > Date.now() ? clock(data.later, this.env) : "", ...(data.send && data.frozen && row.state === "done" && { sentAt: `Sent ${clock(data.finished ?? data.finishedBy ?? row.updated, this.env)}` }), ...(due && { due }), ...(data.plan && { full: this.fullPages() }) };
+    return { ...data, id, state: row.state, version: row.version, updated: row.updated, files: [...row.files], back: data.later > Date.now() ? clock(data.later, this.env) : "", ...(data.yesOpen && ["building", "queued"].includes(row.state) && Date.now() - data.typed >= this.lapse() && { nobody: this.nobody(data.typed) }), ...(data.send && data.frozen && row.state === "done" && { sentAt: `Sent ${clock(data.finished ?? data.finishedBy ?? row.updated, this.env)}` }), ...(due && { due }), ...(data.plan && { full: this.fullPages() }) };
+  }
+  // A typed yes that no session claimed or wrote about since ("yesOpen"): after a while the pages say so.
+  lapse() { return Number(this.env.YES_MS) || 3 * 60_000; } // shorter only in tests
+  nobody(typed) {
+    const t = clockIn(zone(this.env)), day = t.day(typed);
+    const chat = (this.sql.exec("SELECT max(at) AS at FROM alive").one().at ?? 0) > Date.now() - 7 * DAY; // an assistant was here lately
+    return { words: `You typed yes ${day === "today" ? "" : `${day} `}at ${t.short(typed)}. No session has picked it up yet.`, chat };
   }
   // Every open task, however old, and the finished ones that changed last.
   list(done = 300) {
@@ -263,13 +270,15 @@ export class Board extends DurableObject {
   // "cid" is the phone's own id for a message: a second try with the same one changes nothing.
   // "quote" is the id of the message this one replies to. "files" are ids of uploads; one that is not here saves nothing.
   // "first": to be done before other work. It also marks the open task it is about. "ahead" (a reply): messages answered before older ones.
-  say(who, text, about = null, { spoken = false, first = false, cid = "", quote = 0, files = [], learned = null, ahead = [] } = {}) {
+  say(who, text, about = null, { spoken = false, first = false, cid = "", quote = 0, files = [], learned = null, ahead = [], yes = [] } = {}) {
     if (who === "you" && about && !this.rows().has(about)) about = null;
     if (cid && this.sql.exec("SELECT 1 FROM sent WHERE cid = ?", cid).toArray().length) return;
     const missing = files.filter((f) => !this.upload(f));
     if (missing.length) return { missing };
+    let message;
     this.ctx.storage.transactionSync(() => {
       const { id } = this.sql.exec("INSERT INTO messages (who, text, about, at) VALUES (?, ?, ?, ?) RETURNING id", who, text, about, Date.now()).one();
+      message = id;
       if (spoken) this.sql.exec("INSERT INTO spoken (message) VALUES (?)", id);
       if (first) this.sql.exec("INSERT INTO firsts (message) VALUES (?)", id);
       for (const done of ahead) this.sql.exec("UPDATE firsts SET done = 1 WHERE message = ?", done);
@@ -279,9 +288,10 @@ export class Board extends DurableObject {
       files.forEach((f, n) => { this.sql.exec("INSERT INTO attached (message, upload, n) VALUES (?, ?, ?)", id, f, n); this.sql.exec("UPDATE uploads SET used = 1 WHERE id = ?", f); });
     });
     if (who === "agent") { this.busy = ""; this.sql.exec("UPDATE alive SET busy = '' WHERE busy != ''"); }
-    if (who === "you" && !spoken && text) this.typedYes(text);
+    const said = who === "you" && !spoken ? [...yes, ...(text ? this.typedYes(text) : [])] : [];
+    if (said.length) this.setMeta("said", JSON.stringify([...this.saidYes(), [message, said]].slice(-30)));
     if (who === "you" && first && about) this.mark(about, true);
-    this.ring("page", ...(who === "you" ? ["agent"] : []));
+    this.ring("page", ...(who === "you" ? ["agent"] : []), ...(said.length ? ["wait"] : []));
   }
   // "Goes first" on an open task, until the session changes it, it is done, or the person takes it off. The task keeps its place in time.
   mark(id, on) {
@@ -303,7 +313,7 @@ export class Board extends DurableObject {
   // and does the work; this takes the request off the list, so that nobody types it twice.
   typedYes(text) {
     const plain = (t) => t.toLowerCase().replace(/["'“”‘’*.!]/g, "").replace(/\s+/g, " ").trim();
-    this.markTyped((i) => !i.send && plain(i.yes) === plain(text)); // a mail takes its yes only where the mail is on the screen
+    return this.markTyped((i) => !i.send && plain(i.yes) === plain(text)); // a mail takes its yes only where the mail is on the screen
   }
   // "yes" typed in the box of a card. It counts for the words that card showed and for nothing else: if they changed since, nothing happens.
   // The assistant gets it with those words.
@@ -312,16 +322,28 @@ export class Board extends DurableObject {
     const i = this.get(id);
     if (i && seen !== null && Number(seen) !== i.version) return "changed";
     if (!/^\s*yes[.!]?\s*$/i.test(word) || !i || i.send || !needsYes(i) || i.yes !== words) return false;
-    this.markTyped((o) => o.id === id);
-    this.say("you", `Yes: ${words}`, id);
+    this.say("you", `Yes: ${words}`, id, { yes: this.markTyped((o) => o.id === id) });
     return true;
   }
+  saidYes() { return JSON.parse(this.meta("said", "[]")); }
+  // An assistant from before a yes was claimed acts on the message it reads. While one is at work no session is woken for a yes.
+  oldAgent() { return (this.oldAt ??= Number(this.meta("old_agent", 0))); }
+  claimsNow() { return Date.now() - this.oldAgent() > 7 * DAY; }
+  heard(machine, claims) {
+    if (!machine) return;
+    const old = this.oldAgent();
+    if (claims ? old : Date.now() - old > HOUR) this.setMeta("old_agent", (this.oldAt = claims ? 0 : Date.now()));
+  }
   markTyped(which) {
-    for (const i of this.list(0).filter((i) => needsYes(i) && which(i))) {
+    const marked = this.list(0).filter((i) => needsYes(i) && which(i)), open = this.claimsNow();
+    for (const i of marked) {
       const { id, state } = i, data = bare(i);
       if (reviewOf(i)) data.frozen = { ...this.reviewOut(id), typed: Date.now() }; // what was on the screen, whatever is sent later
-      this.save(id, state === "review" ? "building" : state, { ...data, typed: Date.now(), asked: Date.now(), ...(state === "building" ? {} : { begun: Date.now() }) });
+      delete data.yesBy;
+      this.save(id, state === "review" ? "building" : state, { ...data, typed: Date.now(), yesOpen: open, asked: Date.now(), ...(state === "building" ? {} : { begun: Date.now() }) });
     }
+    if (marked.length) this.plan(); // the alarm that says nobody came
+    return marked.map(({ id, title }) => ({ id, title }));
   }
   // The typed yes on a mail or message. It counts for the version and the very words that were on the screen.
   async yesSend(id, version, hash) {
@@ -332,8 +354,9 @@ export class Board extends DurableObject {
     if (filesOf(copy).some((f) => !this.fileInfo(mailBox(id), f.sha))) return "missing";
     const data = bare(i), now = Date.now();
     delete data.claimed; delete data.taker; delete data.sendBefore; delete data.later;
-    this.save(id, "building", { ...data, frozen: { ...copy, typed: now }, typed: now, begun: now, asked: now });
-    this.say("you", `Yes: ${i.yes}`, id);
+    this.save(id, "building", { ...data, frozen: { ...copy, typed: now }, typed: now, yesOpen: this.claimsNow(), begun: now, asked: now });
+    this.say("you", `Yes: ${i.yes}`, id, { yes: [{ id, title: i.title }] });
+    this.plan();
     return true;
   }
   // A change by hand, { block, text } or { field, text }, or "undo": the last one by hand, then what the session changed. Returns why not, or "".
@@ -496,9 +519,10 @@ export class Board extends DurableObject {
     const rows = this.sql.exec(`SELECT ${cols} FROM messages WHERE id > ? AND who = 'you' ORDER BY id LIMIT 20`, after).toArray();
     // One sent first is not held back behind a long queue. "beyond": there are older ones that are not in this answer.
     if (first && rows.length === 20) rows.push(...this.sql.exec(`SELECT ${cols}, 1 AS beyond FROM messages WHERE id IN (SELECT message FROM firsts WHERE done = 0 AND message > ?) ORDER BY id LIMIT 20`, rows[19].id).toArray());
+    const said = new Map(rows.length ? this.saidYes() : []); // which tasks a message typed the yes of
     const messages = rows
       .map((m) => ({ ...m, q: this.quoteOf(m.id), files: this.filesOf(m.id) }))
-      .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, ...(m.first === 1 && { first: true }), ...(m.beyond && { beyond: true }), files: m.files, quote: m.q && { who: m.q.who, text: m.q.text.slice(0, 6000), spoken: m.q.spoken === 1, files: m.q.files }, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
+      .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, ...(m.first === 1 && { first: true }), ...(m.beyond && { beyond: true }), ...(said.has(m.id) && { yes: said.get(m.id) }), files: m.files, quote: m.q && { who: m.q.who, text: m.q.text.slice(0, 6000), spoken: m.q.spoken === 1, files: m.q.files }, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
     const taps = learn ? this.taps() : [], press = update ? this.pressed() : null; // in the same answer, so neither costs a request of its own
     return taps.length || press ? { messages, taps, ...(press && { update: press }) } : messages;
   }
@@ -656,6 +680,7 @@ export class Board extends DurableObject {
     let next = Number(this.meta("replies_next", 0));
     if (!stillGood(next, Date.now(), cal)) { next = ready.length ? slot(Math.max(Math.min(...ready), Date.now()), cal, this.meta("replies_day")) : 0; this.setMeta("replies_next", next); }
     if (next) times.push(next);
+    for (const i of this.list(0)) if (i.yesOpen && i.typed + this.lapse() > Date.now()) times.push(i.typed + this.lapse());
     if (times.length) await this.ctx.storage.setAlarm(Math.max(Math.min(...times), Date.now() + 200));
     else await this.ctx.storage.deleteAlarm();
   }
@@ -670,7 +695,10 @@ export class Board extends DurableObject {
     const cal = this.cal(), nudge = stillGood(Number(this.meta("replies_next", 0)), now, cal) && this.overdue(now, cal).length > 0;
     if (Number(this.meta("replies_next", 0)) <= now) this.setMeta("replies_next", 0);
     if (nudge) { this.setMeta("replies_day", dayKey(now, cal.zone)); this.setMeta("replies_at", now); }
-    if (back.length || due.length || nudge) this.ring("page");
+    // Open pages hear that nobody came for a yes.
+    const lapsed = this.list(0).some((i) => i.nobody && i.typed + this.lapse() > Number(this.meta("lapsed", 0)));
+    if (lapsed) this.setMeta("lapsed", now);
+    if (back.length || due.length || nudge || lapsed) this.ring("page");
     await this.plan();
     const origin = this.sql.exec("SELECT data FROM pushlog WHERE kind = 'origin'").toArray()[0];
     if ((due.length || back.length || nudge) && origin) await notify(this.env, this, JSON.parse(origin.data));
@@ -722,7 +750,8 @@ export class Board extends DurableObject {
     data.shots = (Array.isArray(input.shots) ? input.shots : old?.shots ?? []).slice(0, 12)
       .filter((s) => FILE.test(s?.file ?? "") && ["now", "proposed"].includes(s.kind)).map((s) => ({ file: s.file, kind: s.kind, wide: s.wide === true }));
     // The exact words that have to be typed in Chat before this goes on (a release, a mail, a delete). "typed" is when they were.
-    data.yes = input.state === "done" ? "" : String(input.yes ?? old?.yes ?? "").trim().slice(0, 80);
+    const used = input.state === "review" && old?.typed && !old.send && input.yes === undefined; // asked again: the yes it had is gone with its words
+    data.yes = input.state === "done" || used ? "" : String(input.yes ?? old?.yes ?? "").trim().slice(0, 80);
     if (data.yes) data.yesAt = input.yes === undefined ? old.yesAt : Date.now();
     if (data.yes && old?.typed && input.yes === undefined) data.typed = old.typed;
     const state = input.state ?? old?.state ?? "review";
@@ -797,7 +826,7 @@ export class Board extends DurableObject {
     const old = this.get(id), { who, mine, since, away, title, summary, project, session } = input;
     if (old?.state === "review") return { error: "this is a question that waits for an answer", status: 409 };
     if (old && old.state !== "done") {
-      const data = bare(old); delete data.was; delete data.first;
+      const data = bare(old); delete data.was; delete data.first; delete data.yesOpen;
       return { item: this.save(id, old.state, { ...data, reply: replyOf(input, old.reply) }, old.updated) };
     }
     if (!String(title ?? "").trim()) return { error: "a new task needs a title", status: 400 };
@@ -892,7 +921,9 @@ export class Board extends DurableObject {
   claim(id, by) {
     const old = this.get(id);
     // The typed yes on a mail is taken once, like an answer, so that it is sent once.
-    if (old?.send && old.frozen && old.state === "building") return old.claimed && old.claimed !== by ? null : old.claimed ? old : this.save(id, "building", { ...bare(old), claimed: by });
+    if (old?.send && old.frozen && old.state === "building") return old.claimed && old.claimed !== by ? null : old.claimed ? old : this.save(id, "building", { ...bare(old), claimed: by, yesOpen: false });
+    // So is any other typed yes. A change by a session drops "yesOpen" and "yesBy": from then on there is nothing to take.
+    if (old?.typed && !old.send && (old.yesOpen || old.yesBy === by) && ["building", "queued"].includes(old.state)) return old.yesBy === by ? old : this.save(id, "building", { ...bare(old), yesBy: by, yesOpen: false });
     if (!old?.answer) return null;
     if (old.state === "building" && old.claimed === by) return old;
     if (old.state !== "answered" || Date.now() - old.answer.at < UNDO_MS) return null;
@@ -910,7 +941,7 @@ export class Board extends DurableObject {
   takeSend(id, by) {
     const i = this.get(id);
     if (i.taker && i.taker !== by) return { taker: i.taker };
-    if (!i.taker) this.save(id, i.state, { ...bare(i), taker: by }, i.updated);
+    if (!i.taker) this.save(id, i.state, { ...bare(i), taker: by, yesOpen: false }, i.updated);
     return { copy: i.frozen };
   }
   dropMailFiles(id, keep = []) {
@@ -1210,7 +1241,7 @@ async function api(request, env, ctx, board, parts) {
   if (parts[1] === "messages" && request.method === "GET") {
     // Presses on the Checks page come in the same answer as the messages, so they cost no request of their own.
     const machine = MACHINE.exec(query.get("machine") ?? "")?.[0];
-    const [got, orders] = await board.many([["inbox", Number(query.get("after")) || 0, machine, query.get("learn") === "1", query.get("update") === "1", query.get("first") === "1"], ["takeOrders", query.get("checks") === "1" ? machine : ""]]);
+    const [got, orders] = await board.many([["inbox", Number(query.get("after")) || 0, machine, query.get("learn") === "1", query.get("update") === "1", query.get("first") === "1"], ["takeOrders", query.get("checks") === "1" ? machine : ""], ["heard", machine, query.get("yes") === "1"]]);
     return json(orders.length ? { ...(Array.isArray(got) ? { messages: got, taps: [] } : got), orders } : got);
   }
   if (parts[1] === "version" && parts.length === 2) {

@@ -125,7 +125,7 @@ code{font:14px ui-monospace,Menlo,monospace;background:var(--soft);padding:1px 5
 h2{font-family:inherit;font-weight:650;font-size:17px;line-height:1.3;margin:28px 0 4px}
 .status.wait{white-space:normal}.replied{display:grid;gap:10px;margin:14px 0 20px}
 /* The state line of an open task, with "Do this first" at its end. */
-.sline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}.sline p{display:flex;margin:0;min-width:0}.sline form{flex:none;margin:-10px 0 -10px auto}.sline button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;color:var(--go);font:600 15px system-ui;cursor:pointer}.sline .i{width:18px;height:18px}
+p.untaken{margin:0 0 12px;color:var(--warn);font-weight:600}.sline p.untaken{display:block;margin:0}.sline:has(.untaken){flex-wrap:wrap}.sline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}.sline p{display:flex;margin:0;min-width:0}.sline form{flex:none;margin:-10px 0 -10px auto}.sline button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;color:var(--go);font:600 15px system-ui;cursor:pointer}.sline .i{width:18px;height:18px}
 .i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ans{display:flex;gap:6px;font-size:16px;font-weight:600;line-height:1.35}.ans .i{color:var(--go)}.ans>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .status{display:inline-flex;align-items:center;gap:6px;font-size:15px;color:var(--muted);white-space:nowrap}.status .i{width:19px;height:19px}.status.building,.status.review,.status.answered{color:var(--go);font-weight:600}
@@ -232,7 +232,7 @@ html.peeking{overflow:hidden}.scrim{position:fixed;inset:0;z-index:10;background
 .card,.learn a,.machines li>*{display:flex;align-items:center;gap:12px;min-height:48px;margin:0 -10px;padding:0 10px;border-radius:var(--r-s);font-size:16px;text-decoration:none}
 a.card:active,.learn a:active,.machines li>a:active{background:var(--soft)}@media(hover:hover){a.card:hover,.learn a:hover,.machines li>a:hover{background:var(--soft)}}
 .card>.i,.learn .i,.machines li .i{flex:none;width:18px;height:18px;color:var(--muted)}.lane:is(.ask,.working) .card>.i,.machines .busy .i{color:var(--go)}.card.goes>.i,.card small.gf{color:var(--go)}.card small.gf{font-weight:600}
-.calm .t{flex:1;min-width:0}.calm .t>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.card strong{font-weight:400}.card small,.machines li span span{font-size:13px;color:var(--muted)}
+.calm .t{flex:1;min-width:0}.calm .t>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.card strong{font-weight:400}.card small,.machines li span span{font-size:13px;color:var(--muted)}.calm .t>small.untaken,.tile small.untaken,.asked .w span.untaken{white-space:normal;color:var(--warn)}
 .lane.ask .card{align-items:flex-start;padding-block:13px}.lane.ask .card strong{font-weight:650;line-height:21px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.lane.ask .card>.i{margin-top:1.5px}.lane.ask .card :is(.tag,time){line-height:21px}
 .card .tag{flex:none;min-width:22px;text-align:right;font-size:12px;font-weight:600;color:var(--muted)}.card .who{max-width:96px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:400}.card time{flex:none;min-width:46px;text-align:right;font-size:13px;color:var(--muted);white-space:nowrap}
 .older{border:0}.older summary{justify-content:flex-start;gap:8px}.older summary::after,.older[open]>summary::after{content:"";width:6px;height:6px;margin-top:-4px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.older[open]>summary::after{margin-top:2px;transform:rotate(225deg)}.calm .older summary{min-height:48px;padding-left:28.5px;font-size:14px;color:var(--muted)}
@@ -467,6 +467,9 @@ const host = (url) => { try { return new URL(url).hostname; } catch { return "";
 const trackerOf = (url) => (host(url).endsWith(".atlassian.net") ? "jira" : host(url) === "linear.app" ? "linear" : "ticket");
 // Where an item stands, as an icon and one word.
 const STATUS = { review: ["ask", "Needs you"], answered: ["sent", "Sent"], building: ["working", "Working"], queued: ["next", "Up next"], done: ["done", "Done"] };
+// A typed yes nobody came for takes the place of the look of running work.
+const untaken = (i) => `<p class="untaken">${esc(i.nobody.words)}${!i.nobody.chat ? " Tell the session yourself." : ""}</p>`;
+const state = (i) => (i.nobody ? untaken(i) : `<p>${status(i)}</p>`);
 const status = (i) => `<span class="status ${i.state}">${icon(STATUS[i.state][0])}${i.state === "queued" && i.wait ? (i.wait === "hold" ? "On hold" : `Waits for ${esc(i.wait)}`) : STATUS[i.state][1]}</span>`;
 
 // Open tasks with somebody still to reply, the longest first. "due" is what the board works out about that reply.
@@ -582,10 +585,11 @@ function sort(all, running_, midnight, grouped = true) {
 const MARKS = { review: ["ask", "Needs you"], answered: ["sent", "Sent"], building: ["working", "Started"], queued: ["next", "Next"], done: ["done", "Done"] };
 const card = (i, { word, why = "", reply = false, mark: own } = {}) => {
   const first = goes(i) > 0;
-  const words = `<span class="t"><strong>${esc(i.title || i.id)}</strong>${first ? '<small class="gf">Goes first</small>' : why && `<small>${esc(why)}</small>`}</span>`;
+  const words = `<span class="t"><strong>${esc(i.title || i.id)}</strong>${i.nobody ? `<small class="untaken">${esc(i.nobody.words)}</small>` : first ? '<small class="gf">Goes first</small>' : why && `<small>${esc(why)}</small>`}</span>`;
   // The name stands where the project's letters are, and the days where the time is.
   if (reply) return `<a class="card${first ? " goes" : ""}" href="/t/${i.id}">${icon(first ? "first" : i.reply.mine ? "owe" : "await")}<span class="sr">${esc(whom(i))}: </span>${words}<span class="tag who" aria-hidden="true">${esc(i.reply.who)}</span><time>${i.due.age}</time></a>`;
-  const state = i.back ? "queued" : i.state, [mark, name] = MARKS[state] ?? MARKS.queued;
+  if (i.nobody) own = ASKED.answered[0], word = ASKED.answered[1];
+  const state = i.nobody ? "answered" : i.back ? "queued" : i.state, [mark, name] = MARKS[state] ?? MARKS.queued;
   return `<a class="card ${state}${first ? " goes" : ""}" href="${esc(i.href ?? `/t/${i.id}`)}">${icon(first ? "first" : own ?? mark)}<span class="sr">${word ?? name}: </span>${words}<span class="tag">${i.project ? `<span aria-hidden="true">${esc(initials(i.project))}</span><span class="sr">${esc(i.project)}</span>` : ""}</span>${time(state === "done" ? doneAt(i) : i.updated) || "<time></time>"}</a>`;
 };
 const why = (i) => (i.due?.back ? `Back ${i.due.back}` : i.back ? `Back ${i.back}` : i.wait === "hold" ? "On hold" : i.wait ? `Waits for ${i.wait}` : "");
@@ -597,10 +601,11 @@ const ASKED = { answered: ["todo", "Not picked up"], building: ["run", "Started"
 const viewBar = (view, only, filter) => `<div class="vbar"><div class="vsw" role="group" aria-label="View">${[["columns", "Columns", "columns"], ["list", "List", "lines"]].map(([v, name, mark]) => `<a href="/all?${esc(new URLSearchParams({ view: v, ...(only && { project: only }) }))}" aria-label="${name}"${v === view ? ' aria-current="true"' : ""}>${icon(mark)}</a>`).join("")}</div>${filter}</div>`;
 // A card in a column: the project, the title, and what else there is to know about it.
 const tile = (i, { word, why = "", reply = false, review = null } = {}) => {
-  const state = review ? "review" : i.back ? "queued" : i.state, first = goes(i) > 0;
+  const state = review ? "review" : i.nobody ? "answered" : i.back ? "queued" : i.state, first = goes(i) > 0;
   const more = review ? `<small>${source("github")}${review.ticket ? source(trackerOf(review.ticket.url)) : ""}${esc([review.ticket?.text ?? review.pr.text, review.by, review.age].filter(Boolean).join(" · "))}</small>`
     : reply ? `<small>${icon(i.reply.mine ? "owe" : "await")}${esc(whom(i))}, ${i.due.age}${why && `. ${esc(why)}`}</small>` : why && `<small>${esc(why)}</small>`;
-  return `<a class="card ${state}${review ? " pr" : ""}${first ? " goes" : ""}" href="${esc(i.href ?? `/t/${i.id}`)}"><span class="sr">${word ?? (MARKS[state] ?? MARKS.queued)[1]}: </span>${project(i.project)}<strong>${esc(i.title || i.id)}</strong>${first ? '<small class="gf">Goes first</small>' : ""}${i.answer && state !== "review" ? `<span class="ans">${icon("tick")}<span>${esc(said(i.answer))}</span></span>` : ""}${more}</a>`;
+  if (i.nobody) [word, why] = [ASKED.answered[1], ""];
+  return `<a class="card ${state}${review ? " pr" : ""}${first ? " goes" : ""}" href="${esc(i.href ?? `/t/${i.id}`)}"><span class="sr">${word ?? (MARKS[state] ?? MARKS.queued)[1]}: </span>${project(i.project)}<strong>${esc(i.title || i.id)}</strong>${first ? '<small class="gf">Goes first</small>' : ""}${i.answer && state !== "review" ? `<span class="ans">${icon("tick")}<span>${esc(said(i.answer))}</span></span>` : ""}${i.nobody ? `<small class="untaken">${esc(i.nobody.words)}</small>` : more}</a>`;
 };
 // Side by side: one column at a time under tabs on a narrow screen, all four on a wide one. The groups are the list's own (sort).
 function columns(l, midnight, off, last, reason, button) {
@@ -669,7 +674,7 @@ export const steady = (m, answering = false, here = true) => ({ ...m, assistant:
 // (docked). Only to look at.
 function sessionRows(machines, items, docked) {
   if (!machines.length) return "";
-  const task = (name) => items.find((i) => i.state === "building" && i.session === name)?.title;
+  const task = (name) => items.find((i) => i.state === "building" && !i.nobody && i.session === name)?.title;
   const line = (mark, body, href, busy) => `<li${busy ? ' class="busy"' : ""}>${href ? `<a href="${href}">` : "<div>"}${icon(mark)}<span class="t">${body}</span>${href ? "</a>" : "</div>"}</li>`;
   const row = (s, m) => {
     const state = !m.online ? "" : s.busy ? "Busy" : s.waiting ? "Waiting" : "Idle", facts = [state, s.account].filter(Boolean).join(", "), busy = m.online && s.busy;
@@ -688,11 +693,11 @@ export function peekFragment(i, evening = true, mail = null) {
   const asking = i.state === "review", deciding = asking || needsYes(i), awaited = replying([i]).length > 0;
   const foot = needsYes(i) ? (reviewOf(i) ? `<p class="words">${esc(i.yes)}</p><a class="opt" href="/t/${i.id}">Open</a>` : `<section class="yes" aria-label="Waiting for your typed yes"><p class="words">${esc(i.yes)}</p>${yesBox(i, "", { version: i.version, from: "sheet" })}</section>`) : asking || awaited ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
   return `<div class="pk-head">${project(i.project, asking ? " asks" : "") || "<span></span>"}<a href="/t/${i.id}">Open</a></div>
-<div class="pk-body"><h2 id="pk-title">${esc(i.title || i.id)}</h2>${i.answer ? answerCard(i) : ""}${awaited ? replyLine(i) : i.answer || asking ? "" : `<p>${status(i)}</p>`}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${pictures(i, asking)}${deciding ? factsBox(i.facts) : ""}${needsYes(i) || !asking ? "" : i.back ? `<p class="muted">This comes back ${esc(i.back)}.</p>` : answerForm(i, { arrived: true, long: false }) + laterFold(i, evening)}${awaited ? replyForm(i) : ""}</div>${foot && `\n<div class="pk-foot">${foot}</div>`}`;
+<div class="pk-body"><h2 id="pk-title">${esc(i.title || i.id)}</h2>${i.answer ? answerCard(i) : ""}${awaited ? replyLine(i) : i.answer || asking ? "" : state(i)}${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ""}${pictures(i, asking)}${deciding ? factsBox(i.facts) : ""}${needsYes(i) || !asking ? "" : i.back ? `<p class="muted">This comes back ${esc(i.back)}.</p>` : answerForm(i, { arrived: true, long: false }) + laterFold(i, evening)}${awaited ? replyForm(i) : ""}</div>${foot && `\n<div class="pk-foot">${foot}</div>`}`;
 }
 // Find a task: the same rows in the box over a page and on the page without scripts. Each word is coloured where it stands.
 const marked = (text, words) => pieces(text, words).map(([t, hit]) => (hit ? `<mark>${esc(t)}</mark>` : esc(t))).join("");
-const stateWords = (i) => (needsYes(i) ? "Needs you" : i.state === "done" ? `Done ${ago(i.finished ?? i.finishedBy ?? i.updated)}` : why(i) || STATUS[i.state][1]);
+const stateWords = (i) => (needsYes(i) ? "Needs you" : i.state === "done" ? `Done ${ago(i.finished ?? i.finishedBy ?? i.updated)}` : i.nobody ? ASKED.answered[1] : why(i) || STATUS[i.state][1]);
 // A line of the text, only when a word shows in neither the title nor the project.
 function around(i, words) {
   const shown = folded(`${i.title || i.id}\n${i.project}`), missing = words.filter((w) => !shown.includes(w));
@@ -788,7 +793,7 @@ const isOff = (machines) => machines.length > 0 && !machines.some((m) => m.onlin
 // What is running now: the busy sessions, each with its newest task. A task can say Working long after its session stopped, so the
 // tasks alone are only used on a board that gets no sessions list.
 function running(items, machines) {
-  const tasks = items.filter((i) => i.state === "building" && !needsYes(i)).sort((a, b) => b.updated - a.updated);
+  const tasks = items.filter((i) => i.state === "building" && !needsYes(i) && !i.nobody).sort((a, b) => b.updated - a.updated);
   const row = (t, s) => ({ task: t, project: t?.project || s?.project || "", title: t?.title || s?.name || t?.id, note: t ? t.summary : "No task on the board yet", at: t?.updated ?? 0, since: t ? t.begun ?? t.updated : s.started, fresh: t ? t.begun ?? 0 : s.started,
     href: t ? `/t/${t.id}` : s.chat ? `https://claude.ai/code/${s.chat}` : "/all" });
   if (!machines.length) return tasks.filter((t, n) => Date.now() - t.updated < 86400_000 && tasks.findIndex((o) => o.session === t.session) === n).map((t) => row(t));
@@ -847,7 +852,7 @@ export function usageLine(machines, short = false) {
   return `<a class="left-line" href="/usage"><span class="sr">Claude usage left</span>${list.map((u) => `<span>${short && list.length < 2 ? "" : `${esc(u.name)} `}${u.limits.map((l) => `<i>${l.kind === "session" ? "5h" : "wk"} <b${l.left <= 20 ? ' class="low"' : ""}>${l.left}%</b></i>`).join(" ")}</span>`).join("")}${Date.now() - at > 3600_000 ? `<span>${ago(at)}</span>` : ""}</a>`;
 }
 // A time in words on the person's own clock: the day, the time, and the time with its zone's name.
-function clockIn(zone) {
+export function clockIn(zone) {
   const f = (o, l = "en-US") => new Intl.DateTimeFormat(l, { timeZone: zone, ...o }), date = (t) => f({ dateStyle: "short" }).format(t);
   const day = (at) => (date(at) === date(Date.now()) ? "today" : date(at) === date(Date.now() + 86400_000) ? "tomorrow" : date(at) === date(Date.now() - 86400_000) ? "yesterday" : f({ weekday: "short", day: "numeric", month: "short" }).format(at));
   const short = (at) => f({ hour: "numeric", minute: "2-digit" }).format(at);
@@ -949,7 +954,7 @@ export function checksPage(machines, zone, vapid, tasks, items = [], version = "
 }
 // What the person asked for, the newest three. On a small screen the last rows go after everything else.
 function askedTile({ asked, note, items, machines }) {
-  const rows = asked.slice(0, 3).map((i, n) => `<a class="r ${i.state}" href="/t/${i.id}" data-row${drop(n && 26 - n)}>${icon(ASKED[i.state][0])}<span class="sr">${ASKED[i.state][1]}: </span><span class="w"><strong>${esc(i.title || i.id)}</strong><span>${esc(askedLine(i, items, machines))}</span></span>${time(i.state === "done" ? doneAt(i) : i.updated)}</a>`).join("");
+  const rows = asked.slice(0, 3).map((i, n) => `<a class="r ${i.nobody ? "answered" : i.state}" href="/t/${i.id}" data-row${drop(n && 26 - n)}>${icon(ASKED[i.nobody ? "answered" : i.state][0])}<span class="sr">${ASKED[i.nobody ? "answered" : i.state][1]}: </span><span class="w"><strong>${esc(i.title || i.id)}</strong><span${i.nobody ? ' class="untaken"' : ""}>${esc(askedLine(i, items, machines))}</span></span>${time(i.state === "done" ? doneAt(i) : i.updated)}</a>`).join("");
   return `<div class="tile asked"><div class="head"><h2>You asked for</h2><a class="more-of" href="/all#asked">All</a></div>${note ? `<p>Laptop offline. ${note}</p>` : ""}${rows}</div>`;
 }
 // The three ways to look at it. The tiles come first; the others are a swipe or a dot away.
@@ -1086,7 +1091,7 @@ function reviewPage(i, r, { home, arrived, evening, open, all, midnight, sent, v
 // ---- a mail or message that waits for a typed yes (send.js) ----
 // Only the message, white also in the dark, and one line at the bottom. The same on its own page and in the sheet over the list.
 const sizeOf = (n) => (n < 1000 ? `${n} B` : n < 999_500 ? `${Math.round(n / 1000)} KB` : `${(n / 1e6).toFixed(1)} MB`);
-const mailState = (i) => i.sentAt ?? (i.frozen ? (i.state === "done" ? "Sent" : "Sending") : i.state === "done" ? "Not sent" : "Not sent yet");
+const mailState = (i) => i.sentAt ?? (i.nobody ? ASKED.answered[1] : i.frozen ? (i.state === "done" ? "Sent" : "Sending") : i.state === "done" ? "Not sent" : "Not sent yet");
 const WHAT_WENT = (list) => `<p class="mw">Taken out, so it will not be sent: ${esc(list.join(", "))}.</p>`;
 function mailView(i, at, { note = "", error = "", past = "", from = "", evening = true } = {}) {
   const live = i.state === "review" && !i.frozen, message = i.frozen ?? changed(i.send, i.edits);
@@ -1126,7 +1131,7 @@ function mailView(i, at, { note = "", error = "", past = "", from = "", evening 
 <div class="own"><details class="mplus"><summary aria-label="Why it goes out, details, don't send">+</summary><div class="pop">${details}${more ? `<details><summary>Details</summary><div class="body">${more}</div></details>` : ""}<button class="opt mic" type="button" hidden>${icon("mic")}<span>Say it</span><b></b></button>${options}</div></details>
 <textarea name="note" rows="1" maxlength="5000" required aria-label="yes, or what to change" placeholder="yes, or a change" autocapitalize="none">${esc(note)}</textarea><button class="toss" type="button">Throw away</button><button class="send">Send</button></div></form>
 <div class="medit" hidden></div></div>`;
-  return `<div class="mail ${message.kind}" data-id="${i.id}" data-version="${i.version}">${said}${banner}${warn}${live ? "" : error ? `<p class="mw" role="alert">${esc(error)}</p>` : ""}${head}${frame}${files}${bar}</div>`;
+  return `<div class="mail ${message.kind}" data-id="${i.id}" data-version="${i.version}">${said}${banner}${warn}${live ? "" : error ? `<p class="mw" role="alert">${esc(error)}</p>` : ""}${i.nobody ? untaken(i) : ""}${head}${frame}${files}${bar}</div>`;
 }
 function mailPage(i, at, { home, open, all, sent, vapid, machines, error, note, past, from, evening }) {
   const top = `<div class="mtop from" data-id="${i.id}">${home ? "<span></span>" : `<a class="back" href="${needsYes(i) || i.state === "review" ? "/all" : "/"}" aria-label="Back">${icon("back")}</a>`}<span class="mst">${esc(mailState(i))}</span></div>`;
@@ -1146,9 +1151,9 @@ export function itemPage(i, { mail = null, place = null, home = false, arrived =
   const later = !asking ? "" : i.back ? `<form class="later" method="post" action="/t/${i.id}/later"><p>This comes back ${esc(i.back)}.</p><button class="opt" name="in" value="now">Bring it back now</button></form>`
     : laterFold(i, evening);
   // "Do this first" at the end of the state line, for any open task that is not a question.
-  const ahead = asking || i.state === "done" ? "" : `<form method="post" action="/t/${i.id}/first"><button name="do" value="${i.first ? "off" : "on"}" aria-pressed="${Boolean(i.first)}">${icon("first")}${i.first ? "Goes first" : "Do this first"}</button></form>`;
+  const ahead = asking || i.state === "done" || (i.nobody && !i.nobody.chat) ? "" : `<form method="post" action="/t/${i.id}/first"><button name="do" value="${i.first ? "off" : "on"}" aria-pressed="${Boolean(i.first)}">${icon("first")}${i.first ? "Goes first" : "Do this first"}</button></form>`;
   const line = (words) => (ahead ? `<div class="sline">${words}${ahead}</div>` : words);
-  const answered = i.answer ? answerCard(i) : asking || awaited ? "" : line(`<p>${status(i)}</p>`);
+  const answered = i.answer && !i.nobody ? answerCard(i) : asking || awaited ? "" : line(state(i));
   const talk = asking ? "" : chatBox(i.state === "done" ? "Say something" : "Add something", i.id);
   const next = !asking && open.length ? `<a class="opt nextq" href="/">Next question</a>` : "";
   // Only fills the box in Chat: nothing is sent until the person presses Send.
@@ -1169,7 +1174,7 @@ export function itemPage(i, { mail = null, place = null, home = false, arrived =
   const summary = i.summary ? `<p class="sum${planned ? " pl-s" : ""}">${esc(i.summary)}</p>` : "";
   if (r) return reviewPage(i, r, { home, arrived, evening, open, all, midnight, sent, vapid, machines, error, note, near, from, past, place: place ?? { at: Math.max(0, here) + 1, of: Math.max(1, lane.length) } });
   return page(i.title || i.id, `${home ? nav("", vapid, false, machines) : nav(back(asking ? "/all" : "/"), vapid)}${toast(sent)}
-${top}<h1>${esc(i.title || i.id)}</h1>${i.answer ? answered + (awaited ? "" : line("")) : ""}${awaited ? line(replyLine(i)) : ""}${planned ? `<div class="pt pl-f">${planWords(i.plan)}</div>` : ""}${summary}${shots}${deciding ? factsBox(i.facts) : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${awaited ? replyForm(i) : ""}${again}${talk}${next}${form}
+${top}<h1>${esc(i.title || i.id)}</h1>${i.answer ? (i.nobody ? answerCard(i) + answered : answered + (awaited ? "" : line(""))) : ""}${awaited ? line(replyLine(i)) : ""}${planned ? `<div class="pt pl-f">${planWords(i.plan)}</div>` : ""}${summary}${shots}${deciding ? factsBox(i.facts) : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${i.answer ? "" : answered}${needsYes(i) ? yesCard(i, { title: false }) : ""}${awaited ? replyForm(i) : ""}${again}${talk}${next}${form}
 <div class="folds">${about}${later}${skip ? `<nav>${skip}</nav>` : ""}</div>`, { count: open.length, tab: { here: home ? "/" : "/all", needs: needsCount(all), inside: !home } });
 }
 

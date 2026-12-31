@@ -196,7 +196,7 @@ from a session is the id of a task on your board. A check the laptop runs itself
 
 - Sessions post with one key and you answer with another. The command sessions use has no way to answer for you.
 - An answer waits 8 seconds before a session sees it, so a wrong tap can be undone.
-- Claude is told that pushes, deploys, sent mail and deletes need your typed yes.
+- Claude is told that pushes, deploys, sent mail and deletes need your typed yes, and to ask for it with the small box (`--yes`).
 - Never put secrets or customer data on the board. The command blocks common key formats, and nothing catches everything.
 
 ## Do this first
@@ -230,6 +230,7 @@ from a session is the id of a task on your board. A check the laptop runs itself
 - What waits for your typed yes shows its exact words with a small box, on the home page, on the task and in Chat. Type "yes" there and
   tap Send. It counts for those words only. In Chat, See task opens the task with the same box, and a yes typed there counts
   only while the task is as you see it. Sessions set it with `review ask --yes "words"` or `review task --yes "words"`.
+- The session that waits with `review wait` gets your yes once. If nobody has taken it after 3 minutes, the task and its row say so.
 - No mic button? That browser has no speech recognition. The mic on your keyboard works everywhere.
 
 ## Mails and messages
