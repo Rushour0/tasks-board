@@ -69,6 +69,7 @@ check("with a task written it goes through", not sent_back(user("do it"), send, 
 check("asking for a command's help hands nothing on", not sent_back(user("do it"), used("Bash", command="/x/new-session --help")))
 check("asking for news needs no new task", not sent_back(user("[Asking for updates. This is no message from Sam.]"), send))
 check("nor does passing on a typed yes", not sent_back(user('[About the board item "x" (id a)]\nYes: Put it live'), send))
+check("nor does an answer tapped on the board, which has its task", not sent_back(user("[An answer tapped on the board. Sam did not type this.]\nItem \"x\" (id a)"), send))
 check("only this turn counts", not sent_back(user("do it"), send, user("thanks")))
 check("never twice", not sent_back(user("do it"), send, stop_hook_active=True))
 check("nonsense lets the reply through", hook("passed-on.py", "{") == "")

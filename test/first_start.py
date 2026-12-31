@@ -114,6 +114,8 @@ try:
         small.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}])
         s = small.new_page(); s.goto(BASE + "/chat"); s.wait_for_timeout(400)
         check("on a small phone the buttons fit, each a finger high", s.evaluate("document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.taps button')].every(e => e.getBoundingClientRect().height >= 44)"))
+        s.wait_for_timeout(1500)
+        check("320: no note lies over an answer", s.locator(".note").count() == 0 and s.locator(".taps .opt").count() > 1)
         if OUT: s.screenshot(path=f"{OUT}/chat-first-question-320-light.png")
         small.close()
         start = said()[0] if said() else ""

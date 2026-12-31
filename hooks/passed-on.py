@@ -5,7 +5,8 @@ Sends the turn back once. Any error lets the reply through."""
 import json, re, sys
 
 HANDED = re.compile(r"\bnew-session\b(?!.*--help)")
-NO_WORK = ("[Asking for updates.", "[Start job", "Yes: ")  # asking for news, telling picked sessions and passing on a yes start nothing new
+# Asking for news, telling picked sessions and passing on a yes start nothing new. An answer tapped on the board has its task already.
+NO_WORK = ("[Asking for updates.", "[Start job", "Yes: ", "[An answer tapped on the board.")
 ROW = re.compile(r"\breview\W+(?:task|ask|done|waiting|replied)\b")
 
 
