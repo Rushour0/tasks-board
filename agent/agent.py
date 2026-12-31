@@ -28,6 +28,7 @@ SESSIONS, USAGE = float(os.environ.get("AGENT_SESSIONS", 20)), float(os.environ.
 HOOKS = json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": f'python3 "{Path(__file__).resolve().parent.parent}/hooks/passed-on.py"', "timeout": 10}]}]}})
 LOST = (OSError, http.client.HTTPException, ValueError)
 RULES = learn.Rules(CONF, SET.get("learn") is not False, lambda *a: log(*a))  # "learn": false turns Auto learning off
+QUIET = updates.Quiet()  # a new version goes in by itself only after some minutes with nothing running
 KEY = (CONF / "publish.key").read_text().strip()
 
 
@@ -101,6 +102,7 @@ def run(text, session):
     timer.start()
     err = []
     threading.Thread(target=lambda: err.extend(p.stderr), daemon=True).start()
+    QUIET.stir()
     reply, busy, over = None, ["Thinking"], threading.Event()
 
     def beat():  # a long command or a long think sends nothing by itself
@@ -134,6 +136,7 @@ def run(text, session):
                 busy[0] = str(doing or "Thinking")[:120]
         p.wait()
     finally:
+        QUIET.stir()
         timer.cancel()
         over.set()
         beats.join(WAIT * 2)  # a late "busy" must not land after the reply
@@ -380,7 +383,8 @@ def main():
             pass
         return reply
 
-    looker = updates.Looker(HERE.parent, SET.get("updates") is not False)  # "updates": false turns looking for new versions off
+    # "updates": false turns looking for new versions off; "ask" looks, and leaves the install to a press.
+    looker = updates.Looker(HERE.parent, SET.get("updates") is not False, "on" if SET.get("updates", True) is True else "ask")
     idle = threading.Lock()  # held by whatever an update must not cut off
 
     def report():  # beside the turns, so a long one does not freeze the list
@@ -407,7 +411,10 @@ def main():
             try:
                 if not updates.busy():
                     with idle:
+                        began = time.time()
                         replies.tick(call, CLAUDE, {**ENV, **ACCOUNT}, str(private(CONF / "replies")), log)
+                        if time.time() - began > 1:  # it read something, so it ran
+                            QUIET.stir()
             except Exception as e:
                 log("replies:", type(e).__name__, e)
             time.sleep(60)
@@ -423,10 +430,22 @@ def main():
                     with idle:
                         if not runs.one(checking, CLAUDE, {**ENV, **ACCOUNT}, str(private(CONF / "checks-run")), poke):
                             break
+                        QUIET.stir()
             except Exception as e:
                 log("checks:", type(e).__name__)
 
     threading.Thread(target=checked, daemon=True).start()
+
+    def running():
+        """Is anything going on that an update should wait for? What cannot be told counts."""
+        try:
+            now = reporter.now or {}
+            return bool(sessions.working() or checking.running or any(c.get("running") for c in now.get("checks", [])) or updates.busy()
+                        or any(s.get(k) for k in ("open", "taking", "tell", "working")))
+        except Exception as e:
+            log("updates:", type(e).__name__)
+            return True
+
     log("ready")
     quiet, looked, rang, sent, updating, listed = 0, 0, 0, None, False, 0
     while True:
@@ -479,6 +498,7 @@ def main():
                 log("back after", quiet, "failed tries")
             quiet = 0
         except LOST as e:
+            QUIET.stir()
             quiet += 1
             if quiet == 1:
                 log("board unreachable:", e)
@@ -526,6 +546,22 @@ def main():
                 pass
             except Exception as e:
                 log("asking:", type(e).__name__, e)
+        if batch or item or new:
+            QUIET.stir()
+        calm = QUIET.tick(running())
+        if not batch and not item and calm and looker.ripe() and idle.acquire(blocking=False):
+            try:
+                target = looker.pick(call)
+                if target and not running():  # looked at again right before the start
+                    log("update by itself to", target[0])
+                    updates.start(HERE.parent, *target, auto=True)
+                    looker.again()
+                    updating = True
+                    continue
+            except OSError as e:
+                log("updates:", type(e).__name__)
+            finally:
+                idle.release()
         if not batch and not item:
             if bell.on:
                 if bell.wait(LOOK if s.get("open") or time.time() < rang else 60):  # an answer can be taken only after its undo time

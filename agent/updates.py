@@ -2,9 +2,11 @@
 """Versions and updates. The assistant looks once a day for a newer tag (Looker). With Chat off there is no assistant: then the use of Claude
 starts the look, once a day (look_daily in bin/board.py): updates.py --look. The install is a program of its own, a copy of this
 file in the settings folder, because it restarts the assistant: updates.py --install VERSION COMMIT, run in the folder of the code.
-It never installs by itself and sends nothing about you or your board to GitHub. It imports nothing of the assistant.
+A version goes in by itself at a quiet moment, a day after this laptop first saw it, and only when the board says yes (fitting, ripe, Quiet).
+"updates" in config.json: "ask" keeps the button only, false looks nowhere. Nothing about you or your board is sent to GitHub.
+It imports nothing of the assistant.
 Nothing a command prints is shown or logged: one filtered line of it goes to your board when a step fails."""
-import fcntl, json, os, plistlib, re, shlex, shutil, signal, subprocess, sys, time, urllib.request
+import fcntl, http.client, json, os, plistlib, re, shlex, shutil, signal, subprocess, sys, threading, time, urllib.request
 from pathlib import Path
 
 H = Path.home()
@@ -23,6 +25,9 @@ PRESS = 600_000  # ms: an older press of Update is dropped
 VERSION = re.compile(r"\d{1,6}\.\d{1,6}\.\d{1,6}")
 COMMIT = re.compile(r"[0-9a-f]{40}([0-9a-f]{24})?")
 TAG = re.compile(rf"refs/tags/v({VERSION.pattern})(\^\{{\}})?")
+STOPS = re.compile(r"(?im)^[ \t]*stops:(.*)$")
+QUIET, GAP = float(os.environ.get("UPDATE_QUIET", 600)), 180  # seconds with nothing running; a longer pause between two looks proves nothing
+RETRY, AGAIN_NO = 3600, 600  # seconds until the next try by itself, after a start and after a "no"
 
 
 class Refused(Exception):
@@ -31,6 +36,10 @@ class Refused(Exception):
 
 class Failed(Exception):
     pass
+
+
+class Password(Refused):
+    """The server wants a password for sudo."""
 
 
 def num(version):
@@ -136,6 +145,104 @@ def notes(root, obj):
     return [line[2:].strip()[:160] for line in message.splitlines() if line.startswith("- ")][:6]
 
 
+# ---- going in by itself
+def sightings(found, board_now=None):
+    """When this laptop first saw each tag at its commit, by its own clock and by the board's: {version: {"commit", "at", "board"}}.
+    Never the date inside a tag. A moved tag or a time in the future starts again, and a tag that is gone is forgotten."""
+    was, now, seen = read(CONF / "update-seen.json", {}) or {}, time.time(), {}
+    for version, (obj, commit) in found.items():
+        if obj == commit:  # a lightweight tag never goes in by itself
+            continue
+        x = was.get(version) or {}
+        if x.get("commit") != commit or not isinstance(x.get("at"), (int, float)) or x["at"] > now:
+            x = {"commit": commit, "at": now, "board": None}
+        if board_now and (not isinstance(x.get("board"), (int, float)) or x["board"] > board_now):
+            x = {**x, "board": board_now}
+        seen[version] = x
+    if seen != was:
+        put(CONF / "update-seen.json", json.dumps(seen).encode())
+    return seen
+
+
+def fitting(root, board_now=None):
+    """[(version, commit)], highest first, of what may go in by itself once it is a day old: an annotated tag higher than what is here,
+    on origin's main, stopped by no newer tag, and not tried here before without success. Takes note of what it sees."""
+    have, found = num(version_of(root)), tags(root)
+    sightings(found, board_now)
+    newer = sorted((v for v, (obj, commit) in found.items() if num(v) > have and obj != commit), key=num, reverse=True)
+    if not newer:
+        return []
+    git(root, "fetch", "--quiet", "--no-tags", "origin", "refs/heads/main", limit=300)  # its objects only: no branch, no checkout
+    main = git(root, "rev-parse", "FETCH_HEAD")
+    git(root, "fetch", "--quiet", "--no-tags", "origin", *[f"refs/tags/v{v}" for v in newer], limit=300)
+    failed, stopped, fit = read(CONF / "update-tried.json", []) or [], set(), []
+    for version in newer:  # from the highest down, so a tag is stopped only by a newer one
+        obj, commit = found[version]
+        on_main = git(root, "merge-base", "--is-ancestor", commit, main, ok=(0, 1, 128)) == 0  # 128: not even fetched with main
+        if on_main and num(version) not in stopped and [version, commit] not in failed:
+            fit.append((version, commit))
+        for line in STOPS.findall(git(root, "cat-file", "tag", obj).partition("\n\n")[2]):
+            stopped.update(num(v) for v in VERSION.findall(line))
+    return fit
+
+
+def ripe(fit, board_now=None):
+    """The first of "fit" that was first seen a day ago or more: by this laptop's clock, and by the board's when that is given."""
+    seen, now = read(CONF / "update-seen.json", {}) or {}, time.time()
+    for version, commit in fit:
+        x = seen.get(version) or {}
+        if x.get("commit") != commit or now - x.get("at", now) < DAY:
+            continue
+        if board_now is None or board_now - (x.get("board") or board_now) >= DAY:
+            return version, commit
+    return None
+
+
+def may(answer):
+    """The board's clock in seconds when its answer is a clear yes, else None."""
+    if isinstance(answer, dict) and answer.get("auto") is True and isinstance(answer.get("now"), (int, float)):
+        return answer["now"] / 1000
+    return None
+
+
+def tried(version, commit):
+    """It did not work here: it is not tried again by itself."""
+    put(CONF / "update-tried.json", json.dumps([*(read(CONF / "update-tried.json", []) or [])[-50:], [version, commit]]).encode())
+
+
+def went_note(version, news, url):
+    """The line in Chat after a version went in by itself: 200 characters at most, as they show."""
+    said = f"Version {version} went in by itself."
+    news = " ".join(re.sub(r"[\[\]()`*]", "", x) for x in news).strip()
+    link = url.startswith("https://")  # Chat shows no other link
+    room = 200 - (len(" See all") if link else 0)
+    if news:
+        said = f"{said} New: {news}"
+        said = said if len(said) <= room else said[:room - 3].rstrip() + "..."
+    return said + (f" [See all]({url}/version)" if link else "")
+
+
+class Quiet:
+    """QUIET seconds in a row with nothing running, told by whoever looks. A long pause between two looks starts them again."""
+
+    def __init__(self, clock=time.time):
+        self.clock, self.since, self.seen = clock, None, None
+
+    def stir(self):
+        self.since = None
+
+    def tick(self, running):
+        now = self.clock()
+        if running or self.seen is None or not 0 <= now - self.seen <= GAP:
+            self.since = None
+        self.seen = now
+        if running:
+            return False
+        if self.since is None:
+            self.since = now
+        return now - self.since >= QUIET
+
+
 def look(root):
     """{"new", "blocked"}, or None when it cannot be told: not a git copy, no origin, no network."""
     try:
@@ -167,7 +274,8 @@ def once(root):
     elif found["new"] and (found["blocked"] or {}).get("why") != "changed":
         found["blocked"] = {"why": "chat", "line": by_hand(root)}
     url, key = os.environ.get("REVIEW_BOARD_URL") or conf["url"], (CONF / "publish.key").read_text().strip()
-    urllib.request.urlopen(urllib.request.Request(url + "/api/version", json.dumps({"have": have, "off": off, **found}).encode(), method="PUT", headers={
+    mode = {"mode": "chat"} if "new" in found and not off else {}  # nothing goes in by itself without the assistant
+    urllib.request.urlopen(urllib.request.Request(url + "/api/version", json.dumps({"have": have, "off": off, **found, **mode}).encode(), method="PUT", headers={
         "Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "tasks-board-updates"}), timeout=12).read()
 
 
@@ -189,13 +297,13 @@ def wanted(press, done):
         VERSION.fullmatch(str(press.get("version"))) and COMMIT.fullmatch(str(press.get("commit"))))
 
 
-def start(root, version, commit):
+def start(root, version, commit, auto=False):
     """In a session of its own, so that the restart of the assistant does not take it along."""
     CONF.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(Path(root) / "agent/updates.py", CONF / "updates.py")
     # A systemd service takes all its processes with it when it restarts, so the install gets a scope of its own.
     apart = ["systemd-run", "--user", "--scope", "--quiet", "--collect"] if UNIT.exists() and os.environ.get("INVOCATION_ID") and shutil.which("systemd-run") else []
-    p = subprocess.Popen([*apart, sys.executable, "-I", "-B", str(CONF / "updates.py"), "--install", version, commit], cwd=root, stdin=subprocess.DEVNULL,
+    p = subprocess.Popen([*apart, sys.executable, "-I", "-B", str(CONF / "updates.py"), "--install", version, commit, *(["--auto"] if auto else [])], cwd=root, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     end = time.time() + 10
     while not busy() and p.poll() is None and time.time() < end:
@@ -204,10 +312,12 @@ def start(root, version, commit):
 
 
 class Looker:
-    """The assistant's part. tick() looks once a day and tells the board when what it has to say changed."""
+    """The assistant's part. tick() looks once a day and tells the board when what it has to say changed.
+    "auto": "on" when new versions go in by themselves, "ask" when the settings say not to. pick() is for a quiet moment."""
 
-    def __init__(self, root, on=True):
+    def __init__(self, root, on=True, auto=None):
         self.root, self.on, self.due, self.found, self.sent = Path(root), on, time.time() + FIRST, {}, None
+        self.auto, self.fit, self.wait, self.picked, self.lock = auto, [], 0, None, threading.Lock()
         try:
             self.have = version_of(root)  # as it was at the start: after a move forward this program is still the old one
         except (OSError, ValueError, KeyError, TypeError):
@@ -219,22 +329,67 @@ class Looker:
     def tick(self, call):
         if not self.have:
             return
+        back = None if busy() else read(CONF / "update-back.json")  # an install was cut off halfway, say by a restart of the laptop
+        if back and back.get("commit"):
+            tried(back["to"], back["commit"])  # before any look, so that it is not picked again
         if self.on and time.time() >= self.due and not busy():
             self.due = time.time() + DAY
             found = look(self.root)
             if found is not None:
                 self.found = found
-                if found["new"]:  # an install takes only what was offered here
-                    put(CONF / "update-offer.json", json.dumps({k: found["new"][k] for k in ("version", "commit")}).encode())
-        say = {"have": self.have, "off": not self.on, **(self.found if self.on else {"new": None, "blocked": None})}
-        back = None if busy() else read(CONF / "update-back.json")
-        if back:  # an install was cut off halfway, say by a restart of the laptop
+                if found["new"]:
+                    self.offer()
+            if self.auto == "on":
+                self.fit = self.fitting(call)
+        say = {"have": self.have, "off": not self.on, **(self.found if self.on else {"new": None, "blocked": None}), **({"mode": self.auto} if self.auto and self.on else {})}
+        if back:
             say["state"] = {"stuck": "The update was cut off before it was done.", "lines": lines(self.root, back["old"]), "to": back["to"], "from": back["from"]}
         if say != self.sent:
             call("PUT", "/api/version", say)
             self.sent = say
             if back:  # said once: the lines on the page are all that is needed from here
                 (CONF / "update-back.json").unlink(missing_ok=True)
+
+    def offer(self):
+        """An install takes only what was offered here: the newest, for the button, and the one picked to go in by itself."""
+        new = (self.found or {}).get("new")
+        with self.lock:
+            kept = read(CONF / "update-offer.json", {}) or {}
+            data = {k: (new or kept)[k] for k in ("version", "commit") if k in (new or kept)}
+            if self.picked:
+                data["auto"] = dict(zip(("version", "commit"), self.picked))
+            put(CONF / "update-offer.json", json.dumps(data).encode())
+
+    def fitting(self, call):
+        try:
+            now = call("GET", "/api/version?auto=1")["now"] / 1000
+        except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException):
+            now = None  # the board's clock is taken note of at a later look
+        try:
+            return fitting(self.root, now)
+        except (OSError, ValueError, KeyError, Failed):
+            return []
+
+    def ripe(self):
+        """Cheap, from what is known already: is something a day old, and no try just made?"""
+        return self.auto == "on" and self.on and time.time() >= self.wait and bool(ripe(self.fit))
+
+    def pick(self, call):
+        """(version, commit) to start now, or None. The board is asked, and the install looks at all of it again."""
+        self.wait = time.time() + AGAIN_NO
+        try:
+            now = may(call("GET", "/api/version?auto=1"))
+            if not now:
+                return None
+            sightings(tags(self.root), now)
+            target = ripe(self.fit, now)
+            if not target or blocked(self.root, target[1]):
+                return None
+        except (OSError, ValueError, KeyError, Failed, http.client.HTTPException):
+            return None
+        self.wait, self.picked = time.time() + RETRY, target
+        self.offer()
+        return target
 
 
 def lines(root, old):
@@ -243,8 +398,8 @@ def lines(root, old):
 
 
 class Install:
-    def __init__(self, root, version, commit):
-        self.root, self.to, self.commit = Path(root), version, commit
+    def __init__(self, root, version, commit, auto=False):
+        self.root, self.to, self.commit, self.auto, self.news = Path(root), version, commit, auto, []
         self.conf = read(CONF / "config.json", {}) or {}
         self.base = (os.environ.get("REVIEW_BOARD_URL") or self.conf.get("url") or "").rstrip("/")
         self.key = (CONF / "publish.key").read_text().strip()
@@ -292,8 +447,12 @@ class Install:
 
     def checks(self):
         """Everything is looked at again, before anything is touched."""
+        if self.auto:  # the settings as they are now, not as the assistant read them at its start
+            if self.conf.get("chat") is False or self.conf.get("updates", True) is not True or (CONF / "update-back.json").exists():
+                raise Refused("The settings on this laptop do not let it. Nothing was done.")
         offer = read(CONF / "update-offer.json", {}) or {}
-        if (offer.get("version"), offer.get("commit")) != (self.to, self.commit) or num(self.to) <= num(self.have):
+        offered = [offer.get("auto") or {}] if self.auto else [offer, offer.get("auto") or {}]
+        if (self.to, self.commit) not in [(x.get("version"), x.get("commit")) for x in offered] or num(self.to) <= num(self.have):
             raise Refused("This is not the version this laptop offered. Nothing was done.")
         try:
             found = tags(self.root)
@@ -302,13 +461,27 @@ class Install:
         if found.get(self.to, (None, None))[1] != self.commit:
             raise Refused("This version was changed on GitHub since you looked. Nothing was done.")
         fetch(self.root, self.to)
+        if self.auto:
+            now = self.yes()
+            if ripe(fitting(self.root, now), now) != (self.to, self.commit):
+                raise Refused("This version may not go in by itself now. Nothing was done.")
+            self.news = notes(self.root, found[self.to][0])
         why = blocked(self.root, self.commit)
         if why:
             raise Refused(("Your copy has changes of its own." if why["why"] == "changed" else "Chat on this laptop was not started by setup.py.") + " Nothing was done.")
         if self.server:  # bin/server update asks for the sudo password, and here nobody can type it
             host, key = str(self.conf.get("ssh", "")), self.conf.get("ssh_key")
             if not host or host.startswith("-") or run(["ssh", "-o", "BatchMode=yes", *(["-i", key] if key else []), host, "sudo -n true"], self.root, 60)[0]:
-                raise Refused(f"Your server asks for a password, so this cannot run by itself. Nothing was done. Type: {by_hand(self.root)}")
+                raise Password(f"Your server asks for a password, so this cannot run by itself. Nothing was done. Type: {by_hand(self.root)}")
+            (CONF / "update-password").unlink(missing_ok=True)
+        if self.auto:
+            self.yes()  # asked again last: the switch may have been pressed meanwhile
+
+    def yes(self):
+        now = may(self.api("GET", "/api/version?auto=1"))
+        if not now:
+            raise Refused("The board did not say yes. Nothing was done.")
+        return now
 
     def save_way_back(self):
         old = git(self.root, "rev-parse", "HEAD")
@@ -318,7 +491,7 @@ class Install:
         self.service = service()
         for path in (CONF / "config.json", self.service):
             put(self.saved / path.name, path.read_bytes())
-        put(CONF / "update-back.json", json.dumps({"old": old, "to": self.to, "from": self.have}).encode())
+        put(CONF / "update-back.json", json.dumps({"old": old, "to": self.to, "from": self.have, "commit": self.commit}).encode())
         self.old = old  # from here on there is a way back
 
     def board(self):
@@ -372,6 +545,10 @@ class Install:
     def back(self, why):
         """True when everything is as it was."""
         try:
+            tried(self.to, self.commit)
+        except OSError:
+            pass
+        try:
             if self.old:
                 git(self.root, "reset", "--quiet", "--keep", self.old, limit=STEP)  # never --hard
                 self.restore()
@@ -394,28 +571,38 @@ class Install:
 
     def all(self):
         try:
-            self.step(1)
+            if not self.auto:  # nobody pressed anything for one that goes by itself: the page hears of it when it starts
+                self.step(1)
             self.checks()
-        except (Refused, Failed, OSError, ValueError, KeyError) as e:
+        except (Refused, Failed, OSError, ValueError, KeyError, http.client.HTTPException) as e:
             why = str(e) if isinstance(e, Refused) else f"Getting the version: {self.clean(e)} Nothing was done."
-            return self.report({"refused": why[:300]}, tries=8, **(look(self.root) or {}))
+            if not self.auto:
+                return self.report({"refused": why[:300]}, tries=8, **(look(self.root) or {}))
+            if isinstance(e, Password) and not (CONF / "update-password").exists():  # said once, then it waits for a press
+                put(CONF / "update-password", b"")
+                self.report({"refused": why[:300]}, tries=8)
+                self.send("POST", "/api/messages", {"text": f"Version {self.to} did not go in by itself. {why}", "upto": 0}, tries=8)
+            return
         try:
+            if self.auto:
+                self.step(1)
             self.forward()
         except Exception as e:  # whatever it was, go back
             why = str(e) if isinstance(e, Failed) else f"Something broke: {type(e).__name__}."
-            said = (f"Version {self.to} did not work, you are back on {self.have}." if self.back(why)
+            again = " It is not tried again by itself." if self.auto else ""
+            said = (f"Version {self.to} did not work, you are back on {self.have}.{again}" if self.back(why)
                     else f"Version {self.to} did not work, and going back failed too. The Version page says what to type.")
         else:
-            self.report(None, tries=8, have=self.to, new=None, blocked=None)
-            said = f"Version {self.to} is running."
+            self.report(None, tries=8, have=self.to, new=None, blocked=None, **({"went": {"version": self.to, "notes": self.news}} if self.auto else {}))
+            said = went_note(self.to, self.news, self.base) if self.auto else f"Version {self.to} is running."
         (CONF / "update-back.json").unlink(missing_ok=True)
         shutil.rmtree(CONF / "update-back", ignore_errors=True)
         self.send("POST", "/api/messages", {"text": said, "upto": 0}, tries=8)
 
 
-def install(version, commit):
+def install(version, commit, auto=False):
     if not VERSION.fullmatch(version) or not COMMIT.fullmatch(commit):
-        sys.exit("Usage: updates.py --install VERSION COMMIT")
+        sys.exit("Usage: updates.py --install VERSION COMMIT [--auto]")
     with open(CONF / "update.lock", "a") as lock:  # one at a time
         for n in range(20):  # busy() holds it for a blink
             try:
@@ -425,16 +612,16 @@ def install(version, commit):
                 if n == 19:
                     sys.exit("An update is running already.")
                 time.sleep(.1)
-        Install(Path.cwd().resolve(), version, commit).all()
+        Install(Path.cwd().resolve(), version, commit, auto).all()
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 4 and sys.argv[1] == "--install":
-        install(sys.argv[2], sys.argv[3])
+    if sys.argv[1:2] == ["--install"] and (len(sys.argv) == 4 or sys.argv[4:] == ["--auto"]):
+        install(sys.argv[2], sys.argv[3], len(sys.argv) == 5)
     elif sys.argv[1:] == ["--look"]:
         try:
             once(Path(__file__).resolve().parent.parent)
         except (OSError, ValueError, KeyError):
             pass  # tomorrow again
     else:
-        sys.exit("Usage: updates.py --look, or updates.py --install VERSION COMMIT")
+        sys.exit("Usage: updates.py --look, or updates.py --install VERSION COMMIT [--auto]")

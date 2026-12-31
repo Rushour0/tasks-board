@@ -80,6 +80,18 @@ def carry(folder, session):
     return {"CLAUDE_CONFIG_DIR": str(mine)} if account_for(folder) else {}
 
 
+def working():
+    """Is a session on this machine doing something? One whose state cannot be told counts. A script's run does not."""
+    for home, _ in homes():
+        for f in (home / "sessions").glob("*.json"):
+            s = read(f, None)
+            if not isinstance(s, dict):
+                return True
+            if alive(s.get("pid")) and not str(s.get("entrypoint", "")).startswith("sdk") and s.get("status") not in ("idle", "waiting"):
+                return True
+    return False
+
+
 def scan():
     """What the board gets: {sessions, ended}."""
     known, opened, out, live = read(CONF / "projects.json", {}), read(OPENED, {}), [], set()

@@ -1,7 +1,7 @@
 """Versions and updates on the laptop: agent/updates.py alone, against made-up git repositories in a temporary folder, with a pretend board
 and pretend setup.py, bin/server, npm and ssh. Nothing real is run or reached.
 Usage: python3 test/updates.py   (about a minute)"""
-import json, os, plistlib, re, shutil, subprocess, sys, tempfile, threading, time
+import json, os, plistlib, re, shutil, subprocess, sys, tempfile, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -12,7 +12,7 @@ CONF = HOME / ".config/review-board"
 PLIST = HOME / "Library/LaunchAgents/com.tasks-board.agent.plist"
 for d in (CONF, PLIST.parent, BIN): d.mkdir(parents=True)
 VIEW, PUB, VAPID, TOKEN = "view-key-made-up-0123456789", "publish-key-made-up-0123456789", "vapid-d-made-up-0123456789", "ghp_" + "a1" * 18
-board = {"board": "1.2.0", "have": "", "at": 0, "puts": [], "said": [], "press": None, "busy": []}
+board = {"board": "1.2.0", "have": "", "at": 0, "puts": [], "said": [], "press": None, "busy": [], "auto": True, "asked": [], "messages": []}
 
 
 class Board(BaseHTTPRequestHandler):
@@ -23,11 +23,17 @@ class Board(BaseHTTPRequestHandler):
     def body(self): return json.loads(self.rfile.read(int(self.headers["Content-Length"])))
     def do_GET(self):
         if self.path.startswith("/api/bell"): return self.send_error(404)
+        if self.path == "/reach": return self.send_error(401)  # what setup.py takes for a board that is up
         if self.path == "/api/answers": return self.answer([])
         if self.path.startswith("/api/messages"):  # the assistant's poll; a press waits in the answer, as on the board
             p = board["press"] if "update=1" in self.path else None
-            return self.answer({"messages": [], "taps": [], "update": p} if p else [])
-        self.answer({"board": board["board"], "have": board["have"], "ago": int((time.time() - board["at"]) * 1000) if board["at"] else None})
+            got, board["messages"] = board["messages"], []
+            return self.answer({"messages": got, "taps": [], "update": p} if p else got)
+        got = {"board": board["board"], "have": board["have"], "ago": int((time.time() - board["at"]) * 1000) if board["at"] else None}
+        if self.path == "/api/version?auto=1":  # may a version go in by itself? The board's clock comes with the answer.
+            board["asked"].append(self.path)
+            got.update(now=int(time.time() * 1000), **({} if board["auto"] is None else {"auto": board["auto"]}))
+        self.answer(got)
     def do_PUT(self):
         d = self.body()
         if self.path == "/pretend": board["board"] = d["board"]
@@ -71,6 +77,7 @@ if what == "setup" and key in plan.get("early", []): put("/api/version", {"have"
 
 os.environ.update(HOME=str(HOME), REVIEW_BOARD_URL=URL, UPDATE_CHECK="2", UPDATE_STEP="8", PATH=f"{BIN}:{os.environ['PATH']}", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
                   **{f"GIT_{who}_{what}": value for who in ("AUTHOR", "COMMITTER") for what, value in (("NAME", "Sam"), ("EMAIL", "sam@example.org"))})
+for name in ("CLAUDE_CONFIG_DIR", "DO_NOT_TRACK"): os.environ.pop(name, None)  # the real setup.py runs below: it writes in the pretend home only
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE / "agent"))
 import updates
@@ -122,12 +129,12 @@ def world(*releases, started=True, where="cloudflare", detached=False, lock=Fals
     (CONF / "config.json").write_text(json.dumps({"url": URL, "owner": "Sam", "where": where, "ssh": "pretend-host"}, indent=2) + "\n")
     (CONF / "view.key").write_text(VIEW + "\n"); (CONF / "publish.key").write_text(PUB + "\n"); (CONF / "vapid.json").write_text(json.dumps({"d": VAPID}))
     for f in ("calls", "npm-fails", "sudo-asks"): (HOME / f).unlink(missing_ok=True)
-    for f in ("update-offer.json", "update-back.json", "update-back"):
+    for f in ("update-offer.json", "update-back.json", "update-back", "update-seen.json", "update-tried.json", "update-password"):
         p = CONF / f; shutil.rmtree(p) if p.is_dir() else p.unlink(missing_ok=True)
     if started: PLIST.write_bytes(plistlib.dumps({"ProgramArguments": ["python3", str(copy / "agent/agent.py")]}))
     else: PLIST.unlink(missing_ok=True)
     (HOME / "plan.json").write_text(json.dumps({"token": TOKEN, **plan}))
-    board.update(board="1.2.0", have="1.2.0", at=time.time() - 100, puts=[], said=[], press=None, busy=[])
+    board.update(board="1.2.0", have="1.2.0", at=time.time() - 100, puts=[], said=[], press=None, busy=[], auto=True, asked=[], messages=[])
     w = type("World", (), {})()
     w.work, w.hub, w.copy, w.old, w.new, w.to = work, hub, copy, old, new, list(new)[-1]
     if offer:
@@ -395,6 +402,352 @@ everything = json.dumps([board["puts"], board["said"]]) + "".join(outputs)
 check("no key and no token in anything that was sent or printed", not any(x in everything for x in (VIEW, PUB, VAPID, TOKEN, str(HOME))) and "[hidden]" in everything, [x for x in (VIEW, PUB, VAPID, TOKEN, str(HOME)) if x in everything])
 i = updates.Install(w.copy, "1.3.0", w.new["1.3.0"])
 check("a long reason is cut, a key inside it first", len(i.clean("x" * 500)) == 200 and i.clean("a" * 190 + " " + PUB + " tail").count("made") == 0 and i.clean("open https://example.org/login/abc now") == "open https://example.org/login/[hidden] now")
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# A version goes in by itself
+def call(method, path, data=None, **k):
+    q = urllib.request.Request(URL + path, None if data is None else json.dumps(data).encode(), method=method)
+    with urllib.request.urlopen(q, timeout=5) as r:
+        return json.loads(r.read() or b"null")
+
+
+def looked(w, auto="on"):
+    """The assistant's daily look."""
+    looker = updates.Looker(w.copy, auto=auto)
+    looker.due = 0
+    looker.tick(call)
+    return looker
+
+
+def later(hours, *clocks):
+    """As if this laptop had first seen everything that many hours earlier, by both clocks or by the ones named."""
+    f = CONF / "update-seen.json"
+    seen = json.loads(f.read_text()) if f.exists() else {}  # nothing to note: a lightweight tag only
+    for x in seen.values():
+        for k in clocks or ("at", "board"):
+            x[k] -= hours * 3600
+    f.write_text(json.dumps(seen))
+
+
+def pick(looker):
+    """What the assistant does at a quiet moment."""
+    looker.wait = 0
+    return looker.pick(call) if looker.ripe() else None
+
+
+def by_itself(w, version="1.3.0", sha=None):
+    r = subprocess.run([sys.executable, "-I", "-B", str(w.copy / "agent/updates.py"), "--install", version, sha or w.new[version], "--auto"], cwd=w.copy, capture_output=True, text=True, timeout=90)
+    outputs.append(r.stdout + r.stderr)
+    return r
+
+
+def allowed(w, version="1.3.0", sha=None):
+    """The offer the assistant writes before it starts an install by itself."""
+    updates.put(CONF / "update-offer.json", json.dumps({"version": w.to, "commit": w.new[w.to], "auto": {"version": version, "commit": sha or w.new[version]}}).encode())
+
+
+def tag(w, version, message="- More.", files=None, side=False, light=False, env=None):
+    """One more release on the made-up GitHub."""
+    if side: git(w.work, "checkout", "-q", "-b", f"side-{version}")
+    sha = commit(w.work, version, f"Add the {version} thing", **{f"thing-{version}": "x", **(files or {})})
+    if light: git(w.work, "tag", f"v{version}")
+    else: subprocess.run(["git", "tag", "-a", f"v{version}", "-m", message], cwd=w.work, check=True, env={**os.environ, **(env or {})})
+    git(w.work, "push", "-q", "origin", f"refs/tags/v{version}")
+    if side: git(w.work, "checkout", "-q", "main")
+    else: git(w.work, "push", "-q", "origin", "main")
+    w.new[version] = sha
+    return sha
+
+
+def untouched(name, w, r=None, said_=()):
+    """Nothing moved, nothing was said, and the page was told nothing about an install."""
+    check(name, head(w) == w.old and not [c for c in calls() if not c.startswith("ssh")] and said() == list(said_) and not left() and (CONF / "config.json").read_bytes() == w.conf
+          and (said_ or not states()), (r and r.stderr, states(), calls(), said()))
+
+
+# --- a day after this laptop first saw it
+w = world(offer=False)
+looker = looked(w)
+check("at the first sight nothing is ripe", pick(looker) is None and json.loads((CONF / "update-seen.json").read_text())["1.3.0"]["commit"] == w.new["1.3.0"])
+check("and the board was asked for its clock then", board["asked"] and abs(json.loads((CONF / "update-seen.json").read_text())["1.3.0"]["board"] - time.time()) < 60)
+later(23); looker = looked(w)
+check("younger than a day: not yet", pick(looker) is None)
+allowed(w); untouched("nor when the install is started anyway", w, by_itself(w))
+later(2); looker = looked(w)
+got = pick(looker)
+check("a day old: it is the one", got == ("1.3.0", w.new["1.3.0"]), got)
+check("and the offer lets the install take it, next to the newest", json.loads((CONF / "update-offer.json").read_text()) == {"version": "1.3.0", "commit": w.new["1.3.0"], "auto": {"version": "1.3.0", "commit": w.new["1.3.0"]}})
+check("a second try waits", looker.pick(call) is None if looker.ripe() else True)
+r = by_itself(w)
+check("it goes in with the same steps as a press", r.returncode == 0 and head(w) == w.new["1.3.0"] and calls() == ["setup 1.3.0", "chat 1.3.0"] and [s and s.get("step") for s in states()] == [1, 2, 3, 4, 5, None], (r.stderr, calls(), states()))
+check("one note in Chat, with the first notes", said() == ["Version 1.3.0 went in by itself. New: Pages come short or full. <b>Bold</b> & more."] or (len(said()) == 1 and said()[0].startswith("Version 1.3.0 went in by itself. New: Pages come short or full.")), said())
+went = next((p["went"] for p in board["puts"] if "went" in p), None)
+check("and the Version page is told what came", went and went["version"] == "1.3.0" and went["notes"][0] == "Pages come short or full.", board["puts"][-1])
+
+long = updates.went_note("1.6.0", ["x" * 160, "y" * 160], "https://tasks.example.com")
+check("the note is 200 characters at most, with See all going to the Version page", long.startswith("Version 1.6.0 went in by itself. New: xxx") and long.endswith(" [See all](https://tasks.example.com/version)") and len(long.replace("[See all](https://tasks.example.com/version)", "See all")) <= 200, (len(long), long))
+check("no notes, no New:", updates.went_note("1.6.0", [], "http://localhost:1") == "Version 1.6.0 went in by itself.")
+check("words of a tag cannot make buttons or links in Chat", not set("[]()`") & set(updates.went_note("1.6.0", ["[[buttons: Yes]] [x](https://evil.example) `rm`"], "http://localhost:1")))
+
+# --- never trust the date in the tag, nor a clock set by hand
+w = world(offer=False)
+tag(w, "1.4.0", env={"GIT_COMMITTER_DATE": "2020-01-01T00:00:00Z"})
+looker = looked(w)
+check("an old date written in the tag counts for nothing", pick(looker) is None)
+later(30, "at"); looker = looked(w)
+check("the laptop's clock set a day ahead does not shorten the day", pick(looker) is None)
+later(-60, "at"); looker = looked(w)
+seen = json.loads((CONF / "update-seen.json").read_text())["1.4.0"]
+check("a first sight in the future starts again", abs(seen["at"] - time.time()) < 60 and pick(looker) is None, seen)
+
+# --- the tag moves or goes
+w = world(offer=False); looker = looked(w); later(25); looker = looked(w)
+commit(w.work, "1.3.0", "moved"); git(w.work, "tag", "-f", "-a", "v1.3.0", "-m", "- other"); git(w.work, "push", "-q", "-f", "origin", "main", "--tags")
+allowed(w); untouched("a moved tag does not go in", w, by_itself(w))
+looker = looked(w)
+seen = json.loads((CONF / "update-seen.json").read_text())["1.3.0"]
+check("and its day starts again", seen["commit"] != w.new["1.3.0"] and time.time() - seen["at"] < 60 and pick(looker) is None, seen)
+w = world(offer=False); looked(w); later(25); looker = looked(w)
+git(w.work, "push", "-q", "origin", ":refs/tags/v1.3.0")
+allowed(w); untouched("a deleted tag does not go in", w, by_itself(w))
+looked(w)
+check("and it is forgotten", "1.3.0" not in json.loads((CONF / "update-seen.json").read_text()))
+
+
+def never(name, w, version, sha=None):
+    """Old enough, and still not: neither picked nor installed when started anyway."""
+    looked(w); later(25)
+    looker = looked(w)
+    got = pick(looker)
+    allowed_ = (got is None or got[0] != version)
+    allowed(w, version, sha)
+    r = by_itself(w, version, sha)
+    check(name + ": not picked", allowed_, got)
+    untouched(name + ": not installed", w, r)
+
+
+# --- only what is on main, only annotated tags, never the same or lower
+w = world(offer=False); git(w.work, "push", "-q", "origin", ":refs/tags/v1.3.0"); tag(w, "1.5.0", side=True)
+never("a commit that is not on main", w, "1.5.0")
+w = world(offer=False); git(w.work, "push", "-q", "origin", ":refs/tags/v1.3.0"); tag(w, "1.5.0", light=True)
+never("a lightweight tag", w, "1.5.0")
+check("fetching main made no branch here and checked nothing out", git(w.copy, "branch", "--format=%(refname:short)") == "main" and head(w) == w.old)
+w = world("1.1.0", offer=False); never("a lower version", w, "1.1.0")
+w = world("1.2.0", offer=False); never("the version that is here", w, "1.2.0")
+
+# --- Stops:
+w = world(offer=False); tag(w, "1.4.0", "- Fix.\n\nStops: 1.3.0"); looked(w); later(25)
+tag(w, "1.4.1", "- Again.\n\nStops: 1.4.0, 1.2.9")
+never("stopped by a newer tag, also a day young one", w, "1.3.0")
+got = pick(looked(w))
+check("the newer one that stops them may go, once it is a day old itself", got == ("1.4.1", w.new["1.4.1"]), got)
+git(w.work, "push", "-q", "origin", ":refs/tags/v1.4.0", ":refs/tags/v1.4.1")
+check("without the tag that stopped it, it goes", pick(looked(w)) == ("1.3.0", w.new["1.3.0"]))
+w = world(offer=False); looked(w); later(25); looker = looked(w)
+tag(w, "1.3.1", "- Fix.\nStops: 1.3.0"); allowed(w)
+untouched("a stop that came out after the look counts right before the install", w, by_itself(w))
+
+# --- a young newest does not hold back an older one
+w = world(offer=False); looked(w); later(25); tag(w, "1.4.0")
+looker = looked(w)
+offered = next(p["new"] for p in reversed(board["puts"]) if p.get("new"))
+check("the button offers the newest at once", offered["version"] == "1.4.0", offered)
+got = pick(looker)
+check("by itself the older one that passes", got == ("1.3.0", w.new["1.3.0"]), got)
+offer_ = json.loads((CONF / "update-offer.json").read_text())
+check("the offer holds these two and nothing else", offer_ == {"version": "1.4.0", "commit": w.new["1.4.0"], "auto": {"version": "1.3.0", "commit": w.new["1.3.0"]}}, offer_)
+looker.due = 0; looker.tick(call)
+check("a later look keeps both", json.loads((CONF / "update-offer.json").read_text()) == offer_)
+untouched("by itself the young one is refused", w, by_itself(w, "1.4.0"))
+r = by_itself(w)
+check("and the older one goes in", head(w) == w.new["1.3.0"] and said()[0].startswith("Version 1.3.0 went in by itself."), (r.stderr, states(), said()))
+w = world("1.3.0", "1.4.0", offer=False); allowed(w, "1.3.0")
+r = install(w, "1.3.0", w.new["1.3.0"])
+check("a press may take either", head(w) == w.new["1.3.0"], (r.stderr, states()))
+
+# --- the same checks as a press
+w = world(offer=False); looked(w); later(25); looker = looked(w); (w.copy / "notes.txt").write_text("mine")
+check("a changed copy is not picked", pick(looker) is None)
+allowed(w); r = by_itself(w)
+check("and not written over", (w.copy / "notes.txt").read_text() == "mine" and head(w) == w.old and not calls() and not said() and not states(), (r.stderr, states()))
+w = world(offer=False, started=False); looked(w); later(25)
+never("an assistant that setup.py did not start", w, "1.3.0")
+
+w = world(offer=False, where="server"); looked(w); later(25); (HOME / "sudo-asks").touch()
+looker = looked(w); allowed(w); r = by_itself(w)
+check("a server that asks for a password: refused as for a press, and said", head(w) == w.old and "Your server asks for a password" in last().get("refused", "") and len(said()) == 1 and "password" in said()[0], (r.stderr, states(), said()))
+board["puts"].clear(); by_itself(w)
+check("said once", len(said()) == 1 and not states(), (said(), states()))
+
+# --- the board has the last word
+for name, answer in (("switched off, or the notice not shown or shown under a day ago", False), ("a board that does not say", None), ("an answer that is not a clear yes", "yes")):
+    w = world(offer=False); looked(w); later(25); looker = looked(w); board["auto"] = answer
+    check(f"{name}: not picked", pick(looker) is None)
+    allowed(w); untouched(f"{name}: not installed", w, by_itself(w))
+w = world(offer=False); looked(w); later(25); looker = looked(w); allowed(w)
+os.environ["REVIEW_BOARD_URL"] = "http://127.0.0.1:9"
+r = by_itself(w)
+os.environ["REVIEW_BOARD_URL"] = URL
+untouched("a board that cannot be reached: nothing", w, r)
+
+# --- the settings on this laptop
+for name, value in (('"ask"', "ask"), ("false", False), ("an odd value", "no")):
+    w = world(offer=False); looked(w); later(25)
+    (CONF / "config.json").write_text(json.dumps({"url": URL, "owner": "Sam", "where": "cloudflare", "updates": value})); w.conf = (CONF / "config.json").read_bytes()
+    looker = looked(w, auto="ask"); allowed(w)
+    check(f'"updates" {name}: not picked, and the board hears it', pick(looker) is None and board["puts"][-1].get("mode") == "ask", board["puts"][-1:])
+    untouched(f'"updates" {name}: not installed', w, by_itself(w))
+w = world(offer=False); looked(w); later(25)
+(CONF / "config.json").write_text(json.dumps({"url": URL, "owner": "Sam", "chat": False})); w.conf = (CONF / "config.json").read_bytes(); allowed(w)
+untouched("Chat off: nothing is installed", w, by_itself(w))
+check("the assistant says that it may", looked(w) and board["puts"][-1].get("mode") == "on", board["puts"][-1:])
+
+# --- a broken version goes back, and is not tried again by itself
+w = world(offer=False, fail=["setup 1.3.0"]); looked(w); later(25); looker = looked(w)
+allowed(w); r = by_itself(w)
+check("back on the old one", head(w) == w.old and clean(w) and (CONF / "config.json").read_bytes() == w.conf and last().get("back"), (r.stderr, states()))
+check("one note", said() == ["Version 1.3.0 did not work, you are back on 1.2.0. It is not tried again by itself."], said())
+(HOME / "calls").unlink(); board.update(said=[], puts=[])
+looker = looked(w)
+check("it is remembered: not picked again", pick(looker) is None)
+allowed(w); untouched("nor installed", w, by_itself(w))
+check("the button stays", board["puts"] == [] or board["puts"][-1].get("new", {}).get("version") == "1.3.0", board["puts"])
+install(w)
+check("and a press still tries it", calls()[:1] == ["setup 1.3.0"], calls())
+w = world(offer=False); looked(w); later(25)
+updates.put(CONF / "update-back.json", json.dumps({"old": w.old, "to": "1.3.0", "from": "1.2.0", "commit": w.new["1.3.0"]}).encode())
+looker = looked(w)
+check("one that was cut off halfway is not tried again either", pick(looker) is None and not (CONF / "update-back.json").exists())
+
+# --- "updates": false looks nowhere, for this too
+w = world(offer=False); seen_ = []
+real = updates.tags; updates.tags = lambda root: seen_.append(root) or real(root)
+off = updates.Looker(w.copy, on=False, auto="ask"); off.due = 0; off.tick(call)
+updates.tags = real
+check('"updates": false: no look at all', not seen_ and not off.ripe() and not board["asked"], (seen_, board["asked"]))
+
+# --- ten quiet minutes in a row
+now = [1000.0]
+q = updates.Quiet(clock=lambda: now[0])
+
+
+def passed(seconds, running=False):
+    got = False
+    for _ in range(int(seconds / 30)):
+        now[0] += 30
+        got = q.tick(running)
+    return got
+
+
+q.tick(False)
+check("not before ten minutes", not passed(570))
+check("after ten", passed(30))
+check("something runs: from the start again", not passed(30, running=True) and not passed(570) and passed(60))
+q.stir()
+check("also when it ran between two looks", not passed(570) and passed(60))
+now[0] += 3600
+check("an hour with no look, say a closed lid, proves nothing", not q.tick(False) and not passed(570) and passed(60))
+now[0] -= 3600
+check("nor a clock set back", not q.tick(False) and passed(600))
+
+import sessions
+records = HOME / ".claude/sessions"; records.mkdir(parents=True, exist_ok=True)
+
+
+def record(status, pid=None, **more):
+    (records / "a.json").write_text(status if status.startswith("!") else json.dumps({"pid": pid or os.getpid(), "sessionId": "a", "entrypoint": "cli", **({"status": status} if status else {}), **more}))
+
+
+got = []
+for status in ("busy", "shell", "", "something new", "!not json"):
+    record(status); got.append(sessions.working())
+check("a session that works, or whose state cannot be told, counts", got == [True] * 5, got)
+got = []
+for status, pid in (("idle", None), ("waiting", None), ("busy", 999999999)):
+    record(status, pid); got.append(sessions.working())
+record("busy", entrypoint="sdk-cli"); got.append(sessions.working())
+check("an idle one, a waiting one, a closed one and a script's run do not", got == [False] * 4, got)
+(records / "a.json").unlink()
+
+# --- the assistant waits for the quiet moment
+w = world(offer=False, assistant=True)
+board.update(have="", at=0)
+hold, hold2 = HOME / "hold", HOME / "hold2"
+(BIN / "claude").write_text(f'#!/bin/sh\ncat >/dev/null\nwhile [ -e "{hold}" ]; do sleep .1; done\nif [ -e "{hold2}" ]; then while [ -e "{hold2}" ]; do sleep .1; done; fi\n'); (BIN / "claude").chmod(0o755)
+record("busy"); hold.touch()
+env = {**os.environ, "UPDATE_FIRST": "0", "UPDATE_QUIET": "3", "AGENT_CLAUDE": str(BIN / "claude"), "AGENT_USAGE": "0", "AGENT_SESSIONS": ".3", "AGENT_EVERY": ".2", "AGENT_LOOK": ".3", "PYTHONDONTWRITEBYTECODE": "1"}
+
+
+def start_agent():
+    with open(TOP / "agent.log", "a") as out:
+        return subprocess.Popen([sys.executable, str(w.copy / "agent/agent.py")], env=env, stdout=out, stderr=out, cwd=w.copy)
+
+
+log_ = lambda: (TOP / "agent.log").read_text()[-900:]
+a = start_agent()
+try:
+    check("the assistant takes note of the new version", until(lambda: (CONF / "update-seen.json").exists() and "board" in (CONF / "update-seen.json").read_text()), log_())
+    a.kill(); a.wait(); later(25)
+    a = start_agent()  # as after a day: it looks again at the start
+    time.sleep(6)
+    check("held back while a session works", head(w) == w.old and not calls(), (calls(), said()))
+    (CONF / "checks.json").write_text(json.dumps([{"name": "News", "every": 60, "from": {"kind": "own", "ask": "news", "tools": ["web"]}}]))
+    until(lambda: "News" in ((CONF / "checks-runs.json").read_text() if (CONF / "checks-runs.json").exists() else ""), 10)
+    record("idle"); time.sleep(6)
+    check("held back while a check runs", head(w) == w.old and not calls(), (calls(), said(), log_()))
+    hold2.touch(); board["messages"] = [{"id": 1, "text": "hello", "spoken": False, "files": [], "quote": None, "about": None}]
+    hold.unlink(); time.sleep(6)
+    check("held back while a turn runs", head(w) == w.old and not calls() and "Thinking" in board["busy"], (calls(), said(), log_()))
+    released = time.time(); hold2.unlink()
+    check("and in a quiet moment it goes in", until(lambda: head(w) == w.new["1.3.0"]) and until(lambda: any(x.startswith("Version 1.3.0 went in by itself.") for x in said())), (said(), states(), log_()))
+    check("after the quiet time, not at once", time.time() - released >= 3, time.time() - released)
+    time.sleep(2)
+    check("once", calls() == ["setup 1.3.0", "chat 1.3.0"], calls())
+finally:
+    a.kill(); a.wait()
+for f in (records / "a.json", CONF / "checks.json", CONF / "checks-runs.json", CONF / "checks-seen.json", CONF / "agent.json"):
+    f.unlink(missing_ok=True)
+
+
+# --- the settings are the same afterwards: the real setup.py, run by the install as it runs it
+def real_world(**settings):
+    w = world(offer=False)
+    for f in [HERE / "setup.py", HERE / "wrangler.jsonc", HERE / "server/remote.py", *[HERE / "src" / n for n in ("learn.json", "defaults.json", "stats.json")],
+              *[p for d in ("agent", "bin", "hooks", "skills") for p in (HERE / d).rglob("*") if p.is_file() and p.name != "CLAUDE.md" and "__pycache__" not in p.parts]]:
+        to = w.work / f.relative_to(HERE); to.parent.mkdir(parents=True, exist_ok=True); to.write_bytes(f.read_bytes())
+    (w.work / ".gitignore").write_text("__pycache__/\nagent/CLAUDE.md\n.dev.vars\nwrangler.local.jsonc\nnode_modules/\n")
+    (w.work / "package.json").write_text('{"version": "1.2.1"}'); git(w.work, "add", "-A"); git(w.work, "commit", "-q", "-m", "The real program")
+    git(w.work, "push", "-q", "origin", "main"); git(w.copy, "pull", "-q")
+    w.old = head(w)
+    git(w.work, "push", "-q", "origin", ":refs/tags/v1.3.0"); tag(w, "1.4.0"); w.to = "1.4.0"
+    all_ = {"owner": "Sam", "url": "https://tasks.example.com", "domain": "tasks.example.com", "worker": "tasks-sam", "timezone": "Asia/Kolkata", "where": "cloudflare", "ssh": "", "ssh_key": "", "address": "",
+            "look": 33, "chat": True, "save_usage": True, "bin": str(w.copy / "bin"), "mail": {"check": False, "words": 90, "tone": "short"}, "learn": False, "ask": False, "askHours": [9, 20],
+            "awake_on_battery": True, "replies": {"at": "09:30", "mail": False, "github": False}, **settings}
+    (CONF / "config.json").write_text(json.dumps(all_, indent=2) + "\n")
+    w.conf = (CONF / "config.json").read_bytes()
+    return w, all_
+
+
+check_in = f"""v=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])'); curl -s -X PUT -d "{{\\"$1\\": \\"$v\\"}}" "{URL}$2" >/dev/null"""
+(BIN / "report").write_text(f"#!/bin/sh\n{check_in}\n")
+(BIN / "npx").write_text('#!/bin/sh\necho npx "$@" >> "$HOME/calls"\ncase "$*" in *deploy*) report board /pretend;; esac\n')
+(BIN / "launchctl").write_text('#!/bin/sh\necho launchctl "$@" >> "$HOME/calls"\n[ "$1" != bootstrap ] || report have /api/version\n')
+(BIN / "systemctl").write_text('#!/bin/sh\necho systemctl "$@" >> "$HOME/calls"\ncase "$*" in *restart*) report have /api/version;; esac\n')
+for f in ("report", "npx", "launchctl", "systemctl"): (BIN / f).chmod(0o755)
+(BIN / "claude").write_text("#!/bin/sh\n")
+os.environ["TASKS_BOARD_TEST_REACH"] = URL + "/reach"
+for name, settings in (("by itself, totals off", {"stats": False}), ("by itself, totals on", {"updates": True})):
+    w, before = real_world(**settings); looked(w); later(25); looker = looked(w)
+    got = pick(looker)
+    r = by_itself(w, *got) if got else None
+    after = json.loads((CONF / "config.json").read_text())
+    check(f"{name}: the update went in", head(w) == w.new["1.4.0"] and any("went in by itself" in x for x in said()), (got, r and r.stderr, states(), calls()))
+    check(f"{name}: chat, totals, updates and every other setting are as they were", after == before, {k: (before.get(k), after.get(k)) for k in {*before, *after} if before.get(k) != after.get(k)})
+w, before = real_world(updates="ask", stats=False); allowed(w, "1.4.0")
+r = install(w)
+after = json.loads((CONF / "config.json").read_text())
+check('a press with "ask": it stays "ask", and every setting too', head(w) == w.new["1.4.0"] and after == before, (r.stderr, states(), after))
+del os.environ["TASKS_BOARD_TEST_REACH"]
 
 # --- the number
 readme = (HERE / "README.md").read_text()
