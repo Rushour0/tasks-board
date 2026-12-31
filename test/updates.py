@@ -223,6 +223,39 @@ check("an install that was cut off is said, with the lines to type", state.get("
 told.clear(); updates.Looker(w.copy).tick(call)
 check("and only once", "state" not in told[-1][2], told)
 
+# --- with Chat off: the use of Claude starts the look
+def used(w, command=("hooks/review-link.py",), chat=False, **more):
+    """One use of the hook or the command from the person's copy, then what reached the board."""
+    (CONF / "config.json").write_text(json.dumps({"url": URL, "owner": "Sam", "chat": chat, **more}))
+    board["puts"].clear(); start = time.time()
+    subprocess.run([sys.executable, str(w.copy / command[0]), *command[1:]], input="{}", capture_output=True, text=True)
+    took, end = time.time() - start, time.time() + (6 if chat is False else 2)
+    while not board["puts"] and time.time() < end: time.sleep(.05)
+    return board["puts"][-1] if board["puts"] else None, took
+mark, parts = CONF / "update-look", {"hooks__review-link.py": (HERE / "hooks/review-link.py").read_text(), "bin__board.py": (HERE / "bin/board.py").read_text(), "bin__review": (HERE / "bin/review").read_text()}
+def fresh(**more):
+    w = world(offer=False, started=False, **more); mark.unlink(missing_ok=True)
+    for name, text in parts.items(): f = w.copy / name.replace("__", "/"); f.parent.mkdir(exist_ok=True); f.write_text(text)
+    (w.copy / ".git/info/exclude").write_text("hooks/\nbin/board.py\nbin/review\n")
+    return w
+w = fresh()
+got, took = used(w)
+check("Chat off: one use of Claude, and the board knows the new version", got and got["have"] == "1.2.0" and got["new"]["version"] == "1.3.0" and got["blocked"] == {"why": "chat", "line": updates.by_hand(w.copy)}, got)
+check("the hook does not wait for it", took < 1.5, took)
+got, took = used(w)
+got = got or used(w, ("bin/review", "rules"))[0]
+check("a second use the same day looks nowhere", got is None, got)
+os.utime(mark, (time.time() - 27 * 3600,) * 2)
+check("the next day the command does it too", (used(w, ("bin/review", "rules"))[0] or {}).get("new", {}).get("version") == "1.3.0")
+mark.unlink()
+check("Chat on: the assistant looks, so this does not", used(w, chat=True)[0] is None and not mark.exists())
+check("\"updates\": false asks no one but your own board", used(w, updates=False)[0] == {"have": "1.2.0", "off": True, "new": None, "blocked": None})
+git(w.copy, "remote", "set-url", "origin", str(TOP / "nowhere")); mark.unlink()
+got = used(w)[0]; time.sleep(.2)
+check("no network: only the version here is said, and an hour later it is tried again", got == {"have": "1.2.0", "off": False} and 24.9 * 3600 < time.time() - mark.stat().st_mtime < 25.1 * 3600, got)
+w = fresh(); (w.copy / "notes.txt").write_text("mine")
+check("changes of your own are still named", (used(w)[0]["blocked"] or {}).get("why") == "changed")
+
 # --- the press
 good = {"id": 5, "age": 1000, "version": "1.3.0", "commit": "a" * 40}
 check("a fresh press is taken once", updates.wanted(good, None) and not updates.wanted(good, 5) and not updates.wanted(None, None))

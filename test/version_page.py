@@ -75,7 +75,7 @@ def state(**s):
 check("not signed in: no page and no press", http("/version")[0] == 401 and "Sign in" in http("/version")[2] and post(PRESS, cookie="nobody")[0] == 401)
 check("signing in comes back to it", 'value="/version"' in http("/version")[2])
 check("the laptop's word is for the publish key only", api("PUT", "version", {"have": "1.0.0"}, "wrong") == 401 and api("GET", "version", key="wrong") == 401)
-check("before any laptop spoke: the board's own number", f"<h1>Version {HAVE}</h1>" in page() and "This is the newest version." in page() and api("GET", "version") == {"board": HAVE, "have": "", "ago": None})
+check("before any laptop spoke: the board's own number", f"<h1>Version {HAVE}</h1>" in page() and "Your laptop has not looked for a newer one yet." in page() and api("GET", "version") == {"board": HAVE, "have": "", "ago": None})
 check("bad input is refused", http("/api/version", "PUT", b"[", authorization="Bearer " + PUB)[0] == 400 and api("PUT", "version", {"x": "y" * 30000}) == 413 and api("POST", "version", {}) == 405)
 offer()
 got = api("GET", "version")
@@ -100,7 +100,7 @@ check("the quiet way there at the end of Checks and of Auto learning", all(f'<a 
 check("no new row in Tasks", "quiet" not in body("/all") and body("/all").count('<section class="learn">') == 1)
 
 # --- blocked, offline
-for why, files, words in (("changed", ["a.py", XSS], "Your copy has changes of its own: a.py, &lt;img"), ("setup", [], "not started by setup.py")):
+for why, files, words in (("changed", ["a.py", XSS], "Your copy has changes of its own: a.py, &lt;img"), ("setup", [], "not started by setup.py"), ("chat", [], "The Update button needs Chat, and Chat is off")):
     offer(blocked={"why": why, "files": files, "line": "cd ~/tasks-board && git pull && python3 setup.py"})
     html = body()
     check(f"{why}: the reason and the line to type instead of the button", words in html and "cd ~/tasks-board &amp;&amp; git pull &amp;&amp; python3 setup.py" in html and 'value="update"' not in html and "<img" not in html, html)

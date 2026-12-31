@@ -1,5 +1,5 @@
 """Settings and network access shared by the command, the hook and the assistant. Settings live in ~/.config/review-board."""
-import base64, hashlib, json, os, re, shutil, socket, ssl, subprocess, threading, time
+import base64, hashlib, json, os, re, shutil, socket, ssl, subprocess, sys, threading, time
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -14,6 +14,22 @@ BASE = os.environ.get("REVIEW_BOARD_URL") or SET.get("url") or "http://localhost
 BIN = SET.get("bin") or str(Path(__file__).resolve().parent)  # as shown to Claude
 # Folder -> Claude settings folder, for people with a second Claude account: {"~/work": "~/.claude-work"}
 ACCOUNTS = {Path(k).expanduser(): Path(v).expanduser() for k, v in (SET.get("accounts") or {}).items()}
+
+
+def look_daily():
+    """With Chat off nothing runs here all day, so using Claude or `review` starts the look for a new version: once a day, by itself in the
+    background. All other times this costs one look at the age of a file."""
+    if SET.get("chat") is not False:
+        return  # the assistant looks
+    mark = CONF / "update-look"
+    try:
+        if mark.exists() and time.time() - mark.stat().st_mtime < 26 * 3600:
+            return
+        mark.touch()
+        subprocess.Popen([sys.executable, "-I", "-B", str(Path(__file__).resolve().parent.parent / "agent/updates.py"), "--look"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        pass
 
 
 def account_for(folder):

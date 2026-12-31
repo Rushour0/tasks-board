@@ -455,6 +455,7 @@ def main():
         say(f"\n{url} does not answer yet. A new address can take a few minutes.")
     elif not chat:
         first_look(url)
+        (CONF / "update-look").unlink(missing_ok=True)  # the next use of Claude looks for versions, and tells the board which one is here
     say("\nYour board is ready.\n")
     link(url)
     say("\nOnce it is open on your phone, add it to your home screen, open it from there, and tap Notify me.\nClaude sessions use it from now on; one that is open learns of it with your next message." + ("\nThe address changed: each phone has to scan the new sign-in link and tap Notify me again." if moving else ""))

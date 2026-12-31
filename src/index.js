@@ -21,7 +21,7 @@ const number = (v) => (NUMBER.test(v) ? v : "");
 const line = (v, n) => String(v ?? "").slice(0, n);
 const linesOf = (v, n, long = 160) => (Array.isArray(v) ? v : []).slice(0, n).map((x) => line(x, long));
 const offered = (o) => (number(o?.version) && /^[0-9a-f]{40,64}$/.test(o.commit) ? { version: o.version, commit: o.commit, notes: linesOf(o.notes, 6), changes: linesOf(o.changes, 20) } : null);
-const blockedBy = (b) => (["changed", "setup"].includes(b?.why) ? { why: b.why, files: linesOf(b.files, 5, 200), line: line(b.line, 300) } : null);
+const blockedBy = (b) => (["changed", "setup", "chat"].includes(b?.why) ? { why: b.why, files: linesOf(b.files, 5, 200), line: line(b.line, 300) } : null);
 function stateOf(x) {
   if (!x || !number(x.to) || !number(x.from)) return null;
   const at = { to: x.to, from: x.from };
@@ -506,7 +506,7 @@ export class Board extends DurableObject {
     // An install that stops reporting is not shown as running for ever: one step takes 15 minutes at most.
     // A failed one gives way to a version that is newer still.
     const state = s && now - s.at < (s.step ? 20 * 60_000 : 7 * DAY) && !(s.back && offer && offer.version !== s.to) ? s : null;
-    return { version: VERSION, have, offer, state, pressed: this.pressed(), blocked: v.blocked, off: v.off === true, hidden: v.hidden === offer?.version, awake: offer ? this.awake() : false };
+    return { version: VERSION, have, offer, state, pressed: this.pressed(), blocked: v.blocked, off: v.off === true, checked: "new" in v, hidden: v.hidden === offer?.version, awake: offer ? this.awake() : false };
   }
   // "Update", with the version and commit the page showed. Returns why it was not taken, or "".
   pressVersion(version, commit) {

@@ -366,8 +366,9 @@ It never installs by itself. If a step or the last check fails, the version you 
 
 - **Get it** (older copies, once by hand): `cd ~/tasks-board && git pull && python3 setup.py`. On your own server also `bin/server update`.
 - **What looking sends:** nothing about you or your board. Once a day your laptop asks the repository you cloned for its tags (`git ls-remote`).
+  With Chat on, the assistant does it. With Chat off, it goes along with your use of Claude, in the background.
 - **Turn it off:** add `"updates": false` to `~/.config/review-board/config.json` and run `python3 setup.py`.
-- **No button?** It needs Chat started by `setup.py` and a copy without changes of your own. The page then shows the line to type.
+- **No button?** It needs Chat on, started by `setup.py`, and a copy without changes of your own. The page then shows the line to type.
   On your own server it also needs `sudo` without a password.
 
 ## Good defaults and the mail check

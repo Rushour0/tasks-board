@@ -762,7 +762,7 @@ ${error ? `<p class="error" role="alert">${REFUSED[error] ?? REFUSED.gone}</p>` 
 const versionLine = (v) => (v ? `<a class="vline quiet" href="/version">Version ${esc(v)}</a>` : "");
 const outLine = (v) => (v?.offer && !v.hidden ? `<a class="vline" href="/version">${icon("up")}Version ${esc(v.offer.version)} is out</a>` : "");
 const STEPS = (to) => [`Got version ${to}`, "Saved the way back", "Updating the board", "Restarting Chat", "Checking that all works"];
-export function versionPage({ version, have, offer, state, pressed, blocked, off, hidden, awake }, { error = "", vapid = "", items = [] } = {}) {
+export function versionPage({ version, have, offer, state, pressed, blocked, off, checked, hidden, awake }, { error = "", vapid = "", items = [] } = {}) {
   const post = (what, inner, more = "") => `<form method="post" action="/version">${more}<input type="hidden" name="do" value="${what}">${inner}</form>`;
   const which = offer ? `<input type="hidden" name="version" value="${esc(offer.version)}"><input type="hidden" name="commit" value="${esc(offer.commit)}">` : "";
   const fold = (words, inner) => `<div class="folds"><details><summary>${words}</summary><div class="body">${inner}</div></details></div>`;
@@ -784,13 +784,13 @@ export function versionPage({ version, have, offer, state, pressed, blocked, off
     inner = `<p class="sum">Version ${esc(state.to)} did not start on your laptop. Nothing is lost.</p>${can ? post("update", `<button class="opt pick">Try again</button>`, which) : ""}${ask}${fold("What went wrong", `<p>${esc(state.back)}</p>`)}`;
   } else if (offer) {
     title = `Version ${offer.version} is out`;
-    const why = blocked && (blocked.why === "changed" ? `Your copy has changes of its own${blocked.files.length ? `: ${blocked.files.join(", ")}` : ""}. So there is no button.` : "Chat on your laptop was not started by setup.py, so there is no button.");
+    const why = blocked && (blocked.why === "changed" ? `Your copy has changes of its own${blocked.files.length ? `: ${blocked.files.join(", ")}` : ""}. So there is no button.` : blocked.why === "chat" ? "The Update button needs Chat, and Chat is off on your laptop." : "Chat on your laptop was not started by setup.py, so there is no button.");
     inner = `<p class="sum">You have ${esc(have)}.</p>${offer.notes.length ? list(offer.notes) : ""}${state?.refused && !error ? `<p class="error" role="alert">${esc(state.refused)}</p>` : ""}${
       why ? `<p class="say">${esc(why)} Type this on your laptop:</p>${typed(blocked.line)}` : !awake ? `<p class="say">Your laptop is offline, so there is no button yet. Open this again when it is awake.</p>`
         : `${post("update", `<button class="opt pick">Update<small>About 2 minutes. Chat pauses for that time.</small></button>`, which)}<p class="q">Your tasks, settings and rules stay as they are. If a check fails, ${esc(have)} comes back by itself.</p>`}${
       hidden ? "" : post("later", `<button class="vline quiet later-v">Not now</button>`, which)}${offer.changes.length ? fold("What changed in the code", list(offer.changes)) : ""}`;
   } else {
-    inner = `<p class="sum">${off ? "Looking for new versions is off." : "This is the newest version."}</p>`;
+    inner = `<p class="sum">${off ? "Looking for new versions is off." : checked ? "This is the newest version." : "Your laptop has not looked for a newer one yet."}</p>`;
   }
   return page("Version", `${nav(back("/all"), vapid)}<h1>${esc(title)}</h1><div class="vp">${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${inner}</div>`, { count: needsCount(items), tab: { here: "/all", needs: needsCount(items), inside: true } });
 }

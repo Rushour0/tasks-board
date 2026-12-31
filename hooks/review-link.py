@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
 sys.dont_write_bytecode = True
-from board import BASE, BIN, CONF, OWNER, SET
+from board import BASE, BIN, CONF, OWNER, SET, look_daily
 
 NAME = re.escape(OWNER.split()[0][:4]) if OWNER != "the user" else "you"
 
@@ -159,6 +159,7 @@ def judge(d):
 
 
 if __name__ == "__main__":
+    look_daily()
     try:
         reason = judge(json.load(sys.stdin))
         if reason:

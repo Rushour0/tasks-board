@@ -36,6 +36,8 @@ Set up my own task board from https://github.com/Rushour0/tasks-board
 If a step fails, show me the error and look in "If something goes wrong" in docs/guide.md. Don't work around it.
 ```
 
+**Have it already?** Update with `cd ~/tasks-board && git pull && python3 setup.py`.
+
 ## Or do it yourself
 
 1. Download it to a place where it can stay, and start the setup:

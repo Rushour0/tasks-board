@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Versions and updates. The assistant looks once a day for a newer tag (Looker). The install is a program of its own, a copy of this
+"""Versions and updates. The assistant looks once a day for a newer tag (Looker). With Chat off there is no assistant: then the use of Claude
+starts the look, once a day (look_daily in bin/board.py): updates.py --look. The install is a program of its own, a copy of this
 file in the settings folder, because it restarts the assistant: updates.py --install VERSION COMMIT, run in the folder of the code.
 It never installs by itself and sends nothing about you or your board to GitHub. It imports nothing of the assistant.
 Nothing a command prints is shown or logged: one filtered line of it goes to your board when a step fails."""
@@ -17,6 +18,7 @@ def service():
     return UNIT if UNIT.exists() and not PLIST.exists() else PLIST
 FIRST, DAY = float(os.environ.get("UPDATE_FIRST", 300)), 86400  # the first look, a few minutes after the start
 STEP, CHECK = float(os.environ.get("UPDATE_STEP", 900)), float(os.environ.get("UPDATE_CHECK", 180))  # seconds for one command; for the last check
+AGAIN = 26 * 3600  # seconds until the next look without the assistant; bin/board.py has the same
 PRESS = 600_000  # ms: an older press of Update is dropped
 VERSION = re.compile(r"\d{1,6}\.\d{1,6}\.\d{1,6}")
 COMMIT = re.compile(r"[0-9a-f]{40}([0-9a-f]{24})?")
@@ -151,6 +153,22 @@ def look(root):
         return {"new": {"version": high, "commit": commit, "notes": notes(root, obj), "changes": [c[:160] for c in changes]}, "blocked": blocked(root, commit)}
     except (OSError, ValueError, KeyError, Failed):
         return None
+
+
+def once(root):
+    """The look without the assistant. Says what it found to your board; without a network it is tried again in an hour."""
+    conf, have = read(CONF / "config.json", {}) or {}, version_of(root)
+    off = conf.get("updates") is False
+    found = {"new": None, "blocked": None} if off else look(root)
+    if found is None:
+        late = time.time() - AGAIN + 3600
+        os.utime(CONF / "update-look", (late, late))
+        found = {}
+    elif found["new"] and (found["blocked"] or {}).get("why") != "changed":
+        found["blocked"] = {"why": "chat", "line": by_hand(root)}
+    url, key = os.environ.get("REVIEW_BOARD_URL") or conf["url"], (CONF / "publish.key").read_text().strip()
+    urllib.request.urlopen(urllib.request.Request(url + "/api/version", json.dumps({"have": have, "off": off, **found}).encode(), method="PUT", headers={
+        "Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "tasks-board-updates"}), timeout=12).read()
 
 
 def busy():
@@ -413,5 +431,10 @@ def install(version, commit):
 if __name__ == "__main__":
     if len(sys.argv) == 4 and sys.argv[1] == "--install":
         install(sys.argv[2], sys.argv[3])
+    elif sys.argv[1:] == ["--look"]:
+        try:
+            once(Path(__file__).resolve().parent.parent)
+        except (OSError, ValueError, KeyError):
+            pass  # tomorrow again
     else:
-        sys.exit("Usage: updates.py --install VERSION COMMIT")
+        sys.exit("Usage: updates.py --look, or updates.py --install VERSION COMMIT")

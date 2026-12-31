@@ -105,7 +105,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
-from board import ACCOUNTS, BASE, CONF, H, OWNER, SET, Bell, fetch_files
+from board import ACCOUNTS, BASE, CONF, H, OWNER, SET, Bell, fetch_files, look_daily
 
 SECRET = re.compile(r"sk-ant-|sk-proj-|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30}|github_pat_|xox[abprs]-|-----BEGIN [A-Z ]*PRIVATE KEY|postgres(?:ql)?://[^\s:]+:[^\s@]+@|eyJ[\w-]{15,}\.eyJ")
 
@@ -586,6 +586,7 @@ def main():
     c = s.add_parser("say", help=f"answer something {OWNER} typed in the Chat box; notifies their phone"); c.add_argument("text")
     s.add_parser("rules", help="how to use this board, for a session that was open before the rules were in CLAUDE.md")
     a = p.parse_args()
+    look_daily()
     try:
         if a.cmd == "ask": publish(a, "review")
         elif a.cmd == "task": publish(a, a.state)
