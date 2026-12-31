@@ -1166,9 +1166,9 @@ export function itemPage(i, { mail = null, place = null, home = false, arrived =
   if (i.send) return mailPage(i, mail, { home, open, all, sent, vapid, machines, error, note, past: past ? `<h2>Earlier answers</h2>${past}` : "", from, evening });
   const r = reviewOf(i), planned = asking && i.plan;
   const checked = i.research ? markdown(i.research, i.id) : "", earlier = past ? `<h2>Earlier answers</h2>${past}` : "";
-  // With a plan each part has its own name, and what was checked comes last. On the short page one row stands for all of them.
+  // With a plan each part has its own name, and what was checked comes last. The first one is open, so there is something to read at once. On the short page one row stands for all of them.
   const about = planned
-    ? `<details class="all pl-s"><summary>Tell me more</summary></details><div class="parts">` + i.plan.more.map((m) => fold(esc(m.title), `<p class="lines">${esc(m.text)}</p>`)).join("") + fold("Pictures and more", i.body ? markdown(i.body, i.id) : "") + fold("What was checked", checked + earlier + from) + "</div>"
+    ? `<details class="all pl-s"><summary>Tell me more</summary></details><div class="parts">` + [...i.plan.more.map((m) => [esc(m.title), `<p class="lines">${esc(m.text)}</p>`]), ["Pictures and more", i.body ? markdown(i.body, i.id) : ""], ["What was checked", checked + earlier + from]].filter(([, body]) => body).map(([name, body], n) => fold(name, body, !n)).join("") + "</div>"
     : fold(asking ? "Tell me more" : "Details", (deciding ? "" : factsBox(i.facts)) + (i.plan ? planKept(i) : "") + (i.body ? markdown(i.body, i.id) : "") + (checked ? `<h2>What was checked</h2>${checked}` : "") + earlier + from);
   const top = `<div class="from" data-id="${i.id}"${near}>${project(i.project, asking ? " asks" : "")}${planned ? lengthSwitch(i, home) : ""}</div>`;
   const summary = i.summary ? `<p class="sum${planned ? " pl-s" : ""}">${esc(i.summary)}</p>` : "";
