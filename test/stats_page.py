@@ -81,7 +81,6 @@ html = page("/numbers?all")
 check("All boards: the numbers are there", 'href="/numbers?all"' in page("/numbers") and all(x in html for x in ("<b>14</b><small>boards active this week", "<b>6 of 11</b>", "Shorter answers</span>", "9 of 14", "Yours: 1 board, 42 answers")), html[-1500:])
 check("and nothing else that comes in", not any(x in html for x in ("<b>x", "<i>7", "<script>\"", "1.5.0<script")), html[-1500:])
 check("nobody sees it without signing in", http("/numbers?all")[0] == 401)
-board(set={"STATS_URL": NOWHERE})
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe)
@@ -92,6 +91,11 @@ with sync_playwright() as p:
         if OUT: g.screenshot(path=f"{OUT}/{name}.png")
     WIDE = "document.documentElement.scrollWidth - innerWidth"
     SMALL = "[...document.querySelectorAll('main :is(button, a, summary), .learn a')].filter((e) => e.checkVisibility() && !e.closest('details:not([open]) > :not(summary)')).map((e) => [e.textContent.trim().slice(0, 20), e.getBoundingClientRect()]).filter(([, r]) => r.height < 43.5 || r.width < 43.5).map(([t, r]) => [t, r.width, r.height])"
+    for w, h, scheme in ((320, 568, "light"), (390, 844, "dark"), (390, 844, "light"), (1440, 900, "dark")):
+        g = phone(w, h, scheme); g.goto(BASE + "/numbers"); g.get_by_text("All boards").click(); g.wait_for_url("**/numbers?all")
+        check(f"{w} {scheme}, All boards: opens from Your numbers, nothing sideways, everything can be tapped", g.evaluate(WIDE) <= 0 and not g.evaluate(SMALL) and not g.errs, (g.evaluate(WIDE), g.evaluate(SMALL), g.errs))
+        shot(g, f"all-{w}-{scheme}"); g.context.close()
+    board(set={"STATS_URL": NOWHERE})
     for w, h in ((320, 568), (390, 844), (1440, 900)):
         for scheme in ("dark", "light"):
             g = phone(w, h, scheme); at = f"{w} {scheme}"
@@ -142,6 +146,10 @@ with sync_playwright() as p:
         board(rows={"tried": False})
         g.goto(BASE + "/numbers"); share = g.locator("#share")
         if js:
+            g.evaluate("navigator.canShare = () => true; navigator.share = async (d) => { window.shared = d.files.map((f) => [f.name, f.type]); }")
+            share.click(); g.wait_for_function("() => window.shared")
+            check("where there is a share sheet the picture goes there", g.evaluate("shared") == [["my-numbers.png", "image/png"]], g.evaluate("shared"))
+            g.evaluate("navigator.canShare = () => false")
             with g.expect_download() as got: share.click()
             data = Path(got.value.path()).read_bytes()
             check("Share as a picture downloads a PNG of 1080 by 1080", got.value.suggested_filename == "my-numbers.png" and data[:8] == b"\x89PNG\r\n\x1a\n" and int.from_bytes(data[16:20], "big") == 1080 and len(data) > 10_000 and not g.errs, (len(data), g.errs))
