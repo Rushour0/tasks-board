@@ -9,6 +9,12 @@ from pathlib import Path
 H = Path.home()
 CONF = H / ".config/review-board"
 PLIST = H / "Library/LaunchAgents/com.tasks-board.agent.plist"
+UNIT = H / ".config/systemd/user/tasks-board-agent.service"  # the same on Linux
+
+
+def service():
+    """The file setup.py starts the assistant with on this machine."""
+    return UNIT if UNIT.exists() and not PLIST.exists() else PLIST
 FIRST, DAY = float(os.environ.get("UPDATE_FIRST", 300)), 86400  # the first look, a few minutes after the start
 STEP, CHECK = float(os.environ.get("UPDATE_STEP", 900)), float(os.environ.get("UPDATE_CHECK", 180))  # seconds for one command; for the last check
 PRESS = 600_000  # ms: an older press of Update is dropped
@@ -103,8 +109,11 @@ def by_hand(root):
 
 def started(root):
     """Did setup.py start this laptop's assistant, from this folder?"""
+    program = str(Path(root) / "agent/agent.py")
     try:
-        return str(Path(root) / "agent/agent.py") in plistlib.loads(PLIST.read_bytes())["ProgramArguments"]
+        if service() == UNIT:
+            return f'"{program.replace("%", "%%").replace("$", "$$")}"' in UNIT.read_text()
+        return program in plistlib.loads(PLIST.read_bytes())["ProgramArguments"]
     except (OSError, ValueError, KeyError, plistlib.InvalidFileException):
         return False
 
@@ -166,7 +175,9 @@ def start(root, version, commit):
     """In a session of its own, so that the restart of the assistant does not take it along."""
     CONF.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(Path(root) / "agent/updates.py", CONF / "updates.py")
-    p = subprocess.Popen([sys.executable, "-I", "-B", str(CONF / "updates.py"), "--install", version, commit], cwd=root, stdin=subprocess.DEVNULL,
+    # A systemd service takes all its processes with it when it restarts, so the install gets a scope of its own.
+    apart = ["systemd-run", "--user", "--scope", "--quiet", "--collect"] if UNIT.exists() and os.environ.get("INVOCATION_ID") and shutil.which("systemd-run") else []
+    p = subprocess.Popen([*apart, sys.executable, "-I", "-B", str(CONF / "updates.py"), "--install", version, commit], cwd=root, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     end = time.time() + 10
     while not busy() and p.poll() is None and time.time() < end:
@@ -286,7 +297,8 @@ class Install:
         self.branch = git(self.root, "rev-parse", "--abbrev-ref", "HEAD")
         self.saved = CONF / "update-back"
         self.saved.mkdir(mode=0o700, exist_ok=True)
-        for path in (CONF / "config.json", PLIST):
+        self.service = service()
+        for path in (CONF / "config.json", self.service):
             put(self.saved / path.name, path.read_bytes())
         put(CONF / "update-back.json", json.dumps({"old": old, "to": self.to, "from": self.have}).encode())
         self.old = old  # from here on there is a way back
@@ -353,8 +365,8 @@ class Install:
                         self.restore()
         except (OSError, ValueError, KeyError, Failed) as e:
             try:
-                if not PLIST.exists():
-                    put(PLIST, (self.saved / PLIST.name).read_bytes())
+                if not self.service.exists():
+                    put(self.service, (self.saved / self.service.name).read_bytes())
             except OSError:
                 pass
             self.report({"stuck": why[:200], "lines": lines(self.root, self.old or "HEAD")}, tries=8)

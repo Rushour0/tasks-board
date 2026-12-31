@@ -80,7 +80,7 @@ your laptop changes. The old board stays, sends its visitors to the new address,
 | `The board is paused until ...` | Cloudflare's free limit for the day is used up. See [the limits](#cloudflares-free-limits). |
 | `The board does not answer` | On your own server: `bin/server status`, then `bin/server logs`. |
 | No **Notify me** button on iPhone | Open the board from the home screen icon, not from Safari. |
-| Sessions do not use the board | Start a new session. Sessions that were already open do not know about it. |
+| Sessions do not use the board | A session that was already open learns of the board with your next message to it. Else start a new one. |
 | Chat says the laptop is offline | Check that the laptop is awake, then read `~/.config/review-board/agent.log`. |
 
 Running `python3 setup.py` again is always safe. It keeps your keys, your tasks and your own Claude settings.
@@ -125,6 +125,8 @@ whole conversation again.
 | `bin/review` | The command sessions use to ask, list, and wait for your answer. It refuses asks with no suggested answer or no research. |
 | `hooks/review-link.py` | Stops a session from ending on a question without a link to it. |
 | A section in `~/.claude/CLAUDE.md` | Tells every session how to use the board, and how to save usage if you said yes. |
+| `hooks/brief.py` | Gives those rules once to a session that was open before they were there, or before they changed. |
+| `skills/` | A few short skills, linked into `~/.claude/skills`. A name you already use stays yours. |
 | `agent/` (optional) | An always-on assistant behind the Chat box. It answers, passes messages and tapped answers to running sessions, starts new ones, and sends the list of open sessions: names and states, never messages or folder paths. Every 5 minutes it also sends how much is left on each Claude account, in percent, and how your checks are doing. It also asks a session for news on a task that was silent for an hour, then every half hour. |
 
 ## How a version is made
@@ -245,8 +247,12 @@ from a session is the id of a task on your board. A check the laptop runs itself
 
 ## Before you turn on Chat
 
-It lets your phone start work on your laptop, with no one there to approve each step. Anyone with your sign-in link can do the same.
-It is off unless you say yes. It works only while the laptop is on and online. On a work laptop, check that your company allows it.
+Chat lets your phone start work on this laptop. Whoever has your sign-in link can do that too. Turn it off with:
+`python3 setup.py --chat no`.
+
+No one is there to approve each step. The setup suggests yes, and a laptop that has it off keeps it off. It works only while the laptop
+is on and online. On a work laptop, check that your company allows it. On Linux it runs as a systemd service of yours; to keep it on
+after you sign out, run `loginctl enable-linger`.
 
 ## Change it
 

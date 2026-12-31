@@ -24,6 +24,8 @@ LOOK, GRACE = float(os.environ.get("AGENT_LOOK", 15)), float(os.environ.get("AGE
 NAME = "Tasks chat"
 HEAD = float(os.environ.get("AGENT_YES_HEAD", 10))  # how long the session that asked has to take a typed yes first
 SESSIONS, USAGE = float(os.environ.get("AGENT_SESSIONS", 20)), float(os.environ.get("AGENT_USAGE", 120))  # usage: 0 never looks
+# Only its own turns: work it hands on needs a task on the board.
+HOOKS = json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": f'python3 "{Path(__file__).resolve().parent.parent}/hooks/passed-on.py"', "timeout": 10}]}]}})
 LOST = (OSError, http.client.HTTPException, ValueError)
 RULES = learn.Rules(CONF, SET.get("learn") is not False, lambda *a: log(*a))  # "learn": false turns Auto learning off
 KEY = (CONF / "publish.key").read_text().strip()
@@ -90,7 +92,7 @@ ACCOUNT = {}  # set at the start, from "accounts" in the settings
 def run(text, session):
     """One turn. Returns (reply, session id)."""
     env = {**ENV, **ACCOUNT}
-    cmd = [CLAUDE, "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto", "--name", NAME, "--add-dir", str(private(FILES))]
+    cmd = [CLAUDE, "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto", "--name", NAME, "--add-dir", str(private(FILES)), "--settings", HOOKS]
     (HERE / "CLAUDE.md").write_text(instructions())  # Claude reads it from its folder at every turn
     if session:
         cmd += ["--resume", session]

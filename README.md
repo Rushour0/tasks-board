@@ -20,7 +20,8 @@ Set up my own task board from https://github.com/Rushour0/tasks-board
 2. Then ask me these four things at once, and wait for my answers:
    - My first name.
    - Where it runs: Cloudflare (free, suggest this) or a Linux server I already have. Never create or resize a server for me.
-   - Chat, yes or no. Suggest no. It lets my phone start work on this laptop, and so could anyone who has my sign-in link.
+   - Chat, yes or no. Suggest yes, and tell me this: "Chat lets your phone start work on this laptop. Whoever has your sign-in link
+     can do that too. Turn it off with: python3 setup.py --chat no".
    - The "save usage" rules, yes or no. Tell me what they say.
 3. Run it with my answers. It can take a few minutes. If Cloudflare opens in my browser, I sign in myself.
    python3 setup.py --owner "<my name>" --chat <yes or no> --save-usage <yes or no> --where cloudflare
@@ -43,7 +44,8 @@ If a step fails, show me the error and look in "If something goes wrong" in docs
    cd ~/tasks-board && python3 setup.py
    ```
 
-2. Answer the questions. Pressing Enter takes the suggested answer. On Cloudflare, its sign-in opens in your browser. On your own
+2. Answer the questions. Pressing Enter takes the suggested answer. Chat is suggested on: it lets your phone start work on this
+   laptop. Whoever has your sign-in link can do that too. Turn it off with: `python3 setup.py --chat no`. On Cloudflare, its sign-in opens in your browser. On your own
    server, the terminal prints an address to open.
 3. Scan the code it shows with your phone. Add the page to your home screen, open it from there, then tap **Notify me**.
 

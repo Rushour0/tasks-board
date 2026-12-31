@@ -11,11 +11,14 @@ H = Path.home()
 CONF = H / ".config/review-board"
 CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or H / ".claude")
 PLIST = H / "Library/LaunchAgents/com.tasks-board.agent.plist"
+UNIT = H / ".config/systemd/user/tasks-board-agent.service"
+SKILLS = HERE / "skills"
 START, END = "<!-- tasks-board:start -->", "<!-- tasks-board:end -->"
 LOOK = {"cloudflare": 15, "server": 4}  # seconds between looks for news: a server of your own has no daily limit
 BOARD = "sudo python3 -B /opt/tasks-board/current/server/board.py"
 NO_SERVER = 'This setup does not create a server. Get a small Linux server you can reach with ssh and read "Your own server" in docs/guide.md.'
-HOOK = f'python3 "{HERE}/hooks/review-link.py"'
+HOOK, BRIEF = (f'python3 "{HERE}/hooks/{n}.py"' for n in ("review-link", "brief"))
+SIGN_IN = "Chat lets your phone start work on this laptop. Whoever has your sign-in link can do that too. Turn it off with: python3 setup.py --chat no"
 RULES = """{start}
 ## Task board (every session)
 
@@ -40,6 +43,8 @@ RULES = """{start}
   `--yes "the exact words"` (`review ask push-1 --title "Put it on GitHub?" --yes "Put it on GitHub" --option "Not now" ...`),
   then `review wait push-1` in the background. Go on only when it prints `"yes": true` with those words, or {owner} typed them
   in this session. The yes counts once and only for that.
+- Skills from the board: `ask-on-the-board` before asking them, `small-steps` for a big or vague job, `find-the-cause` when something breaks,
+  `check-before-done` before saying done, `look-again` before a commit or release, `plain-words` for whatever they will read.
 {usage}{end}
 """
 USAGE = """
@@ -81,36 +86,117 @@ def backup(path):
         shutil.copy2(path, copy)
 
 
-def hook(on):
+def hook(on, brief=False):
+    """Our own entries only: every other one stays as it is."""
     path = CLAUDE / "settings.json"
     s = json.loads(path.read_text()) if path.exists() else {}  # broken JSON stops the setup here, with nothing changed
-    stop = s.get("hooks", {}).get("Stop", [])
-    if any("review-link.py" in h.get("command", "") and h["command"] != HOOK for g in stop for h in g.get("hooks", [])) and on:
-        return say("Your Claude settings already run a review-link hook. Left as it is.")
-    for g in stop:
-        g["hooks"] = [h for h in g.get("hooks", []) if h.get("command") != HOOK]
-    stop = [g for g in stop if g["hooks"]]
-    if on:
-        stop.append({"hooks": [{"type": "command", "command": HOOK, "timeout": 10}]})
-    if stop: s.setdefault("hooks", {})["Stop"] = stop
-    elif "Stop" in s.get("hooks", {}): del s["hooks"]["Stop"]
+    for event, command, want in (("Stop", HOOK, on), ("UserPromptSubmit", BRIEF, brief)):
+        groups = s.get("hooks", {}).get(event, [])
+        if want and command == HOOK and any("review-link.py" in h.get("command", "") and h["command"] != HOOK for g in groups for h in g.get("hooks", [])):
+            say("Your Claude settings already run a review-link hook. Left as it is.")
+            continue
+        for g in groups:
+            g["hooks"] = [h for h in g.get("hooks", []) if h.get("command") != command]
+        groups = [g for g in groups if g["hooks"]]
+        if want: groups.append({"hooks": [{"type": "command", "command": command, "timeout": 10}]})
+        if groups: s.setdefault("hooks", {})[event] = groups
+        elif event in s.get("hooks", {}): del s["hooks"][event]
     if on or path.exists():
         write(path, json.dumps(s, indent=2, ensure_ascii=False) + "\n")
 
 
-def rules(text):
+def parts():
+    """CLAUDE.md without our block, and whether the person explains the board there themselves. A block of ours keeps getting the new words."""
     path = CLAUDE / "CLAUDE.md"
     old = path.read_text() if path.exists() else ""
     rest = re.sub(re.escape(START) + r".*?" + re.escape(END) + r"\n?", "", old, flags=re.S).rstrip()
-    if text and "bin/review" in rest and START not in old:  # a block of ours that is there keeps getting the new words
+    return path, rest, "bin/review" in rest and START not in old
+
+
+def rules(text):
+    path, rest, theirs = parts()
+    if text and theirs:
         return say(f"Your {path.name} already explains the board. Left as it is.")
     if text or path.exists():
         write(path, (rest + "\n\n" + text if rest and text else text or rest + "\n"))
 
 
+def briefing(text):
+    """The block's words, for sessions that were open before them (hooks/brief.py), and since when they are these."""
+    f = CONF / "rules.json"
+    if not text:
+        return f.unlink(missing_ok=True)
+    try:
+        same = json.loads(f.read_text())["text"] == text
+    except (OSError, ValueError, KeyError):
+        same = False
+    if not same:
+        write(f, json.dumps({"text": text, "at": time.time()}) + "\n", private=True)
+
+
+def skills(on):
+    """A link for each of our skills. A name that is taken stays the person's; only links of ours are ever removed."""
+    to = CLAUDE / "skills"
+    for link in to.iterdir() if to.is_dir() else []:
+        if link.is_symlink() and os.readlink(link).startswith(str(SKILLS) + os.sep) and (not link.exists() or not on and os.readlink(link) == str(SKILLS / link.name)):
+            link.unlink()
+    taken = []
+    for skill in sorted(SKILLS.glob("*/SKILL.md")) if on else []:
+        link = to / skill.parent.name
+        if not os.path.lexists(link):
+            to.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(skill.parent)
+        elif not (link.is_symlink() and os.readlink(link) == str(skill.parent)):
+            taken.append(link.name)
+    if taken:
+        say("You have skills of your own with these names, so ours were not added: " + ", ".join(taken))
+
+
+def path_for_agent():
+    dirs = [str(Path(p).parent) for p in (shutil.which("claude"), shutil.which("node")) if p]
+    return ":".join(dict.fromkeys([*dirs, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]))
+
+
+def service(on):
+    """Linux: a systemd service of the person's own, where there is systemd."""
+    by_hand = "The Chat assistant starts itself only on a Mac. Elsewhere, keep this running: python3 agent/agent.py"
+    ctl = lambda *a: run("systemctl", "--user", *a, capture_output=True)
+    works = bool(shutil.which("systemctl")) and not ctl("show-environment").returncode
+    if on and not works:
+        return say(by_hand)
+    if on and any(p != UNIT and p.is_file() and "agent/agent.py" in p.read_text(errors="ignore") for p in UNIT.parent.glob("*.service")):
+        return say("A Chat assistant is already installed on this laptop. Left as it is.")
+    if not on:
+        if UNIT.exists():
+            if works: ctl("disable", "--now", UNIT.name)
+            UNIT.unlink()
+            if works: ctl("daemon-reload")
+        return
+    quoted = lambda text: '"' + str(text).replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$") + '"'
+    log = str(CONF / "agent.log").replace("%", "%%")
+    write(UNIT, f"""[Unit]
+Description=Chat assistant of your task board
+
+[Service]
+ExecStart={quoted(sys.executable)} {quoted(HERE / "agent/agent.py")}
+Environment={quoted("PATH=" + path_for_agent()).replace("$$", "$")} LANG=en_US.UTF-8
+Restart=always
+RestartSec=15
+StandardOutput=append:{log}
+StandardError=append:{log}
+
+[Install]
+WantedBy=default.target
+""")
+    for step in (("daemon-reload",), ("enable", UNIT.name), ("restart", UNIT.name)):
+        r = ctl(*step)
+        if r.returncode:
+            return say("The Chat assistant did not start:", r.stderr.strip())
+
+
 def agent(on, battery=False):
     if sys.platform != "darwin":
-        return say("The Chat assistant starts itself only on a Mac. Elsewhere, keep this running: python3 agent/agent.py") if on else None
+        return service(on)
     who = f"gui/{os.getuid()}"
     if on and any(p != PLIST and b"agent/agent.py" in p.read_bytes() for p in PLIST.parent.glob("*.plist")):
         return say("A Chat assistant is already installed on this laptop. Left as it is.")
@@ -121,12 +207,11 @@ def agent(on, battery=False):
     if not on:
         return
     log = str(CONF / "agent.log")
-    dirs = [str(Path(p).parent) for p in (shutil.which("claude"), shutil.which("node")) if p]
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     PLIST.write_bytes(plistlib.dumps({
         "Label": "com.tasks-board.agent", "RunAtLoad": True, "KeepAlive": True, "ThrottleInterval": 15,
         "ProgramArguments": ["/usr/bin/caffeinate", "-si" if battery else "-s", sys.executable, str(HERE / "agent/agent.py")],
-        "EnvironmentVariables": {"PATH": ":".join(dict.fromkeys([*dirs, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])), "LANG": "en_US.UTF-8"},
+        "EnvironmentVariables": {"PATH": path_for_agent(), "LANG": "en_US.UTF-8"},
         "StandardOutPath": log, "StandardErrorPath": log}))
     r = run("launchctl", "bootstrap", who, str(PLIST), capture_output=True)
     if r.returncode:
@@ -240,7 +325,7 @@ def main():
             sys.exit("Run the setup first: python3 setup.py")
         return link(json.loads((CONF / "config.json").read_text())["url"])
     if a.uninstall:
-        agent(False); hook(False); rules("")
+        agent(False); hook(False); rules(""); briefing(""); skills(False)
         old = json.loads((CONF / "config.json").read_text()) if (CONF / "config.json").exists() else {}
         if old.get("where") == "server":
             key = f"-i {shlex.quote(old['ssh_key'])} " if old.get("ssh_key") else ""
@@ -293,8 +378,8 @@ def main():
             sys.exit(f"{e}\n{NO_SERVER}")
     if a.chat: chat = a.chat == "yes"
     else:
-        say("\nThe Chat box lets you start work on this laptop from your phone. Anyone holding your sign-in link could do the same.")
-        chat = ask("Turn it on? yes or no", "yes" if old.get("chat") else "no").lower().startswith("y")
+        say("\n" + SIGN_IN)
+        chat = ask("Turn it on? yes or no", "yes" if old.get("chat", not old) else "no").lower().startswith("y")
     if a.save_usage: save = a.save_usage == "yes"
     elif not sys.stdin.isatty(): save = old.get("save_usage", False)  # nobody to ask: add nothing new
     else:
@@ -339,15 +424,18 @@ def main():
         say(f"Moved {moved.get('items', 0)} tasks, {moved.get('messages', 0)} messages and {moved.get('files', 0)} files to {url}")
         retire(old, url, not a.no_deploy, name, timezone)
     for n in ("settings.json", "CLAUDE.md"): backup(CLAUDE / n)
-    hook(True)
-    rules(RULES.format(start=START, end=END, owner=owner, url=url, bin=old.get("bin") or HERE / "bin",
-                       usage=USAGE.format(owner=owner) if save else ""))
+    block = RULES.format(start=START, end=END, owner=owner, url=url, bin=old.get("bin") or HERE / "bin", usage=USAGE.format(owner=owner) if save else "")
+    theirs = parts()[2]
+    hook(True, brief=not theirs)
+    rules(block)
+    briefing("" if theirs else block.replace(START, "").replace(END, "").strip())
+    skills(True)
     agent(chat, old.get("awake_on_battery", False))
     if not reachable(url):
         say(f"\n{url} does not answer yet. A new address can take a few minutes.")
     say("\nYour board is ready.\n")
     link(url)
-    say("\nOnce it is open on your phone, add it to your home screen, open it from there, and tap Notify me.\nClaude sessions you start from now on will use it." + ("\nThe address changed: each phone has to scan the new sign-in link and tap Notify me again." if moving else ""))
+    say("\nOnce it is open on your phone, add it to your home screen, open it from there, and tap Notify me.\nClaude sessions use it from now on; one that is open learns of it with your next message." + ("\nThe address changed: each phone has to scan the new sign-in link and tap Notify me again." if moving else ""))
 
 
 main()

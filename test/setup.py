@@ -1,6 +1,6 @@
 """The setup writes its rules into a pretend home folder, with and without the "save usage" part, and takes them out again.
 Usage: python3 test/setup.py   (a few seconds; puts nothing online and leaves your own settings alone)"""
-import json, os, pty, subprocess, sys, tempfile, threading
+import json, os, pty, shutil, subprocess, sys, tempfile, threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -24,6 +24,9 @@ web = HTTPServer(("127.0.0.1", 0), Board)
 threading.Thread(target=web.serve_forever, daemon=True).start()
 home = Path(tempfile.mkdtemp()); (home / ".claude").mkdir(); (home / "bin").mkdir()
 (home / "bin/claude").write_text("#!/bin/sh\n"); (home / "bin/claude").chmod(0o755)
+# Pretend service managers: the real ones are never called. systemctl writes down what it was asked, and fails when told to.
+(home / "bin/launchctl").write_text("#!/bin/sh\nexit 0\n"); (home / "bin/launchctl").chmod(0o755)
+(home / "bin/systemctl").write_text(f'#!/bin/sh\necho "$*" >> {home}/systemctl.log\ntest ! -e {home}/no-systemd\n'); (home / "bin/systemctl").chmod(0o755)
 rules, settings = home / ".claude/CLAUDE.md", home / ".claude/settings.json"
 rules.write_text("# Mine\n"); settings.write_text('{"model": "haiku"}')
 # A copy: the setup writes the keys next to itself, and a real board's keys must stay as they are.
@@ -31,6 +34,7 @@ copy = home / "board"; copy.mkdir()
 for n in ("setup.py", "wrangler.jsonc"): (copy / n).write_text((HERE / n).read_text())
 (copy / "server").mkdir()
 (copy / "server/remote.py").write_text((HERE / "server/remote.py").read_text())
+for n in ("hooks", "skills"): shutil.copytree(HERE / n, copy / n)
 env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"} | {"HOME": str(home), "PATH": f"{home / 'bin'}:{os.environ['PATH']}"}
 
 
@@ -174,4 +178,90 @@ conf.write_text(json.dumps({**saved(), "look": 9}))
 code, out = said("--where", "cloudflare", *quiet, "--no-deploy", old_url)
 check("moving back copies everything and tells the server", code == 0 and old.tables == full and f"board.py moved {old_url}" in calls.read_text(), out + calls.read_text())
 check("a look the person chose is kept", saved()["look"] == 9 and saved()["where"] == "cloudflare", saved())
+
+
+# ---- what comes with the board: hooks, rules for open sessions, skills, and Chat on ----
+for f in (conf, rules, settings): f.unlink(missing_ok=True)
+shutil.rmtree(home / ".claude/skills", ignore_errors=True)
+rules.write_text("# Mine\n")
+skills_dir, ours = home / ".claude/skills", sorted(p.name for p in (HERE / "skills").iterdir())
+here_url = ("--owner", "Sam", "--no-deploy", here, "--save-usage", "no")
+record = home / ".config/review-board/rules.json"
+told = lambda: json.loads(record.read_text())
+commands = lambda event: [h["command"] for g in json.loads(settings.read_text()).get("hooks", {}).get(event, []) for h in g["hooks"]]
+own_hooks = {"Stop": [{"hooks": [{"type": "command", "command": "say done"}]}], "UserPromptSubmit": [{"matcher": "x", "hooks": [{"type": "command", "command": "note.sh"}]}]}
+settings.write_text(json.dumps({"model": "haiku", "hooks": own_hooks}))
+(skills_dir / "plain-words").mkdir(parents=True); (skills_dir / "plain-words/SKILL.md").write_text("my own")
+(skills_dir / "gone").symlink_to(copy.resolve() / "skills/not-there-any-more"); (skills_dir / "elsewhere").symlink_to(home / "nowhere")
+code, out = said(*here_url)
+SENTENCE = "Chat lets your phone start work on this laptop. Whoever has your sign-in link can do that too. Turn it off with: python3 setup.py --chat no"
+check("a first install with nobody to ask has Chat on", saved()["chat"] is True and SENTENCE in out, out)
+check("the person's own hooks stay, ours are beside them", commands("Stop")[0] == "say done" and commands("UserPromptSubmit")[0] == "note.sh"
+      and len(commands("Stop")) == 2 and "hooks/review-link.py" in commands("Stop")[1] and len(commands("UserPromptSubmit")) == 2 and "hooks/brief.py" in commands("UserPromptSubmit")[1], settings.read_text())
+check("the rules are kept for open sessions, without the marks of the block", "## Task board" in told()["text"] and "tasks-board:" not in told()["text"] and told()["at"] > 0)
+at = told()["at"]
+said(*here_url)
+check("the same rules keep their time", told()["at"] == at and len(commands("UserPromptSubmit")) == 2)
+said(*here_url, "--save-usage", "yes")
+check("changed rules get a new one", told()["at"] > at and "Save usage" in told()["text"])
+linked = {p.name for p in skills_dir.iterdir() if p.is_symlink() and p.resolve().parent == copy.resolve() / "skills"}
+check("each skill is linked, but not over one of the person's own", linked == set(ours) - {"plain-words"} and (skills_dir / "plain-words/SKILL.md").read_text() == "my own", linked)
+check("and the taken name is said", "plain-words" in said(*here_url)[1])
+check("a link of ours that leads nowhere goes, another's stays", not (skills_dir / "gone").is_symlink() and (skills_dir / "elsewhere").is_symlink())
+check("the block says which skill for which moment", all(f"`{n}`" in rules.read_text() for n in ours))
+code, out = said(*here_url, "--chat", "no")
+check("Chat off stays off", saved()["chat"] is False and said(*here_url)[0] == 0 and saved()["chat"] is False)
+said("--uninstall")
+check("the uninstall takes out our hooks, links and rules, and nothing else", json.loads(settings.read_text()) == {"model": "haiku", "hooks": own_hooks} and not record.exists()
+      and sorted(p.name for p in skills_dir.iterdir()) == ["elsewhere", "plain-words"], (settings.read_text(), list(skills_dir.iterdir())))
+rules.write_text("# Mine\nUse bin/review for the board.\n")
+said(*here_url)
+check("who explains the board themselves gets no rules for open sessions", not record.exists() and not any("brief.py" in c for c in commands("UserPromptSubmit")) and any("review-link.py" in c for c in commands("Stop")))
+
+# ---- an update from the last release ----
+said("--uninstall"); shutil.rmtree(skills_dir); conf.unlink()
+rules.write_text("# Mine\n\nKeep this.\n"); settings.write_text(json.dumps({"hooks": own_hooks}))
+new_setup = (copy / "setup.py").read_text()
+(copy / "setup.py").write_text(subprocess.run(["git", "show", "v1.2.0:setup.py"], cwd=HERE, capture_output=True, text=True, check=True).stdout)
+said(*here_url, "--chat", "no")
+(skills_dir / "mine").mkdir(parents=True); (skills_dir / "mine/SKILL.md").write_bytes(b"mine \xc3\xa9\r\n")
+rules.write_text(rules.read_text() + "\nAfter the block.\n")
+(copy / "setup.py").write_text(new_setup)
+before = rules.read_text()
+code, out = said("--no-deploy", here)
+after = rules.read_text()
+outside = lambda t: t.split("<!-- tasks-board:start -->")[0] + t.split("<!-- tasks-board:end -->")[1]
+check("1.2.0: the old block is out, the new one is in", "Skills from the board" in after and "Skills from the board" not in before and after.count("tasks-board:start") == 1, after)
+check("the person's own words are byte for byte the same", outside(after).split() == outside(before).split() and "# Mine\n\nKeep this.\n" in after and "After the block." in after, (before, after))
+check("their hooks and skills too", commands("Stop")[0] == "say done" and commands("UserPromptSubmit")[0] == "note.sh" and (skills_dir / "mine/SKILL.md").read_bytes() == b"mine \xc3\xa9\r\n" and len(commands("UserPromptSubmit")) == 2)
+check("and Chat stays off", saved()["chat"] is False)
+
+
+# ---- Linux: the assistant is a service of the person's own ----
+unit, log = home / ".config/systemd/user/tasks-board-agent.service", home / "systemctl.log"
+
+
+def linux(*more):
+    code = f"import runpy, sys; sys.platform = 'linux'; sys.argv = {[str(copy / 'setup.py'), *more]!r}; runpy.run_path(sys.argv[0], run_name='__main__')"
+    r = subprocess.run([sys.executable, "-c", code], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90)
+    return r.returncode, r.stdout + r.stderr
+
+
+log.unlink(missing_ok=True)
+code, out = linux(*here_url, "--chat", "yes")
+text = unit.read_text() if unit.exists() else ""
+check("Linux: a service that starts again by itself", code == 0 and "agent/agent.py" in text and "Restart=always" in text and "WantedBy=default.target" in text, out + text)
+asked = log.read_text() if log.exists() else ""
+check("it is read, turned on and started", all(x in asked for x in ("--user daemon-reload", "--user enable tasks-board-agent.service", "--user restart tasks-board-agent.service")), asked)
+sys.path.insert(0, str(HERE / "agent")); sys.dont_write_bytecode = True
+import updates
+updates.UNIT, updates.PLIST = unit, home / "no.plist"
+check("an update knows that setup started it", updates.started(copy.resolve()) and not updates.started(home / "other"))
+log.write_text("")
+linux(*here_url, "--chat", "no")
+check("off: stopped and taken away", not unit.exists() and "--user disable --now tasks-board-agent.service" in log.read_text(), log.read_text())
+(home / "no-systemd").write_text("")
+code, out = linux(*here_url, "--chat", "yes")
+check("without a working systemctl: the line to run it", code == 0 and not unit.exists() and "keep this running: python3 agent/agent.py" in out, out)
+(home / "no-systemd").unlink()
 sys.exit(bool(fails))
