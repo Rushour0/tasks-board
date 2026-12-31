@@ -191,6 +191,8 @@ r = one(MAIL); check("of two with that name, the one with our timer, in either a
 
 # A timer that is replaced is not a timer that was removed
 def cron(name, inp, s, use="t7"): return {"type": "assistant", "timestamp": at(s), "message": {"content": [{"type": "tool_use", "id": use, "name": name, "input": inp}]}}
+fresh(*made(), fire(-60), says("API Error", isApiErrorMessage=True), cron("Bash", {"command": "ls"}, -30)); r = one(MAIL)
+check("at work again after an error: it runs, before it has said a word", r["running"] and not r["problem"], r)
 gone = lambda s, tid="6eddf589": cron("CronDelete", {"id": tid}, s)
 fresh(*made(), fire(-900), says("1 new order"), END, gone(-10)); c = C.Checks(); r = one(MAIL, c)
 check("just removed: a new one may be coming, so nothing is said", not r["problem"] and r["next"] and r["ran"], r)
