@@ -390,6 +390,11 @@ def main():
     def report():  # beside the turns, so a long one does not freeze the list
         while True:
             try:
+                if sessions.working():  # between two polls of the messages too
+                    QUIET.stir()
+            except Exception as e:
+                log("updates:", type(e).__name__)
+            try:
                 reporter.look()
             except LOST:
                 pass
@@ -552,13 +557,14 @@ def main():
         if not batch and not item and calm and looker.ripe() and idle.acquire(blocking=False):
             try:
                 target = looker.pick(call)
-                if target and not running():  # looked at again right before the start
+                # Looked at again right before the start, also whether a message came in meanwhile.
+                if target and not running() and not call("GET", f"/api/messages?after={s.get('last', 0)}&machine={me}"):
                     log("update by itself to", target[0])
                     updates.start(HERE.parent, *target, auto=True)
                     looker.again()
                     updating = True
                     continue
-            except OSError as e:
+            except LOST as e:
                 log("updates:", type(e).__name__)
             finally:
                 idle.release()

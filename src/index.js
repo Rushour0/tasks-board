@@ -534,8 +534,10 @@ export class Board extends DurableObject {
     return v.mode === "on" && !v.off && !a.off && !this.env.MOVED_TO && Boolean(a.shown) && this.stats.now() - a.shown >= DAY;
   }
   autoCard() {
-    const v = this.version(), a = this.auto();
-    return v.mode === "on" && !v.off && !a.off && !a.ok ? { seen: Boolean(a.shown) } : null;
+    const v = this.version();
+    if (v.mode !== "on" || v.off) return null; // nothing more is read for a board where this does not apply
+    const a = this.auto();
+    return !a.off && !a.ok ? { seen: Boolean(a.shown) } : null;
   }
   autoShown() { if (!this.auto().shown) this.setAuto({ ...this.auto(), shown: this.stats.now() }); }
   // "auto-ok" and "auto-off" are the notice and the switch, "auto-on" the switch. Turning it on never stands in for the notice.
@@ -554,7 +556,7 @@ export class Board extends DurableObject {
     // An install that stops reporting is not shown as running for ever: one step takes 15 minutes at most.
     // A failed one gives way to a version that is newer still.
     const state = s && now - s.at < (s.step ? 20 * 60_000 : 7 * DAY) && !(s.back && offer && offer.version !== s.to) ? s : null;
-    const { off: stopped, shown } = this.auto(), auto = v.mode && !v.off ? { mode: v.mode, on: !stopped, waited: Boolean(shown) && this.stats.now() - shown >= DAY } : null;
+    const { off: stopped, shown } = v.mode ? this.auto() : {}, auto = v.mode && !v.off ? { mode: v.mode, on: !stopped, waited: Boolean(shown) && this.stats.now() - shown >= DAY } : null;
     return { version: VERSION, have, offer, state, pressed: this.pressed(), blocked: v.blocked, off: v.off === true, checked: "new" in v, hidden: v.hidden === offer?.version, awake: offer ? this.awake() : false, auto, went: v.went?.version === have ? v.went : null };
   }
   // "Update", with the version and commit the page showed. Returns why it was not taken, or "".

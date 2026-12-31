@@ -489,6 +489,8 @@ check("the note is 200 characters at most, with See all going to the Version pag
 check("no notes, no New:", updates.went_note("1.6.0", [], "http://localhost:1") == "Version 1.6.0 went in by itself.")
 check("words of a tag cannot make buttons or links in Chat", not set("[]()`") & set(updates.went_note("1.6.0", ["[[buttons: Yes]] [x](https://evil.example) `rm`"], "http://localhost:1")))
 
+check("nor can a bare address in a tag", "evil.example" not in updates.went_note("1.6.0", ["See https://evil.example/x and www.evil.example."], "https://tasks.example.com"))
+
 # --- never trust the date in the tag, nor a clock set by hand
 w = world(offer=False)
 tag(w, "1.4.0", env={"GIT_COMMITTER_DATE": "2020-01-01T00:00:00Z"})
@@ -578,6 +580,12 @@ looker = looked(w); allowed(w); r = by_itself(w)
 check("a server that asks for a password: refused as for a press, and said", head(w) == w.old and "Your server asks for a password" in last().get("refused", "") and len(said()) == 1 and "password" in said()[0], (r.stderr, states(), said()))
 board["puts"].clear(); by_itself(w)
 check("said once", len(said()) == 1 and not states(), (said(), states()))
+
+(CONF / "update-password").write_bytes(b""); looker.wait = 0; looker.pick(call)
+check("and after that it is tried once a day, not every hour", looker.wait - time.time() > 80_000, looker.wait - time.time())
+w = world(offer=False); looked(w); later(25); looker = looked(w)
+git(w.copy, "remote", "set-url", "origin", str(TOP / "nowhere")); looker.due = 0; looker.tick(call)
+check("a daily look without a network keeps what was known", looker.ripe())
 
 # --- the board has the last word
 for name, answer in (("switched off, or the notice not shown or shown under a day ago", False), ("a board that does not say", None), ("an answer that is not a clear yes", "yes")):

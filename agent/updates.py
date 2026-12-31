@@ -213,7 +213,7 @@ def tried(version, commit):
 def went_note(version, news, url):
     """The line in Chat after a version went in by itself: 200 characters at most, as they show."""
     said = f"Version {version} went in by itself."
-    news = " ".join(re.sub(r"[\[\]()`*]", "", x) for x in news).strip()
+    news = " ".join(" ".join(re.sub(r"https?://\S+|www\.\S+|[\[\]()`*]", "", x) for x in news).split())
     link = url.startswith("https://")  # Chat shows no other link
     room = 200 - (len(" See all") if link else 0)
     if news:
@@ -339,8 +339,8 @@ class Looker:
                 self.found = found
                 if found["new"]:
                     self.offer()
-            if self.auto == "on":
-                self.fit = self.fitting(call)
+                if self.auto == "on":
+                    self.fit = self.fitting(call)
         say = {"have": self.have, "off": not self.on, **(self.found if self.on else {"new": None, "blocked": None}), **({"mode": self.auto} if self.auto and self.on else {})}
         if back:
             say["state"] = {"stuck": "The update was cut off before it was done.", "lines": lines(self.root, back["old"]), "to": back["to"], "from": back["from"]}
@@ -368,7 +368,7 @@ class Looker:
         try:
             return fitting(self.root, now)
         except (OSError, ValueError, KeyError, Failed):
-            return []
+            return self.fit  # what was known stays; the install looks at all of it again
 
     def ripe(self):
         """Cheap, from what is known already: is something a day old, and no try just made?"""
@@ -387,7 +387,8 @@ class Looker:
                 return None
         except (OSError, ValueError, KeyError, Failed, http.client.HTTPException):
             return None
-        self.wait, self.picked = time.time() + RETRY, target
+        # A server that asks for a password is said once; after that it is enough to look once a day.
+        self.wait, self.picked = time.time() + (DAY if (CONF / "update-password").exists() else RETRY), target
         self.offer()
         return target
 
