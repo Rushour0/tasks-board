@@ -67,11 +67,12 @@ check("the pages besides Home do not count as shown either", "Starts a day after
 check("the numbers of the last 7 days", all(x in html for x in ("<b>42</b><small>questions answered", "<b>4 min</b><small>half were answered faster", "<b>74%</b><small>took the suggestion", "<b>57</b><small>tasks finished")), re.findall(r"<b>[^<]*</b><small>[^<]*", html))
 
 # --- the developer's own board: what all boards together say. It never shows more than names from the code, numbers and versions.
+odd = True
 class Other(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         ok = self.headers.get("authorization") == "Basic " + base64.b64encode(b"board:a-made-up-key").decode() and self.headers.get("accept") == "application/json"
-        b = json.dumps({"active": 14, "answers": 35, "fourth": 6, "of": 11, "minutes": 5, "told": 14, "topics": [["shorter", 9], ["<b>x", "<i>7"]], "versions": [["1.5.0<script>", 14]], "marked": [["MINE", 1, 42]]}).encode()
+        b = json.dumps({"active": 14, "answers": 35, "fourth": 6, "of": 11, "minutes": 5, "told": 14, "topics": [["shorter", 9], ["plainer", 6], ["pictures", 5], *([["<b>x", "<i>7"]] if odd else [])], "versions": [["1.5.0<script>" if odd else "1.5.0", 14]], "marked": [["MINE", 1, 42]]}).encode()
         self.send_response(200 if ok else 401); self.send_header("content-length", str(len(b) if ok else 0)); self.end_headers()
         if ok: self.wfile.write(b)
 other = HTTPServer(("127.0.0.1", 0), Other); threading.Thread(target=other.serve_forever, daemon=True).start()
@@ -91,9 +92,12 @@ with sync_playwright() as p:
         if OUT: g.screenshot(path=f"{OUT}/{name}.png")
     WIDE = "document.documentElement.scrollWidth - innerWidth"
     SMALL = "[...document.querySelectorAll('main :is(button, a, summary), .learn a')].filter((e) => e.checkVisibility() && !e.closest('details:not([open]) > :not(summary)')).map((e) => [e.textContent.trim().slice(0, 20), e.getBoundingClientRect()]).filter(([, r]) => r.height < 43.5 || r.width < 43.5).map(([t, r]) => [t, r.width, r.height])"
+    odd = False
     for w, h, scheme in ((320, 568, "light"), (390, 844, "dark"), (390, 844, "light"), (1440, 900, "dark")):
         g = phone(w, h, scheme); g.goto(BASE + "/numbers"); g.get_by_text("All boards").click(); g.wait_for_url("**/numbers?all")
         check(f"{w} {scheme}, All boards: opens from Your numbers, nothing sideways, everything can be tapped", g.evaluate(WIDE) <= 0 and not g.evaluate(SMALL) and not g.errs, (g.evaluate(WIDE), g.evaluate(SMALL), g.errs))
+        bars = g.evaluate("[...document.querySelectorAll('.tbar i')].map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.width), Math.round(r.height)])")
+        check(f"{w} {scheme}, All boards: three bars, the longest first", len(bars) == 3 and bars[0][0] > bars[1][0] > bars[2][0] > 10 and all(h == 10 for _, h in bars), bars)
         shot(g, f"all-{w}-{scheme}"); g.context.close()
     board(set={"STATS_URL": NOWHERE})
     for w, h in ((320, 568), (390, 844), (1440, 900)):
@@ -146,10 +150,10 @@ with sync_playwright() as p:
         board(rows={"tried": False})
         g.goto(BASE + "/numbers"); share = g.locator("#share")
         if js:
-            g.evaluate("navigator.canShare = () => true; navigator.share = async (d) => { window.shared = d.files.map((f) => [f.name, f.type]); }")
+            g.evaluate("navigator.canShare = () => true; navigator.share = async (d) => { window.shared = d.files.map((f) => [f.name, f.type]); }; 0")
             share.click(); g.wait_for_function("() => window.shared")
             check("where there is a share sheet the picture goes there", g.evaluate("shared") == [["my-numbers.png", "image/png"]], g.evaluate("shared"))
-            g.evaluate("navigator.canShare = () => false")
+            g.evaluate("navigator.canShare = () => false; 0")
             with g.expect_download() as got: share.click()
             data = Path(got.value.path()).read_bytes()
             check("Share as a picture downloads a PNG of 1080 by 1080", got.value.suggested_filename == "my-numbers.png" and data[:8] == b"\x89PNG\r\n\x1a\n" and int.from_bytes(data[16:20], "big") == 1080 and len(data) > 10_000 and not g.errs, (len(data), g.errs))
