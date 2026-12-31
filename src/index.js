@@ -10,6 +10,7 @@ import { notify, publicKey, validEndpoint } from "./push.js";
 import { check as checkRule, apply as applyTap, clean as cleanRules, EMPTY, SWITCH } from "./learn.js";
 import DEFAULTS from "./defaults.json" with { type: "json" };
 import pkg from "../package.json"; // the one place the version is written
+import { Stats } from "./tally.js";
 
 const VERSION = pkg.version;
 const PRESS = 600_000; // an older press of Update is dropped, here and on the laptop
@@ -55,7 +56,7 @@ const MOVE_TABLES = {
   items: ["id", "state", "data", "version", "updated"], files: ["item", "name", "type", "body"], parts: ["item", "name", "n", "body"],
   messages: ["id", "who", "text", "about", "at"], firsts: ["message", "done"], spoken: ["message"], buttons: ["message", "labels"], tapped: ["message"], sent: ["message", "cid"], quotes: ["message", "quoted"], seen: ["one", "message"],
   machines: ["id", "at", "data"], reminded: ["item", "round", "at"], uploads: ["id", "name", "type", "size", "w", "h", "at", "used", "gone", "body"],
-  attached: ["message", "upload", "n"], noted: ["message", "rule", "short", "heard"], subs: ["endpoint"], pushlog: ["kind", "data"],
+  attached: ["message", "upload", "n"], noted: ["message", "rule", "short", "heard"], subs: ["endpoint"], pushlog: ["kind", "data"], stats: ["k", "v"],
 };
 
 // What a file is, from its bytes alone: [type, the extensions that fit it]. Anything that reads as text is plain text, so SVG and HTML never run.
@@ -163,12 +164,29 @@ export class Board extends DurableObject {
       CREATE TABLE IF NOT EXISTS attached (message INTEGER NOT NULL, upload TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (message, upload));
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS copy (n INTEGER PRIMARY KEY, body TEXT);
+      CREATE TABLE IF NOT EXISTS stats (k TEXT PRIMARY KEY, v TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS alive (machine TEXT PRIMARY KEY, at INTEGER NOT NULL, busy TEXT NOT NULL) WITHOUT ROWID;
       CREATE INDEX IF NOT EXISTS uploads_kept ON uploads (at, size, id, body) WHERE gone = 0;
       CREATE INDEX IF NOT EXISTS uploads_unsent ON uploads (at, id, body) WHERE used = 0;
       ${["items", "files"].flatMap((t) => ["INSERT", "UPDATE", "DELETE"].map((on) => `CREATE TRIGGER IF NOT EXISTS copy_${t}_${on.toLowerCase()} AFTER ${on} ON ${t} BEGIN UPDATE meta SET v = '0' WHERE k = 'copy' AND v = '1'; END;`)).join("\n")}`);
     // The triggers say that the copy in rows() is out of date, also when an older version of this file does the writing after a step back.
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    this.stats = new Stats(this, this.sql, VERSION);
+  }
+  // User stats (tally.js).
+  statsView() { return this.stats.view(); }
+  statsCard() { return this.stats.card(); }
+  async statsShown() { if (this.stats.shown()) await this.plan(); }
+  async statsPress(what) { this.stats.press(what); this.ring("page"); await this.plan(); }
+  async statsDelete() { const why = await this.stats.remove(); this.ring("page"); return why; }
+  // Tests only (STATS_TEST): their own receiver, settings and clock, and the alarm at once.
+  async statsTest({ set, show, run, plan }) {
+    if (set) this.stats.set("test", { ...this.stats.get("test"), ...set });
+    if (show) await this.statsShown();
+    if (plan) await this.plan();
+    if (run) await this.alarm();
+    this.stats.forget();
+    return { now: this.stats.now(), alarm: await this.ctx.storage.getAlarm(), rows: Object.fromEntries(this.stats.all()) };
   }
   readsNow() { return this.reads; }
   // Several questions in one call: Cloudflare counts each call as a request.
@@ -353,6 +371,7 @@ export class Board extends DurableObject {
       const { id, state } = i, data = bare(i);
       if (reviewOf(i)) data.frozen = { ...this.reviewOut(id), typed: Date.now() }; // what was on the screen, whatever is sent later
       delete data.yesBy;
+      if (state === "review") this.stats.answered(i, null, Date.now());
       this.save(id, state === "review" ? "building" : state, { ...data, typed: Date.now(), yesOpen: open, asked: Date.now(), ...(state === "building" ? {} : { begun: Date.now() }) });
     }
     if (marked.length) this.plan(); // the alarm that says nobody came
@@ -367,6 +386,7 @@ export class Board extends DurableObject {
     if (filesOf(copy).some((f) => !this.fileInfo(mailBox(id), f.sha))) return "missing";
     const data = bare(i), now = Date.now();
     delete data.claimed; delete data.taker; delete data.sendBefore; delete data.later;
+    this.stats.answered(i, null, now);
     this.save(id, "building", { ...data, frozen: { ...copy, typed: now }, typed: now, yesOpen: this.claimsNow(), begun: now, asked: now });
     this.say("you", `Yes: ${i.yes}`, id, { yes: [{ id, title: i.title }] });
     this.plan();
@@ -748,7 +768,9 @@ export class Board extends DurableObject {
   async snooze(id, until) {
     const old = this.get(id);
     if (old?.state !== "review") return false;
-    this.save(id, "review", { ...bare(old), later: until }, old.updated);
+    // Hours a question was put away are not counted in how fast it was answered.
+    const t = old.timing, now = Date.now(), timing = t && { from: t.from, parked: (t.parked ?? 0) + (t.parkedAt ? Math.max(0, Math.min(now, old.later ?? now) - t.parkedAt) : 0), ...(until && { parkedAt: now }) };
+    this.save(id, "review", { ...bare(old), later: until, ...(timing && { timing }) }, old.updated);
     await this.plan();
     return true;
   }
@@ -766,12 +788,15 @@ export class Board extends DurableObject {
     if (!stillGood(next, Date.now(), cal)) { next = ready.length ? slot(Math.max(Math.min(...ready), Date.now()), cal, this.meta("replies_day")) : 0; this.setMeta("replies_next", next); }
     if (next) times.push(next);
     for (const i of this.list(0)) if (i.yesOpen && i.typed + this.lapse() > Date.now()) times.push(i.typed + this.lapse());
+    const send = this.stats.alarmAt();
+    if (send) times.push(send);
     if (times.length) await this.ctx.storage.setAlarm(Math.max(Math.min(...times), Date.now() + 200));
     else await this.ctx.storage.deleteAlarm();
   }
   lastReturn() { return JSON.parse(this.sql.exec("SELECT data FROM pushlog WHERE kind = 'returned'").toArray()[0]?.data ?? "0"); }
   async alarm() {
     const wait = Number(this.env.REMIND_MS) || HOUR, now = Date.now(), since = this.lastReturn();
+    const totals = this.stats.due(); // sets the next time before plan() reads it
     const { all } = this.popups();
     const back = all.filter((i) => i.later && i.later <= now && i.later > since);
     const due = awake(now, this.env) > now ? [] : all.filter((i) => !i.reminded && !(i.later > now) && !back.includes(i) && Math.max(i.updated, i.later ?? 0) + wait <= now);
@@ -787,6 +812,7 @@ export class Board extends DurableObject {
     await this.plan();
     const origin = this.sql.exec("SELECT data FROM pushlog WHERE kind = 'origin'").toArray()[0];
     if ((due.length || back.length || nudge) && origin) await notify(this.env, this, JSON.parse(origin.data));
+    await this.stats.send(totals); // last: a receiver that is slow holds nothing up
   }
   // A ticket signs in once. The iPhone home-screen app starts without Safari's cookies, so it opens with one.
   ticket() {
@@ -799,6 +825,9 @@ export class Board extends DurableObject {
     return this.sql.exec("DELETE FROM tickets WHERE id = ? AND expires > ? RETURNING id", id, Date.now()).toArray().length === 1;
   }
   save(id, state, data, at = Date.now()) {
+    const was = this.rows().get(id);
+    if (state === "done" && was?.state !== "done") this.stats.finished(data.finished ?? Date.now(), 1);
+    if (state !== "done" && was?.state === "done") { const { finished } = JSON.parse(was.data); if (finished) this.stats.finished(finished, -1); } // opened again, or Undo
     this.sql.exec(`INSERT INTO items (id, state, data, version, updated) VALUES (?, ?, ?, 1, ?)
       ON CONFLICT(id) DO UPDATE SET state = excluded.state, data = excluded.data, version = version + 1, updated = excluded.updated`,
       id, state, JSON.stringify(data), at);
@@ -882,6 +911,9 @@ export class Board extends DurableObject {
       else if (old.finished) data.finished = old.finished;
       else data.finishedBy = old.finishedBy ?? old.updated;
     }
+    // When it was asked, for how long an answer takes (stats). A new question starts again.
+    const timing = state === "review" && old?.state !== "review" ? { from: Date.now() } : old?.timing;
+    if (timing) data.timing = timing;
     // The moment work on it began, kept through later edits and when it is finished. Tasks from before the board kept it have none.
     if (state === "building" && old?.state !== "building") data.begun = Date.now();
     else if (old?.begun) data.begun = old.begun;
@@ -995,6 +1027,7 @@ export class Board extends DurableObject {
     data.asked = Date.now();
     data.answer = { choice, note, at: Date.now(), ...(spoken && note ? { spoken: true } : {}), ...(first ? { first: true } : {}), ...(sent.length ? { files: sent.map(({ gone: _g, ...f }) => f) } : {}) };
     for (const f of files) this.sql.exec("UPDATE uploads SET used = 1 WHERE id = ?", f);
+    this.stats.answered(old, choice, data.answer.at);
     const item = this.save(id, "answered", data); this.ring("agent", "wait"); return { item };
   }
   // Answers nobody has taken yet, past the undo time. Asked every few seconds, so it parses only the answered ones.
@@ -1020,6 +1053,7 @@ export class Board extends DurableObject {
     if (old?.state !== "answered") return false;
     const data = bare(old);
     delete data.first;
+    this.stats.unanswered(old.answer.at);
     this.save(id, "review", { ...data, answer: null }); this.ring("wait");
     return true;
   }
@@ -1122,7 +1156,7 @@ export class Board extends DurableObject {
     return { rows, next: null };
   }
   // What is kept in memory, and the copy of it, are old after rows were put in from outside.
-  forget() { this.kept = null; this.sql.exec("UPDATE meta SET v = '0' WHERE k = 'copy'"); }
+  forget() { this.kept = null; this.stats.forget(); this.sql.exec("UPDATE meta SET v = '0' WHERE k = 'copy'"); }
   moveStart(wipe) {
     const info = this.moveInfo();
     if ((info.items || info.messages) && !wipe) return { error: "not empty", ...info };
@@ -1192,7 +1226,7 @@ const placeOf = (params) => {
   return at && at <= of ? { at, of } : null;
 };
 const query = (more) => { const q = String(new URLSearchParams(more)); return q && "?" + q; };
-const safeNext = (p) => (/^\/(all|chat|find|learned|version|start|t\/[a-z0-9-]+)?$/.test(p ?? "") ? p : "/");
+const safeNext = (p) => (/^\/(all|chat|find|learned|numbers|version|start|t\/[a-z0-9-]+)?$/.test(p ?? "") ? p : "/");
 
 // iPhones play a video only if the server answers byte ranges.
 async function sendFile(request, board, item, name, more = {}) {
@@ -1372,6 +1406,7 @@ async function api(request, env, ctx, board, parts) {
     return job ? json(job) : json({ error: "taken, or nothing to do" }, 409);
   }
   if (parts[1] === "reads" && env.COUNT_READS) return json(await board.readsNow());
+  if (parts[1] === "stats-test" && env.STATS_TEST && request.method === "POST") return json(await board.statsTest(await request.json()));
   if (parts[1] === "answers" && request.method === "GET") return json(await board.untaken());
   if (parts[1] === "uploads" && parts.length === 3 && request.method === "GET") return sendUpload(request, board, parts[2]);
   if (parts[1] === "sessions" && request.method === "POST") {
@@ -1671,6 +1706,14 @@ async function handle(request, env, ctx) {
       }
       const [view, all] = await board.many([["learnedView"], ["list"]]);
       return html(learnedPage(view, { error, typed: form, zone: env.TIMEZONE || "UTC", vapid, items: all, version: VERSION, open: url.searchParams.has("defaults") }), error ? 400 : 200);
+    }
+    // User stats: the switch, OK on the notice, and delete. Plain forms.
+    if (url.pathname === "/numbers" && request.method === "POST") {
+      const form = await request.formData(), what = String(form.get("do") ?? "");
+      if (what === "delete") return go("/numbers" + ((await board.statsDelete()) ? "?kept=1" : "?deleted=1"));
+      if (!["ok", "on", "off"].includes(what)) return html("Not found", 404);
+      await board.statsPress(what);
+      return go(form.get("from") === "home" ? "/" : "/numbers");
     }
     if (url.pathname === "/away" && request.method === "POST") {
       await board.putAway(String((await request.formData()).get("key") ?? "").slice(0, 200));

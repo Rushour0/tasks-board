@@ -37,7 +37,7 @@ for n in ("setup.py", "wrangler.jsonc"): (copy / n).write_text((HERE / n).read_t
 for n in ("agent/learn.py", "src/learn.json", "src/defaults.json"):  # setup.py writes the defaults into the block with learn.py
     (copy / n).parent.mkdir(exist_ok=True); (copy / n).write_text((HERE / n).read_text())
 for n in ("hooks", "skills"): shutil.copytree(HERE / n, copy / n)
-env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"} | {"HOME": str(home), "PATH": f"{home / 'bin'}:{os.environ['PATH']}"}
+env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CONFIG_DIR", "DO_NOT_TRACK")} | {"HOME": str(home), "PATH": f"{home / 'bin'}:{os.environ['PATH']}"}
 
 
 def setup(*more):
@@ -111,6 +111,27 @@ keys = [(conf.parent / n).read_text().strip() for n in ("view.key", "publish.key
 check("no key is printed or given to ssh", not any(k in out + calls.read_text() for k in keys), out)
 code, out = said("--uninstall")
 check("the uninstall says how to remove it from the server", "ssh -t" in out and "uninstall.sh" in out and "sam@example.com" in out, out)
+
+
+# Totals for the developer: "stats": false and DO_NOT_TRACK=1 reach the board as STATS=off. A pretend npx stands in for Cloudflare.
+(home / "bin/npx").write_text('#!/bin/sh\necho https://tasks-sam.example.workers.dev\n'); (home / "bin/npx").chmod(0o755)
+(copy / "node_modules").mkdir(exist_ok=True)
+env["TASKS_BOARD_TEST_REACH"] = here
+wrangler = lambda: json.loads((copy / "wrangler.local.jsonc").read_text())["vars"]
+deploy = ("--owner", "Sam", "--timezone", "UTC", "--where", "cloudflare", "--domain", "", *quiet)
+conf.unlink(missing_ok=True)
+code, out = said(*deploy)
+check("totals are on unless switched off", not code and "STATS" not in wrangler() and "stats" not in saved(), out)
+conf.write_text(json.dumps({**saved(), "stats": False}))
+code, out = said(*deploy)
+check('"stats": false in the settings switches them off on the board', not code and wrangler().get("STATS") == "off" and saved()["stats"] is False, out)
+conf.unlink()
+env["DO_NOT_TRACK"] = "1"
+code, out = said(*deploy)
+del env["DO_NOT_TRACK"]
+check("DO_NOT_TRACK=1 switches them off", not code and wrangler().get("STATS") == "off" and saved()["stats"] is False, out)
+code, out = said(*deploy)
+check("and an update run without it keeps them off", not code and wrangler().get("STATS") == "off", out)
 
 
 class Stand(BaseHTTPRequestHandler):

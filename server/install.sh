@@ -45,6 +45,7 @@ for k, ok in (("timezone", r"[A-Za-z0-9_+/-]+"), ("host", r"[A-Za-z0-9.-]*"), ("
     if not re.fullmatch(ok, x[k]): sys.exit(f"The {k} is not usable: {x[k]!r}")
     print(f"{k.upper()}={shlex.quote(x[k])}")
 print(f"LOOK={int(x['look'])}")
+print(f"STATS={'on' if x.get('stats', True) else 'off'}")
 PY
 )
 rm -f "$SOURCE/settings.json"
@@ -152,7 +153,7 @@ else
 fi
 
 # A fresh file each time, so MOVED_TO from an earlier move away is gone.
-printf 'TIMEZONE=%s\nHOST=%s\nLOOK=%s\n' "$TIMEZONE" "$HOST" "$LOOK" >"$ETC/env"
+printf 'TIMEZONE=%s\nHOST=%s\nLOOK=%s\nSTATS=%s\n' "$TIMEZONE" "$HOST" "$LOOK" "$STATS" >"$ETC/env"
 chmod 0644 "$ETC/env"
 
 # The code is read-only for the service. Wrangler writes next to it (.wrangler), which is bound to the data folder.
@@ -169,7 +170,7 @@ Environment=MOVED_TO=
 EnvironmentFile=$ETC/env
 Environment=HOME=$DATA XDG_CONFIG_HOME=$DATA/config XDG_CACHE_HOME=$DATA/cache
 Environment=WRANGLER_SEND_METRICS=false WRANGLER_LOG_PATH=$DATA/logs CLOUDFLARE_CF_FETCH_ENABLED=false
-ExecStart=$ROOT/node/bin/node node_modules/wrangler/bin/wrangler.js dev -c wrangler.jsonc --ip 127.0.0.1 --port 8799 --inspector-ip 127.0.0.1 --persist-to $DATA --host \${HOST} --upstream-protocol https --live-reload=false --show-interactive-dev-session=false --log-level warn --env-file $ETC/keys --var TIMEZONE:\${TIMEZONE} --var LOOK:\${LOOK} --var MOVED_TO:\${MOVED_TO}
+ExecStart=$ROOT/node/bin/node node_modules/wrangler/bin/wrangler.js dev -c wrangler.jsonc --ip 127.0.0.1 --port 8799 --inspector-ip 127.0.0.1 --persist-to $DATA --host \${HOST} --upstream-protocol https --live-reload=false --show-interactive-dev-session=false --log-level warn --env-file $ETC/keys --var TIMEZONE:\${TIMEZONE} --var LOOK:\${LOOK} --var MOVED_TO:\${MOVED_TO} --var STATS:\${STATS}
 BindPaths=$DATA/wrangler:$ROOT/current/.wrangler
 ReadWritePaths=$DATA
 Restart=always

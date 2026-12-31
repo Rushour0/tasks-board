@@ -1,6 +1,7 @@
 // Auto learning, the board's side: the same checks as agent/learn.py, from the same patterns, and what a tap does to the board's copy of the
 // list until the laptop has taken it. The laptop checks everything again: only its file counts.
 import P from "./learn.json" with { type: "json" };
+import S from "./stats.json" with { type: "json" };
 
 const CONTENT = new RegExp(P.content, "i"), SECRET = new RegExp(P.secret, "i"), LIMIT = new RegExp(P.limit, "i");
 // "" when a rule may be kept, else why not: "long", "content" or "limit".
@@ -33,5 +34,8 @@ export function apply(list, t) {
 export function clean(input) {
   const text = (v, n) => String(v ?? "").slice(0, n), list = (v, n) => (Array.isArray(v) ? v : []).slice(-n);
   const rule = (r) => ({ id: text(r?.id, 20), rule: text(r?.rule, 200), from: text(r?.from, 100), short: text(r?.short, 60), at: Number(r?.at) || 0, by: text(r?.by, 10), ...(r?.replaces && { replaces: text(r.replaces, 20) }) });
-  return { off: input?.off === true, switched: list(input?.switched, 40).map((v) => text(v, 20)), rules: list(input?.rules, 40).map(rule), heard: list(input?.heard, 40).map(rule), dropped: list(input?.dropped, 40).map(rule), own: list(input?.own, 100).map((v) => text(v, 2000)) };
+  // The laptop's counts for the weekly totals (stats.js): numbers only, under names the board knows.
+  const n = (v) => Math.min(S.most, Math.max(0, Math.round(Number(v) || 0))), t = input?.totals;
+  const totals = t && { rules: n(t.rules), topics: Object.fromEntries(S.topics.filter((k) => n(t.topics?.[k])).map((k) => [k, n(t.topics[k])])), weeks: Object.fromEntries(Object.entries(t.weeks ?? {}).filter(([k]) => new RegExp(S.strings.week).test(k)).slice(-12).map(([k, v]) => [k, [n(v?.[0]), n(v?.[1])]])) };
+  return { ...(totals && { totals }), off: input?.off === true, switched: list(input?.switched, 40).map((v) => text(v, 20)), rules: list(input?.rules, 40).map(rule), heard: list(input?.heard, 40).map(rule), dropped: list(input?.dropped, 40).map(rule), own: list(input?.own, 100).map((v) => text(v, 2000)) };
 }

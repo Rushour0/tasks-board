@@ -236,9 +236,9 @@ def keys(dev=True):
     return out
 
 
-def deploy(name, domain, timezone, look=15, moved_to=""):
+def deploy(name, domain, timezone, look=15, moved_to="", stats=True):
     base = json.loads(re.sub(r"^\s*//.*$", "", (HERE / "wrangler.jsonc").read_text(), flags=re.M))
-    base.update(name=name, workers_dev=not domain, vars={"TIMEZONE": timezone, "LOOK": look, "MOVED_TO": moved_to})
+    base.update(name=name, workers_dev=not domain, vars={"TIMEZONE": timezone, "LOOK": look, "MOVED_TO": moved_to, **({} if stats else {"STATS": "off"})})
     if domain:
         base["routes"] = [{"pattern": domain, "custom_domain": True}]
     write(HERE / "wrangler.local.jsonc", json.dumps(base, indent=2) + "\n")
@@ -403,13 +403,15 @@ def main():
             "at most 3 subagents at once, Sonnet for writing code, and slow timers.")
         save = ask("Add them? yes or no", "yes" if old.get("save_usage", True) else "no").lower().startswith("y")
     CONF.mkdir(parents=True, exist_ok=True); CONF.chmod(0o700)
+    # Totals for the developer: off with "stats": false in config.json. DO_NOT_TRACK=1 writes that line, so an update keeps it off.
+    stats = old.get("stats") is not False and os.environ.get("DO_NOT_TRACK") != "1"
     wrangling = where == "cloudflare" or moving  # leaving Cloudflare still uploads the old board once more
     secret = keys(wrangling)
     if wrangling and not (HERE / "node_modules").exists() and not a.no_deploy:
         say("Installing..."); run("npm", "ci", "--silent", check=True)
     if moving and old_where == "cloudflare" and not a.no_deploy:
         say("Updating the board on Cloudflare first, so that it can hand over its tasks.")
-        deploy(old.get("worker", name), old.get("domain", ""), old.get("timezone", timezone), old.get("look", 15))
+        deploy(old.get("worker", name), old.get("domain", ""), old.get("timezone", timezone), old.get("look", 15), stats=stats)
     look = old.get("look")
     if look is None or look == LOOK.get(old_where):  # a number the person chose is kept
         look = LOOK[where]
@@ -417,11 +419,11 @@ def main():
         url = a.no_deploy
     elif where == "server":
         try:
-            url = remote.install(server, timezone, domain, address, secret, look)
+            url = remote.install(server, timezone, domain, address, secret, look, stats)
         except RuntimeError as e:
             sys.exit(str(e))
     else:
-        url = deploy(name, domain, timezone, look)
+        url = deploy(name, domain, timezone, look, stats=stats)
     url = url.rstrip("/")
     moving = moving and url != old["url"].rstrip("/")
     if moving:
@@ -433,6 +435,8 @@ def main():
             agent(old.get("chat", False), old.get("awake_on_battery", False))
             sys.exit(f"The board was not moved. Nothing on this laptop changed and the old board goes on. {e}")
     new = {**old, "owner": owner, "url": url, "worker": name, "domain": domain, "timezone": timezone, "where": where, "ssh": ssh_host, "ssh_key": ssh_key, "address": address, "look": look, "chat": chat, "save_usage": save, "bin": old.get("bin") or str(HERE / "bin"), "mail": old.get("mail", {"check": True, "words": 200, "tone": "professional"})}
+    if not stats:
+        new["stats"] = False
     if moving and old_where == "cloudflare":
         new["worker_domain"] = old.get("domain", "")
     write(f, json.dumps(new, indent=2) + "\n")

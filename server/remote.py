@@ -4,7 +4,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 PATHS = ["src", "public", "server", "wrangler.jsonc", "package.json", "package-lock.json"]
-TABLES = ("items", "files", "parts", "messages", "firsts", "spoken", "buttons", "tapped", "sent", "quotes", "seen", "machines", "reminded", "uploads", "attached", "noted", "subs", "pushlog")
+TABLES = ("items", "files", "parts", "messages", "firsts", "spoken", "buttons", "tapped", "sent", "quotes", "seen", "machines", "reminded", "uploads", "attached", "noted", "subs", "pushlog", "stats")
 
 
 class Server:
@@ -64,8 +64,8 @@ def send(server, settings=None):
     return private(server, 'd=$(mktemp -d) || exit 1; tar -x -C "$d" && printf %s "$d" || { rm -rf "$d"; exit 1; }', body), commit
 
 
-def install(server, timezone, domain, address, keys, look):
-    stage, commit = send(server, {"keys": keys, "timezone": timezone, "host": domain, "address": address, "look": look})
+def install(server, timezone, domain, address, keys, look, stats=True):
+    stage, commit = send(server, {"keys": keys, "timezone": timezone, "host": domain, "address": address, "look": look, "stats": stats})
     try:
         if server.run(f"sudo bash {stage}/server/install.sh {commit} {stage}", person=True, check=False).returncode:
             raise RuntimeError("The server setup did not finish; the reason is above. Nothing on this laptop's Claude settings was changed.")

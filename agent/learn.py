@@ -34,6 +34,22 @@ def check(rule):
     return "limit" if LIMIT.search(text) else ""
 
 
+# What a rule is about, for the weekly totals: picked here, by these words, and "other" when unsure (no list or more than one). Only how
+# many rules each topic has ever leaves the laptop. The names are the ones in src/stats.json.
+TOPICS = {k: re.compile(v, re.I) for k, v in (
+    ("shorter", r"\b(short\w*|brief\w*|concise|fewer words|less text|words? at most|too long|\d+ (words?|lines?|sentences?))\b"),
+    ("plainer", r"\b(plain\w*|simple\w*|simpler|jargon|everyday words|easy words|no technical)\b"),
+    ("pictures", r"\b(pictures?|screenshots?|images?|mock-?ups?|drawings?|diagrams?|draw)\b"),
+    ("questions", r"\b(questions?|ask\w*)\b"),
+    ("order", r"\b(order of|priorit\w+|first thing|before anything|one at a time|finish .{0,40}before|start with)\b"),
+)}
+
+
+def topic(rule):
+    found = [k for k, pattern in TOPICS.items() if pattern.search(rule)]
+    return found[0] if len(found) == 1 else "other"
+
+
 def fold(text):
     return " ".join(str(text).split()).casefold()
 
@@ -146,7 +162,13 @@ class Rules:
         switched = {"switched": d["off"]} if d["off"] else {}
         if not self.on:
             return {"off": True, "done": d["done"], **switched, "rules": [], "heard": [], "dropped": [], "own": []}
-        return {"off": False, "done": d["done"], **switched, "rules": d["rules"], "heard": d["heard"], "dropped": d["dropped"], "own": self.own()}
+        # Counts for the board's weekly totals. Rules waiting for Keep and the ones written by hand are not in them.
+        topics = {}
+        for r in d["rules"]:
+            topics[topic(r["rule"])] = topics.get(topic(r["rule"]), 0) + 1
+        weeks = {w: [n.get("undone", 0), n["again"]] for w, n in d["weeks"].items() if n.get("undone") or n["again"]}
+        totals = {"totals": {"rules": len(d["rules"]), "topics": topics, "weeks": weeks}} if d["rules"] or weeks else {}
+        return {"off": False, "done": d["done"], **switched, **totals, "rules": d["rules"], "heard": d["heard"], "dropped": d["dropped"], "own": self.own()}
 
     def compose(self, shared, owner):
         """The assistant's instructions: the shared part, what was learned, the person's own file, and the limits last so that they win."""
@@ -314,7 +336,11 @@ class Rules:
                 continue
             find = lambda where: next((r for r in d[where] if r["id"] == rid), None)
             if what in ("del", "undo", "no"):
-                self.drop(d, rid) or self.drop(d, rid, "heard")
+                if self.drop(d, rid):
+                    week = self.week(d)
+                    week["undone"] = week.get("undone", 0) + 1
+                else:
+                    self.drop(d, rid, "heard")
                 continue
             old = find({"save": "rules", "keep": "heard", "back": "dropped"}.get(what, "rules"))
             if what != "add" and not old:
