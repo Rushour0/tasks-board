@@ -1,5 +1,5 @@
 """Versions on the board: the line on Tasks, the Version page and its states, the press that waits for the laptop, and what is refused.
-Needs an empty local board started with --var PRESS_MS:4000 --var AWAY_MS:5000 (test/all.py does).
+Needs an empty local board started with --var PRESS_MS:4000 --var AWAY_MS:5000 --var STATS_TEST:1 (test/all.py does).
 Usage: BASE=http://localhost:8799 uv run --with playwright==1.58.0 python test/version_page.py [screenshot folder]"""
 import glob, hashlib, hmac, json, os, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path

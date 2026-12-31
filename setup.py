@@ -281,6 +281,19 @@ def totals(url, on, settings):
         f'Turn it off there, or add "stats": false to {settings} and run the setup again.\n')
 
 
+def versions(url, chat, how, settings):
+    """What happens with a new version, for a new install and an old one."""
+    if how is False:
+        return say("New versions are not looked for.\n")
+    if not chat:
+        return say("With Chat off, nothing goes in by itself.\n")
+    if how is not True:
+        return say(f"New versions go in by themselves: off in {settings}. Your board shows an Update button.\n")
+    say("New versions go in by themselves, at a quiet moment, a day after they come out. If one does not start, the old one comes\n"
+        "back. Nothing goes in before a day after the notice was on your board's Home page.\n"
+        f'Turn it off on the Version page ({url}/version), or add "updates": "ask" to {settings} and run the setup again.\n')
+
+
 def first_look(url):
     """With Chat off nothing runs here to say what is being worked on, so it is said once, for the board's first page."""
     try:
@@ -474,6 +487,7 @@ def main():
         (CONF / "update-look").unlink(missing_ok=True)  # the next use of Claude looks for versions, and tells the board which one is here
     say("\nYour board is ready.\n")
     totals(url, stats, f)
+    versions(url, chat, new.get("updates", True), f)
     link(url)
     say("\nOnce it is open on your phone, add it to your home screen, open it from there, and tap Notify me.\nClaude sessions use it from now on; one that is open learns of it with your next message." + ("\nThe address changed: each phone has to scan the new sign-in link and tap Notify me again." if moving else ""))
 

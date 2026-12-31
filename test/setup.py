@@ -309,4 +309,19 @@ check("off: stopped and taken away", not unit.exists() and "--user disable --now
 code, out = linux(*here_url, "--chat", "yes")
 check("without a working systemctl: the line to run it", code == 0 and not unit.exists() and "keep this running: python3 agent/agent.py" in out, out)
 (home / "no-systemd").unlink()
+
+# New versions that go in by themselves: said to new and old installs, with how to turn it off.
+def told(value=None, chat="yes"):
+    conf.write_text(json.dumps({k: v for k, v in saved().items() if k != "updates"} | ({} if value is None else {"updates": value})))
+    return said(*base[:2], "--chat", chat, "--save-usage", "no", "--no-deploy", here)[1]
+
+
+conf.unlink(); out = said("--owner", "Sam", "--chat", "yes", "--save-usage", "no", "--no-deploy", here)[1]
+for name, out in (("a new install", out), ("an old one", told())):
+    check(f"{name}: versions go in by themselves, when, and how to turn it off", all(x in out for x in ("New versions go in by themselves", "a day after", "notice", "/version", '"updates": "ask"')), out)
+out = told("ask")
+check('"ask": it says it is off in the settings, and keeps it', "go in by themselves: off" in out and saved()["updates"] == "ask", out)
+out = told(False)
+check("false: it says nothing is looked for", "not looked for" in out and saved()["updates"] is False, out)
+check("Chat off: nothing goes in by itself", "With Chat off, nothing goes in by itself" in told(chat="no"))
 sys.exit(bool(fails))

@@ -347,7 +347,7 @@ the receiver (it starts its own).
 `test/learn_page.py` tries the Auto learning page, the line in Chat and what is refused; `test/learn_agent.py` the checks on the laptop, and
 `test/learn_round.py` whole rounds with a stand-in assistant.
 `test/updates.py` tries looking for a new version and putting it in, on made-up repositories, and `test/version_page.py` the Version page
-(start its board with `--var PRESS_MS:4000 --var AWAY_MS:5000`).
+(start its board with `--var PRESS_MS:4000 --var AWAY_MS:5000 --var STATS_TEST:1`).
 `test/reads.py` counts the rows each page reads from storage (start its board with `--var COUNT_READS:1`): the free plan stops at 5 million a day.
 `test/budget.py` measures a whole day and fails when it would use a fifth of any free limit. `test/bell.py`, `test/paused.py` and
 `test/move.py` try the bell, a reached limit and a move. `test/server.py` installs the server for real in a Docker container.
@@ -361,17 +361,36 @@ empty board and run like `test/swipe.py`.
 
 `python3 setup.py --uninstall` takes it out of Claude on your laptop. It prints how to delete the page too.
 
-## The update button
+## Updates
 
-When a newer version is out, Tasks says so in its top row. Its page shows what is new, with one Update button and Not now.
-It never installs by itself. If a step or the last check fails, the version you had comes back.
+With Chat on, a new version goes in by itself at a quiet moment, with the same program, checks and way back as the Update button.
+The button is there too: when a newer version is out, Tasks says so in its top row, and its page shows what is new.
 
-- **Get it** (older copies, once by hand): `cd ~/tasks-board && git pull && python3 setup.py`. On your own server also `bin/server update`.
-- **What looking sends:** nothing about you or your board. Once a day your laptop asks the repository you cloned for its tags (`git ls-remote`).
-  With Chat on, the assistant does it. With Chat off, it goes along with your use of Claude, in the background.
-- **Turn it off:** add `"updates": false` to `~/.config/review-board/config.json` and run `python3 setup.py`.
+**Which version goes in by itself.** All of these, looked at again right before:
+
+- It is a tag named `vN.N.N` with a message of its own, higher than what you have, and its commit is on `main`.
+- Your laptop first saw it at that commit a day ago or more. The date written in the tag is not used. A tag that moves starts again.
+- No newer tag stops it with a line `Stops: 1.6.0` (several with commas), and the tag is still there.
+- Your copy has no changes of its own, and `setup.py` started Chat. On your own server `sudo` needs no password.
+- It did not fail on this laptop before.
+- Your board says yes: the switch is on, and the notice was on Home a day ago or more.
+
+The highest version that passes is taken, so a newer one that is still young does not hold back an older one.
+
+**When.** After 10 quiet minutes: no Chat turn, no Claude session that is working (one with a command running counts), no check
+running, nothing waiting for an answer from Chat and no other install. When that cannot be told, it waits.
+
+**Afterwards** one line in Chat says what came. If a step or the last check fails, the version you had comes back, a line says so,
+and that version is not tried again by itself. The button stays.
+
+- **Turn it off:** the switch on the Version page, or "Turn it off" on the notice.
+- **Off on the laptop:** add `"updates": "ask"` to `~/.config/review-board/config.json` for the button only, or `"updates": false` to not
+  look at all, and run `python3 setup.py`.
+- **Chat off:** nothing goes in by itself, because the last check of an install needs the assistant.
+- **What looking sends:** nothing about you or your board. Once a day your laptop asks the repository you cloned for its tags
+  (`git ls-remote`) and fetches them. With Chat on, the assistant does it. With Chat off, it goes along with your use of Claude.
 - **No button?** It needs Chat on, started by `setup.py`, and a copy without changes of your own. The page then shows the line to type.
-  On your own server it also needs `sudo` without a password.
+- **Get it** (older copies, once by hand): `cd ~/tasks-board && git pull && python3 setup.py`. On your own server also `bin/server update`.
 
 ## Totals for the developer
 

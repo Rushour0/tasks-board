@@ -38,6 +38,9 @@ If a step fails, show me the error and look in "If something goes wrong" in docs
 
 **Have it already?** Update with `cd ~/tasks-board && git pull && python3 setup.py`.
 
+**New versions go in by themselves** (with Chat on), at a quiet moment, a day after they come out. If one does not start, the old
+one comes back. A notice on your board says so first, and the switch is on the Version page. See [Updates](docs/guide.md#updates).
+
 ## Or do it yourself
 
 1. Download it to a place where it can stay, and start the setup:

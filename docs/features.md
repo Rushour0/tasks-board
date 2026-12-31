@@ -1,5 +1,7 @@
 # Everything it can do
 
+- **Stay up to date without a press.** A new version goes in by itself at a quiet moment, a day after it comes out, and the old one
+  comes back if it does not start (with Chat on). One switch on the Version page turns it off.
 - **Stop checking on Claude.** Your phone buzzes when a session needs you, and tapping the popup opens that question.
 - **Not now? Pick a time.** "Remind me later" puts a question away and brings it back with a popup.
 - **Review code from your phone.** A code review a session writes gets its own page: the verdict, the comments worst first, the
