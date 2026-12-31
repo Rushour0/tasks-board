@@ -1,0 +1,21 @@
+{
+  "receiver": "",
+  "path": "/v1",
+  "max_bytes": 2048,
+  "most": 100000,
+  "hour": 10,
+  "strings": {
+    "kind": "^(day|week)$",
+    "id": "^[a-z0-9]{12,32}$",
+    "version": "^\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}$",
+    "day": "^\\d{4}-\\d\\d-\\d\\d$",
+    "week": "^\\d{4}-W\\d\\d$"
+  },
+  "day": ["answers", "suggested", "own_words", "changed", "done", "median_minutes", "risk_low", "risk_higher"],
+  "day_few": ["answers", "done"],
+  "few_answers": 5,
+  "week": ["rules", "rules_undone", "rules_twice", "topics"],
+  "week_few": ["rules"],
+  "few_rules": 3,
+  "topics": ["shorter", "plainer", "pictures", "questions", "order", "other"]
+}

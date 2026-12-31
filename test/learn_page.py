@@ -98,7 +98,7 @@ with sync_playwright() as p:
     for js in (True, False):
         api("PUT", "learned", {**FULL, "done": 10 ** 15}); api("PUT", "learned", FULL)
         g = phone(js=js); kind = "with scripts" if js else "without scripts"
-        g.goto(BASE + "/all"); row = g.locator(".learn a")
+        g.goto(BASE + "/all"); row = g.locator(".learn a", has_text="Auto learning")
         check(f"{kind}: Tasks ends with the way there and the count", row.inner_text().split("\n")[0].strip() == "Auto learning" and "5 rules" in row.inner_text() and g.evaluate("document.querySelector('.calm').lastElementChild.matches('.learn')"), row.inner_text())
         row.click(); g.wait_for_url("**/learned"); g.wait_for_timeout(600)
         heads = g.locator(".rules h2").all_inner_texts()
