@@ -317,7 +317,8 @@ class Looker:
 
     def __init__(self, root, on=True, auto=None):
         self.root, self.on, self.due, self.found, self.sent = Path(root), on, time.time() + FIRST, {}, None
-        self.auto, self.fit, self.wait, self.picked, self.lock = auto, [], 0, None, threading.Lock()
+        # An assistant that setup.py did not start can never install, so nothing is promised there: no notice and no switch.
+        self.auto, self.fit, self.wait, self.picked, self.lock = auto if started(root) else None, [], 0, None, threading.Lock()
         try:
             self.have = version_of(root)  # as it was at the start: after a move forward this program is still the old one
         except (OSError, ValueError, KeyError, TypeError):
