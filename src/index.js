@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, clockIn, steady, checksPage, needsBadge, peekFragment, findList, findPage, replying, nudgeWords, reviewOf, learnedPage, versionPage } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, clockIn, steady, checksPage, needsBadge, peekFragment, findList, findPage, replying, nudgeWords, reviewOf, learnedPage, versionPage, startPage } from "./pages.js";
 import { buttons } from "./buttons.js";
 import { parseReview, applied, wordsOf, ticketNote } from "./review.js";
 import { readSend, change, copyOf, markOf, filesOf, NOT_THIS_LINE } from "./send.js";
@@ -538,6 +538,8 @@ export class Board extends DurableObject {
     const taps = learn ? this.taps() : [], press = update ? this.pressed() : null; // in the same answer, so neither costs a request of its own
     return taps.length || press ? { messages, taps, ...(press && { update: press }) } : messages;
   }
+  // What the laptop has to do for the first page, in the same answer as the messages: look for work, or take what was picked.
+  startNews() { return this.startState() ? { want: true, ...(!this.found() && { none: true }) } : this.startJob() ? { job: true } : null; }
   // Presses on the Checks page. Each is handed to its laptop once; one nobody took for 10 minutes is dropped. A taken one stays until
   // that laptop has reported, so that the page does not fall back to the old state in between.
   orders() { return (this.ords ??= JSON.parse(this.meta("orders", "[]"))).filter((o) => Date.now() - o.at < ORDER_KEPT); }
@@ -560,6 +562,70 @@ export class Board extends DurableObject {
   // News on Home that was put away, for every device. The last 40.
   away() { return JSON.parse(this.meta("away", "[]")); }
   putAway(key) { this.setMeta("away", JSON.stringify([...this.away().filter((k) => k !== key), key].slice(-40))); this.ring("page"); }
+  // The first page. Wanted on a board with no task and no message of the person, until it is answered or skipped, and again after
+  // "Find my work". A board that was in use before has one or the other, so it never shows it by itself.
+  startState() {
+    const kept = (this.began ??= this.meta("start"));
+    if (kept) return kept === "done" ? "" : kept;
+    if (!this.rows().size && !this.sql.exec("SELECT 1 FROM messages WHERE who = 'you' LIMIT 1").toArray().length) return "new";
+    this.setStart("done");
+    return "";
+  }
+  setStart(v) { this.began = v; this.setMeta("start", v); }
+  found() { return JSON.parse(this.meta("found", "null")); }
+  // The page was opened: the laptop is asked to look, and "not answered yet" counts from the first time.
+  startShown() {
+    let since = Number(this.meta("start_at", 0));
+    if (!since) this.setMeta("start_at", since = Date.now());
+    const found = this.found();
+    if (!found) this.ring("agent");
+    return { found: found && { ...found, list: found.list.filter((r) => !this.onBoard(r)) }, waited: Date.now() - since };
+  }
+  // Picked before and not finished: it is on the board already.
+  onBoard(r) { const i = this.get("start-" + r.id); return Boolean(i) && i.state !== "done"; }
+  putFound({ chat, list }) {
+    if (!this.startState()) return false;
+    const text = (v, n) => String(v ?? "").slice(0, n);
+    const found = { chat: chat !== false, list: (Array.isArray(list) ? list : []).filter((r) => /^[0-9a-f]{12}$/.test(r?.id) && text(r.title, 80).trim()).slice(0, 24)
+      .map((r) => ({ id: r.id, title: text(r.title, 80), project: text(r.project, 40), at: Number(r.at) || 0, open: r.open === true, name: text(r.name, 80) })) };
+    const now = JSON.stringify(found);
+    if (now !== this.meta("found")) { this.setMeta("found", now); this.ring("page"); }
+    return true;
+  }
+  // What was picked becomes tasks, once: a second press finds the page answered.
+  startPress(ids, words) {
+    if (!this.startState()) return false;
+    const found = this.found(), chat = found?.chat !== false, picks = [];
+    for (const r of found?.list ?? []) {
+      const task = "start-" + r.id;
+      if (!ids.includes(r.id) || this.onBoard(r)) continue;
+      this.put(task, { state: r.open ? "building" : "queued", title: r.title, project: r.project, session: r.open ? r.name : "", asked: true,
+        summary: r.open ? `Open on your laptop.${chat ? " It was asked where it stands." : ""}` : `Last worked on ${dateWords(r.at, zone(this.env))}. Not open now.` });
+      picks.push({ id: r.id, task, title: r.title, name: r.name, open: r.open, at: r.at });
+    }
+    let made = "";
+    if (words) this.put(made = "new-" + Date.now().toString(36), { state: "queued", title: words.replace(/\s+/g, " ").slice(0, 80).trim(), body: words, asked: true, summary: "You asked for this." });
+    this.setStart("done");
+    this.setMeta("found", "null");
+    if (chat && (picks.length || made)) this.setMeta("startjob", JSON.stringify({ at: Date.now(), picks, made }));
+    this.ring("page", "agent");
+    return true;
+  }
+  findAgain() {
+    this.setStart("again");
+    this.setMeta("found", "null");
+    this.setMeta("start_at", 0);
+    this.ring("agent");
+  }
+  // The job of one press goes to one laptop. It may ask again (a lost reply), until it says it is done.
+  startJob() { return JSON.parse(this.meta("startjob", "null")); }
+  takeStart(by) {
+    const job = this.startJob();
+    if (!job || (job.by && job.by !== by)) return null;
+    this.setMeta("startjob", JSON.stringify({ ...job, by }));
+    return { ...job, by };
+  }
+  endStart() { this.setMeta("startjob", "null"); }
   // Auto learning. The laptop's file is the master; this is its last copy, with what was tapped since on top.
   learnedView() { return JSON.parse(this.meta("taps", "[]")).reduce(applyTap, JSON.parse(this.meta("learned", "null")) ?? EMPTY); }
   taps() { return JSON.parse(this.meta("taps", "[]")); }
@@ -1119,7 +1185,7 @@ const placeOf = (params) => {
   return at && at <= of ? { at, of } : null;
 };
 const query = (more) => { const q = String(new URLSearchParams(more)); return q && "?" + q; };
-const safeNext = (p) => (/^\/(all|chat|find|learned|version|t\/[a-z0-9-]+)?$/.test(p ?? "") ? p : "/");
+const safeNext = (p) => (/^\/(all|chat|find|learned|version|start|t\/[a-z0-9-]+)?$/.test(p ?? "") ? p : "/");
 
 // iPhones play a video only if the server answers byte ranges.
 async function sendFile(request, board, item, name, more = {}) {
@@ -1234,11 +1300,18 @@ const onScreen = async (i, url) => (i?.send ? { origin: url.origin, hash: await 
 // Until the undo time is over, a session still sees the question as open.
 const held = (i) => (i.state === "answered" && Date.now() - i.answer.at < UNDO_MS ? { ...i, state: "review", answer: null, first: undefined } : i);
 
+// The first page, at "/" on a new board and at "/start" when it was asked for again.
+async function startView(env, board, vapid, machines) {
+  const seen = await board.startShown();
+  return html(startPage({ ...seen, wait: Number(env.FOUND_MS) || 60_000, zone: env.TIMEZONE || "UTC" }, { vapid, machines }));
+}
+
 // The first open question, else the home page. "error" is why a press on one of its cards was not taken.
 async function home(env, board, url, vapid, error = "") {
   const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "";
   const gone = url.searchParams.get("gone");
-  const [seen, sent, all, machines, done, checks, learned, away] = await board.many([["watch", "marks"], ["get", sentId], ["list"], ["machines"], ["finished"], ["checksData"], ["learnedView"], ["away"]]), open = waitingIn(all);
+  const [seen, sent, all, machines, done, checks, learned, away, begin] = await board.many([["watch", "marks"], ["get", sentId], ["list"], ["machines"], ["finished"], ["checksData"], ["learnedView"], ["away"], ["startState"]]), open = waitingIn(all);
+  if (begin === "new") return startView(env, board, vapid, machines);
   const put = ID.test(url.searchParams.get("later") ?? "") ? all.find((i) => i.id === url.searchParams.get("later") && i.back) : null;
   const after = open.findIndex((i) => i.id === url.searchParams.get("after"));
   const at = after < 0 ? Number(url.searchParams.get("at")) || 0 : after + 1; // "at" is where the answered one stood
@@ -1254,8 +1327,9 @@ async function api(request, env, ctx, board, parts) {
   if (parts[1] === "messages" && request.method === "GET") {
     // Presses on the Checks page come in the same answer as the messages, so they cost no request of their own.
     const machine = MACHINE.exec(query.get("machine") ?? "")?.[0];
-    const [got, orders] = await board.many([["inbox", Number(query.get("after")) || 0, machine, query.get("learn") === "1", query.get("update") === "1", query.get("first") === "1"], ["takeOrders", query.get("checks") === "1" ? machine : ""], ["heard", machine, query.get("yes") === "1"]]);
-    return json(orders.length ? { ...(Array.isArray(got) ? { messages: got, taps: [] } : got), orders } : got);
+    const [got, orders, , start] = await board.many([["inbox", Number(query.get("after")) || 0, machine, query.get("learn") === "1", query.get("update") === "1", query.get("first") === "1"], ["takeOrders", query.get("checks") === "1" ? machine : ""], ["heard", machine, query.get("yes") === "1"], ...(query.get("start") === "1" ? [["startNews"]] : [])]);
+    const more = { ...(orders.length && { orders }), ...(start && { start }) };
+    return json(Object.keys(more).length ? { ...(Array.isArray(got) ? { messages: got, taps: [] } : got), ...more } : got);
   }
   if (parts[1] === "version" && parts.length === 2) {
     if (request.method === "GET") return json(await board.versionGet());
@@ -1276,6 +1350,19 @@ async function api(request, env, ctx, board, parts) {
     try { input = JSON.parse(text); } catch { return json({ error: "bad json" }, 400); }
     await board.putLearned(input);
     return json({ ok: true });
+  }
+  if (parts[1] === "found" && request.method === "POST") {
+    const text = await request.text();
+    if (text.length > 40_000) return json({ error: "too long" }, 413);
+    let input;
+    try { input = JSON.parse(text); } catch {}
+    return input && typeof input === "object" ? json({ ok: true, wanted: await board.putFound(input) }) : json({ error: "bad json" }, 400);
+  }
+  if (parts[1] === "start-job" && request.method === "POST") {
+    const { by, done } = await request.json().catch(() => ({}));
+    if (done === true) { await board.endStart(); return json({ ok: true }); }
+    const job = by ? await board.takeStart(String(by).slice(0, 80)) : null;
+    return job ? json(job) : json({ error: "taken, or nothing to do" }, 409);
   }
   if (parts[1] === "reads" && env.COUNT_READS) return json(await board.readsNow());
   if (parts[1] === "answers" && request.method === "GET") return json(await board.untaken());
@@ -1447,7 +1534,7 @@ async function handle(request, env, ctx) {
     }
     const cookie = /(?:^|;\s*)board=([^;]+)/.exec(request.headers.get("cookie") ?? "")?.[1];
     const signedIn = await same(cookie, await cookieValue(env));
-    if (parts[0] === "start") return signedIn || !(await board.useTicket(parts[1] ?? "")) ? go("/") : welcome(env, "/");
+    if (parts[0] === "start" && parts[1]) return signedIn || !(await board.useTicket(parts[1])) ? go("/") : welcome(env, "/");
     if (!signedIn) return html(loginPage(safeNext(url.pathname)), 401);
     if (!["GET", "HEAD"].includes(request.method) && request.headers.get("origin") !== url.origin) return html("Blocked", 403);
     if (parts[0] === "bell") {
@@ -1616,6 +1703,19 @@ async function handle(request, env, ctx) {
         chosen ? { "set-cookie": `layout=${chosen}; Path=/; Max-Age=${YEAR}; HttpOnly; Secure; SameSite=Lax` } : {});
     }
     if (url.pathname === "/") return home(env, board, url, vapid);
+    if (url.pathname === "/start") {
+      if (request.method === "POST") {
+        const form = await request.formData(), how = String(form.get("do") ?? "");
+        if (how === "again") { await board.findAgain(); return go("/start"); }
+        const ids = how === "skip" ? [] : form.getAll("pick").map(String), words = how === "skip" ? "" : String(form.get("note") ?? "").trim().slice(0, 5000);
+        if (how !== "skip" && !ids.length && !words) return go("/start");
+        const chat = (await board.found())?.chat !== false;
+        const first = await board.startPress(ids, words);
+        return go(how === "skip" ? "/" : chat || !first ? "/chat" : "/all"); // with Chat off nothing answers there
+      }
+      const [state, machines] = await board.many([["startState"], ["machines"]]);
+      return state ? startView(env, board, vapid, machines) : go("/");
+    }
     if (parts[0] === "f" && parts.length === 3 && ID.test(parts[1])) {
       return sendFile(request, board, parts[1], parts[2]);
     }

@@ -30,7 +30,8 @@ Set up my own task board from https://github.com/Rushour0/tasks-board
 4. Tell me to run this in my own terminal and scan the code with my phone, then add the page to my home screen and tap Notify me:
    python3 ~/tasks-board/setup.py --link
    Never open, print or send the files in ~/.config/review-board, and never show my sign-in link.
-5. When I say my phone is ready, put one short test question on my board with ~/tasks-board/bin/review ask.
+5. The board's first page asks what I am working on. When I say I have answered it, put one short test question on my board with
+   ~/tasks-board/bin/review ask.
 
 If a step fails, show me the error and look in "If something goes wrong" in docs/guide.md. Don't work around it.
 ```

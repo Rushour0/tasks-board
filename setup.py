@@ -265,6 +265,18 @@ def link(url):
     say(f"Scan it with your phone's camera, or open this there. Anyone who has it can sign in as you:\n\n  {secret}\n")
 
 
+def first_look(url):
+    """With Chat off nothing runs here to say what is being worked on, so it is said once, for the board's first page."""
+    try:
+        sys.path.insert(0, str(HERE / "agent"))
+        import found
+        key = (CONF / "publish.key").read_text().strip()
+        urllib.request.urlopen(urllib.request.Request(url + "/api/found", json.dumps({"chat": False, "list": found.look()}).encode(),
+                                                      {"Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "tasks-board-setup"}), timeout=10)
+    except Exception:  # the page then shows only its box
+        pass
+
+
 def reachable(url):
     url = os.environ.get("TASKS_BOARD_TEST_REACH") or url  # test/server.py has no real web address to try
     for _ in range(20):  # a new address takes a moment
@@ -433,6 +445,8 @@ def main():
     agent(chat, old.get("awake_on_battery", False))
     if not reachable(url):
         say(f"\n{url} does not answer yet. A new address can take a few minutes.")
+    elif not chat:
+        first_look(url)
     say("\nYour board is ready.\n")
     link(url)
     say("\nOnce it is open on your phone, add it to your home screen, open it from there, and tap Notify me.\nClaude sessions use it from now on; one that is open learns of it with your next message." + ("\nThe address changed: each phone has to scan the new sign-in link and tap Notify me again." if moving else ""))

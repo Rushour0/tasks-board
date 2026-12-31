@@ -1,6 +1,6 @@
 import { pieces, fold as folded } from "./find.js";
 import { Marked } from "marked";
-import { dateWords } from "./days.js";
+import { dateWords, dayKey, DAY } from "./days.js";
 import { parseReview, applied, buttonWords, ticketNote, VERDICT } from "./review.js";
 import { ASSISTANT, needsYes, askedList, askedLine, whyWaiting, sessionClosed } from "./asked.js";
 import { view, screen, changed } from "./send.js";
@@ -92,6 +92,11 @@ h1+.pt{margin-top:-12px}.pt{padding-bottom:20px}.pt h2{font-size:15px;font-weigh
 .opt.pick{background:var(--do);border-color:var(--do);color:var(--on-do);font-size:20px;padding-block:18px}
 .opt small{display:block;font-size:15px;font-weight:400;margin-top:4px}
 .opt:active{transform:scale(.985)}
+.start h2{font:600 14px system-ui;color:var(--muted);margin:16px 0 6px}.start .sum{font-size:16px;margin-bottom:14px}.start>.alone{margin-top:8px;color:var(--muted);font-size:15px}
+.found{display:flex;align-items:center;gap:12px;min-height:58px;margin-bottom:8px;padding:8px 14px;border-radius:var(--r-l);background:var(--soft);cursor:pointer}.found span{flex:1;min-width:0}.found b{display:block;font:600 16px/1.3 system-ui}.found small{display:block;font-size:14px;color:var(--muted)}
+.found input{appearance:none;flex:none;display:grid;place-content:center;width:24px;height:24px;margin:0;border:2px solid var(--line);border-radius:50%}.found input:checked{background:var(--go);border-color:var(--go)}.found input:checked::after{content:"";width:9px;height:5px;border:solid var(--on-go);border-width:0 0 2.5px 2.5px;transform:translateY(-1px) rotate(-45deg)}
+.start .put{width:100%;min-height:52px;margin-top:12px;border:0;border-radius:var(--r-l);background:var(--go);color:var(--on-go);font:600 17px system-ui;cursor:pointer}.put:disabled{opacity:.45}.start .skip{display:block;min-width:88px;min-height:44px;margin:4px auto 0;border:0;background:none;color:var(--muted);font:15px system-ui;text-decoration:underline;cursor:pointer}
+.again button{min-height:44px;padding:0;border:0;background:none;color:var(--muted);font:14px system-ui;text-decoration:underline;cursor:pointer}
 .taps{display:grid;gap:10px}.taps .opt{min-height:44px}.taps .opt.pick{font-size:17px;padding-block:14px}
 .own{display:flex;gap:8px;align-items:flex-end}
 textarea,input[type=password]{flex:1;width:100%;min-height:52px;font:inherit;color:inherit;background:var(--soft);border:1.5px solid transparent;border-radius:var(--r-m);padding:12px 14.5px;field-sizing:content;max-height:40dvh;resize:none}
@@ -104,7 +109,7 @@ form:not(.with) .own:has(textarea:placeholder-shown) :is(.send,.first),.toss,.li
 .own:not(.spoken):has(textarea:not(:placeholder-shown)) .mic{display:none}
 .spoken{flex-wrap:wrap}.spoken textarea{flex:1 0 100%}.spoken .toss{display:inline-flex;align-items:center;min-height:52px;margin-right:auto;padding:0 8px 0 0;border:0;background:none;color:var(--muted);font:600 16px system-ui;cursor:pointer}
 .spoken:not(.live) .mic{background:var(--soft);color:var(--go)}.live textarea{border-color:var(--go)}.live .mic{padding:0 22px}.live .mic::before{content:"";width:12px;height:12px;border-radius:var(--r-xs);background:currentColor;animation:live 1.2s ease-in-out infinite alternate}@keyframes live{to{opacity:.35}}
-.answer .mic{background:var(--soft);color:var(--go)}.answer .live .mic{background:var(--do);color:var(--on-do)}.answer .spoken{scroll-margin-bottom:14px}.answer .spoken textarea{max-height:7.4em}
+.answer .mic,.start .mic{background:var(--soft);color:var(--go)}.answer .live .mic,.start .live .mic{background:var(--do);color:var(--on-do)}.answer .spoken{scroll-margin-bottom:14px}.answer .spoken textarea{max-height:7.4em}
 form .say{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}.answer .say{margin:0}form .say button{min-height:44px;margin:-10px 0;border:0;background:none;color:var(--go);font:600 15px system-ui;cursor:pointer}
 .folds{margin-top:18px}
 .vline{display:inline-flex;align-items:center;gap:6px;min-height:44px;font:600 15px system-ui;color:var(--go);text-decoration:none;white-space:nowrap}.vline .i{width:18px;height:18px}nav a.vline{order:-2;color:var(--go)}.vline.quiet{align-self:flex-start;font-weight:400;color:var(--muted);border:0;background:none;padding:0;cursor:pointer}main>.vline{margin-top:18px}.vline.later-v{font-weight:600}
@@ -720,8 +725,9 @@ export function allPage(items, vapid, only, machines = [], { midnight = 0, sent 
   // The sessions list is about machines, not one project, so a filter leaves it out.
   const docked = view === "columns", { row, bad } = checksRow(machines), learn = learned ? learnedRow(learned) : "";
   // A check that stopped comes first: above the columns, so a phone shows it whichever column it is on. The rest ends the last column.
-  const last = only || !docked ? { top: "", end: "" } : { top: bad ? row : "", end: (bad ? "" : row) + learn };
-  const rest = only ? "" : docked ? sessionRows(machines, items, true) : (bad ? row : "") + sessionRows(machines, items) + (bad ? "" : row) + learn;
+  const again = '<form class="again" method="post" action="/start"><button name="do" value="again">Find my work</button></form>';
+  const last = only || !docked ? { top: "", end: "" } : { top: bad ? row : "", end: (bad ? "" : row) + again + learn };
+  const rest = only ? "" : docked ? sessionRows(machines, items, true) : (bad ? row : "") + sessionRows(machines, items) + (bad ? "" : row) + again + learn;
   return page("Tasks", nav("", vapid, true, machines, outLine(version)) + toast(sent) + `<h1 class="sr">Tasks</h1><div class="calm${docked ? " cols" : ""}">${taskList(items, running(items, machines), only, midnight, machines, view, last, asking)}${rest}</div>`, { count: needsCount(items), wide: true, tab: { here: "/all", needs: needsCount(items) } });
 }
 // The way to what the assistant learned.
@@ -1001,6 +1007,16 @@ const between = (list) => {
   const n = (kind, word) => { const c = list.filter((m) => m.kind === kind).length; return c ? `<span>${icon(kind === "end" ? "done" : "run")}${c} ${word}</span>` : ""; };
   return `<a class="ev rest-of" href="/all">${n("start", "started")}${n("end", "ended")}</a>`;
 };
+// The first page: what was found on the laptop, the open ones ticked, and a box for something new. Every part works without scripts.
+const SHOWN_FOUND = 8;
+const daysAgo = (at, zone) => { const n = Math.round((Date.parse(dayKey(Date.now(), zone)) - Date.parse(dayKey(at, zone))) / DAY); return n < 1 ? "today" : n === 1 ? "yesterday" : `${n} days ago`; };
+export function startPage({ found, waited, wait = 60_000, zone = "UTC" }, { vapid = "", machines = [] } = {}) {
+  const list = found?.list ?? [], rows = [...list.filter((r) => r.open), ...list.filter((r) => !r.open)];
+  const row = (r) => `<label class="found"><span><b>${esc(r.title)}</b><small>${esc(r.project)}${r.project ? ", " : ""}${r.open ? "open now" : daysAgo(r.at, zone)}</small></span><input type="checkbox" name="pick" value="${r.id}"${r.open ? " checked" : ""}></label>`;
+  const seen = !found ? `<p class="sum" role="status">${waited < wait ? "Looking for your work..." : "Your laptop has not answered yet."}</p><noscript><a class="more" href="/start">Check again</a></noscript>`
+    : !rows.length ? "" : `<p class="sum">Found in Claude on this laptop. Tap to add or leave out.</p>${rows.slice(0, SHOWN_FOUND).map(row).join("")}${rows.length > SHOWN_FOUND ? fold(`${rows.length - SHOWN_FOUND} more`, rows.slice(SHOWN_FOUND).map(row).join("")) : ""}<h2>Something new</h2>`;
+  return page("Tasks", `${nav("", vapid, true, machines)}<form class="start" method="post" action="/start" data-wait="${wait}"><h1>What are you working on?</h1><div id="found"${found ? "" : ' data-looking="1"'}>${seen}</div><input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="own"><textarea name="note" rows="1" maxlength="5000" aria-label="What do you want to make?" placeholder="What do you want to make?"></textarea><button class="toss" type="button">Throw away</button><button class="mic" type="button" aria-label="Speak" hidden>${icon("mic")}<b></b></button></div><button class="put" name="do" value="put">Put them on my board</button><button class="skip" name="do" value="skip">Skip</button>${found?.chat === false ? '<p class="alone">Chat is off, so tell each open session yourself: use my task board</p>' : ""}</form>`, { tab: { here: "/", needs: 0 } });
+}
 export function chatLog({ list, about, waiting, busy, awake, marks = [] }) {
   const old = marks.toReversed(), until = (at, from) => between(old.filter((m) => m.at >= from && m.at < at));
   return `<div id="log" data-waiting="${waiting ? 1 : ""}">${list.length ? "" : `<div class="rest"><h1>What do you need?</h1><p class="sum">Ask anything, or describe some work and I'll start a session for it.</p></div>`}${list.map((m, n) => `${n ? until(m.at, list[n - 1].at) : ""}<div class="msg ${m.who}" id="m${m.id}" data-id="${m.id}" data-text="${esc(snippet(m.text) || fileWord(m.files?.[0]))}"${m.cid ? ` data-cid="${m.cid}"` : ""}>${m.about && m.who === "you" ? `<a class="ref" href="/t/${m.about}">${esc(about[m.about])}</a>` : ""}${m.quote ? `<a class="q" href="#m${m.quote.id}"><b>${m.quote.who === "agent" ? "Claude" : "You"}</b><span>${esc(snippet(m.quote.text) || fileWord(m.quote.files?.[0]))}</span></a>` : ""}${m.first && m.who === "you" ? `<span class="ref">${icon("first")}First</span>` : ""}${m.spoken ? `<span class="ref">${icon("mic")}Spoken</span>` : ""}${filesHtml(m.files, !m.text)}${m.who === "you" ? esc(m.text).replaceAll("\n", "<br>") : m.text ? markdown(m.text, "none") : ""}</div>${m.noted ? notedLine(m.noted) : ""}${m.buttons ? taps(m) : ""}`).join("")}${list.length ? until(Infinity, list.at(-1).at) : ""}${

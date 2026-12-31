@@ -10,6 +10,10 @@ COOKIE = hmac.new((CONF / "view.key").read_text().strip().encode(), b"tasks-boar
 fails = 0
 
 
+# A new board asks what you are working on first. This test is about a board in use, so that page is skipped.
+urllib.request.urlopen(urllib.request.Request(BASE + "/start", b"do=skip", {"cookie": "board=" + COOKIE, "origin": BASE}), timeout=20)
+
+
 def api(method, path, d=None):
     r = urllib.request.Request(BASE + "/api/" + path, method=method, data=d and json.dumps(d).encode(), headers={"authorization": "Bearer " + PUB})
     return json.loads(urllib.request.urlopen(r, timeout=20).read() or b"null")

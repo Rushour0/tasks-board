@@ -322,6 +322,7 @@ def browser():
         exe = os.environ.get("CHROME_BIN")
         b = p.chromium.launch(**({"executable_path": exe} if exe else {"channel": "chromium-headless-shell"}))
 
+        http(BASE, "POST", "/start", body=b"do=skip", headers={"cookie": "board=" + COOKIE, "origin": BASE})  # a new board asks what you are working on first
         # The empty home page, one left alone and one with half a message in its box.
         idle, typing = Tab(b, "/"), Tab(b, "/")
         typing.g.locator(".talk textarea").fill("Half a thought")

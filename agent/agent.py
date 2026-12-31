@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import asker, checks, learn, replies, runs, sessions, updates, usage
+import asker, checks, found, learn, replies, runs, sessions, start, updates, usage
 from board import BASE, BIN, CONF, FILES, H, OWNER, SET, Bell, fetch_files, private
 
 HERE = Path(__file__).resolve().parent
@@ -414,9 +414,9 @@ def main():
 
     threading.Thread(target=checked, daemon=True).start()
     log("ready")
-    quiet, looked, rang, sent, updating = 0, 0, 0, None, False
+    quiet, looked, rang, sent, updating, listed = 0, 0, 0, None, False, 0
     while True:
-        item, press = None, None
+        item, press, begin = None, None, None
         if updates.busy() or updating:  # Chat pauses while a new version is put in; the page still sees the laptop
             updating = updates.busy()
             try:
@@ -427,11 +427,11 @@ def main():
                 time.sleep(EVERY)
                 continue
         try:
-            new = call("GET", f"/api/messages?after={s.get('last', 0)}&machine={me}&learn=1&update=1&first=1&checks=1&yes=1")
+            new = call("GET", f"/api/messages?after={s.get('last', 0)}&machine={me}&learn=1&update=1&first=1&checks=1&yes=1&start=1")
             if isinstance(new, dict):  # something was tapped on the Auto learning, Version or Checks page
                 if new["taps"]:
                     learning(RULES.taps, new["taps"])
-                press, orders, new = new.get("update"), new.get("orders", []), new["messages"]
+                press, orders, begin, new = new.get("update"), new.get("orders", []), new.get("start"), new["messages"]
                 for o in orders:
                     try:
                         tell = checking.act(str(o["name"]), str(o["act"]))
@@ -442,6 +442,15 @@ def main():
                         log("checks:", type(e).__name__)
                 if orders:
                     poke()
+            # The board's first page waits for what is on this laptop: sent at once when it has nothing, else each minute.
+            if begin and begin.get("want") and time.time() - listed >= (5 if begin.get("none") else 60):
+                listed = time.time()
+                try:
+                    call("POST", "/api/found", {"list": found.look()})
+                except LOST:
+                    raise
+                except Exception as e:
+                    log("found:", type(e).__name__)
             batch = turn_of(new, s)
             if not any(m.get("first") for m in batch) and time.time() - looked >= LOOK:
                 looked = time.time()
@@ -459,6 +468,19 @@ def main():
             time.sleep(min(MOST, EVERY * quiet))
             continue
         sent = publish(sent)
+        if begin and begin.get("job"):  # the first page was answered: before anything else, and once
+            try:
+                job = call("POST", "/api/start-job", {"by": "tasks-agent-" + me}, tries=5)
+                if job["at"] != s.get("started"):  # a restart in the middle never tells a session twice
+                    s["started"] = job["at"]
+                    save(s)
+                    log("start:", len(job["picks"]))
+                    start.go(job, call, unheard)
+                call("POST", "/api/start-job", {"done": True}, tries=5)
+            except Refused:
+                pass  # another laptop has it
+            except LOST as e:
+                log("start:", e)
         if not batch and not item and updates.wanted(press, s.get("pressed")) and idle.acquire(blocking=False):
             try:
                 s["pressed"] = press["id"]

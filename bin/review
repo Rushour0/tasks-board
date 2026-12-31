@@ -573,6 +573,7 @@ def main():
         s.add_parser(name).add_argument("id")
     s.add_parser("list"); s.add_parser("projects"); c = s.add_parser("machine", help="the name this machine has on the board"); c.add_argument("name"); s.add_parser("phones", help="which devices get popups, and what they last showed")
     c = s.add_parser("say", help=f"answer something {OWNER} typed in the Chat box; notifies their phone"); c.add_argument("text")
+    s.add_parser("rules", help="how to use this board, for a session that was open before the rules were in CLAUDE.md")
     a = p.parse_args()
     try:
         if a.cmd == "ask": publish(a, "review")
@@ -588,6 +589,11 @@ def main():
                 got = call("DELETE" if a.clear else "GET", "", path_="off")
             print("\n".join(f"{r['from']} to {r['to']}" + (", from the calendar" if r.get("calendar") else "") for r in got) or "no days off")
         elif a.cmd == "wait": wait(a)
+        elif a.cmd == "rules":
+            try:
+                print(json.loads((CONF / "rules.json").read_text())["text"])
+            except (OSError, ValueError, KeyError):
+                print(f"Your CLAUDE.md explains this board ({BASE}); follow it. `{BIN}/review --help` lists the commands.")
         elif a.cmd == "done": call("PUT", f"/{a.id}", {"state": "done"})
         elif a.cmd == "say":
             if SECRET.search(a.text):

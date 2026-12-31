@@ -50,6 +50,10 @@ def api(method, path, body=None):
 
 
 ms = lambda hours: int((time.time() + hours * 3600) * 1000)
+# A new board asks what you are working on first. This test is about a board in use, so that page is skipped.
+urllib.request.urlopen(urllib.request.Request(BASE + "/start", b"do=skip", {"cookie": "board=" + COOKIE, "origin": BASE}), timeout=20)
+
+
 def report(*usage, sessions=(), machine="aaaaaaaaaaaa"): api("POST", "sessions", {"machine": {"id": machine, "name": "Laptop"}, "sessions": list(sessions), "ended": [], "usage": list(usage)})
 def account(name, *limits, ago=0): return {"account": name, "at": ms(-ago), "limits": [{"kind": k, "of": o, "left": n, "resets": ms(h)} for k, o, n, h in limits]}
 
