@@ -1,4 +1,4 @@
-"""No page shows a key: they work, a screen reader hears them, and ? opens their list. And Waiting counts only what can move. Needs an empty local board.
+"""No key takes room or has a box of its own (the letters over the buttons are in hints.py): they work, a screen reader hears them, and ? opens their list. And Waiting counts only what can move. Needs an empty local board.
 Usage: BASE=http://localhost:8799 uv run --with playwright==1.58.0 python test/boxes.py   (OUT=<folder> keeps pictures)"""
 import glob, hashlib, hmac, json, os, re, subprocess, sys, tempfile, urllib.request
 from pathlib import Path
@@ -45,9 +45,9 @@ with sync_playwright() as p:
             o = g.evaluate("[...document.querySelectorAll('form.answer .opt')].map((e) => { const s = getComputedStyle(e); return [s.paddingLeft, s.paddingRight]; })"); check(f"{name}: an answer keeps no room for a key", o and all(l == r for l, r in o), o)
             c, m = g.locator(".own .clip").bounding_box(), g.locator(".own .mic").bounding_box(); check(f"{name}: the file and voice buttons are as wide as on a phone", c["width"] <= 48 and m["width"] <= 54, (c, m))
             for path in ("/", "/t/a", "/t/t1", "/all", "/chat", "/usage"):
-                g.goto(BASE + path); g.wait_for_timeout(250); check(f"{name}: {path} shows no key", not hints(g), hints(g)); check(f"{name}: {path} does not scroll sideways", g.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+                g.goto(BASE + path); g.wait_for_timeout(250); check(f"{name}: {path} has no key with a box of its own", not hints(g), hints(g)); check(f"{name}: {path} does not scroll sideways", g.evaluate("document.documentElement.scrollWidth <= innerWidth"))
                 if OUT: g.screenshot(path=f"{OUT}/boxes-{w}-{scheme}-{path.replace('/', '_')}.png")
-            g.goto(BASE + "/all"); g.wait_for_timeout(300); g.locator("a[href='/t/a']").first.click(); g.locator(".peek.in").wait_for(); g.wait_for_timeout(300); check(f"{name}: the quick look shows no key", not hints(g), hints(g))
+            g.goto(BASE + "/all"); g.wait_for_timeout(300); g.locator("a[href='/t/a']").first.click(); g.locator(".peek.in").wait_for(); g.wait_for_timeout(300); check(f"{name}: the quick look has no key with a box of its own", not hints(g), hints(g))
             check(f"{name}: no errors", not g.errs, g.errs); g.context.close()
 
         # What they do

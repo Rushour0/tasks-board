@@ -125,20 +125,42 @@ function press(e) {
 }
 addEventListener("keydown", press);
 
-// ---- what a screen reader hears ----
-// No page shows a key. ? opens the list, and a button or link says its key to a screen reader. A phone gets none of this.
-function tell() {
-  const on = (e, name) => e?.setAttribute("aria-keyshortcuts", name);
-  answers().forEach((b, n) => on(b, String(n + 1)));
-  on($(".tabbar a[href='/']"), "H");
-  on($("nav a[href='/all']:not(.back)"), "T E");
-  on($(".tabbar a[href='/chat']"), "C");
-  on($("nav a.go"), "C");
-  on($("nav a.find"), "F");
-  on($("nav a.back"), "Escape");
-  on(own("textarea"), "/"); on(own(".mic"), "V"); on(own(".clip"), "U"); on(own(".first"), "Meta+Shift+Enter Control+Shift+Enter");
+// ---- the keys on the buttons ----
+// Where there is a mouse, each button says its key: to a screen reader, and in small quiet letters (pages.js, [data-hint]). The letter is
+// drawn over the button, so nothing moves or changes its size, and it is left out where the button's own words need the room. While you
+// write, or a list is open, the letters are away: the keys do nothing then. ? opens the whole list. A phone gets none of this.
+const ROOM = 26; // px a letter needs at the right edge of an answer
+function fits(b) {
+  const r = document.createRange(), box = b.getBoundingClientRect(), middle = (box.top + box.bottom) / 2, words = document.createTreeWalker(b, NodeFilter.SHOW_TEXT), lines = [];
+  while (words.nextNode()) { r.selectNodeContents(words.currentNode); lines.push(...r.getClientRects()); }
+  return lines.every((t) => t.right <= box.right - ROOM || t.bottom < middle - 7 || t.top > middle + 7);
 }
-if (matchMedia("(hover: hover) and (pointer: fine)").matches) tell();
+function tell() {
+  const on = (e, name, letter) => {
+    if (!e) return;
+    if (e.getAttribute("aria-keyshortcuts") !== name) e.setAttribute("aria-keyshortcuts", name);
+    if (!letter) e.removeAttribute("data-hint"); else if (e.dataset.hint !== letter) e.dataset.hint = letter;
+  };
+  answers().forEach((b, n) => on(b, String(n + 1), fits(b) ? String(n + 1) : ""));
+  on($(".tabbar a[href='/']"), "H", "h");
+  on($("nav a[href='/all']:not(.back)"), "T E", "t");
+  on($(".tabbar a[href='/chat']"), "C", "c");
+  on($("nav a.go"), "C");
+  on($("nav a.find"), "F", "f");
+  on($("nav a.back"), "Escape", "esc");
+  const box = own("textarea"), place = box?.closest(".own");
+  on(box, "/"); on(own(".mic"), "V", "v"); on(own(".clip"), "U", "u"); on(own(".first"), "Meta+Shift+Enter Control+Shift+Enter");
+  if (!place) return;
+  place.dataset.hint = "/"; // a box to write in can draw nothing over itself
+  place.style.setProperty("--key-at", `${Math.round(place.getBoundingClientRect().right - box.getBoundingClientRect().right + 12)}px`);
+}
+if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+  tell();
+  let due = 0;
+  const soon = () => { due ||= requestAnimationFrame(() => { due = 0; tell(); }); };
+  new MutationObserver(soon).observe(document.body, { childList: true, subtree: true, attributeFilter: ["hidden"] });
+  addEventListener("resize", soon);
+}
 
 // ---- focus stays put ----
 // A thing is known by its link, else its id, else its name. Buttons are never given focus: one press could send something.

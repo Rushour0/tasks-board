@@ -54,7 +54,8 @@
   and it is no yes to anything.
 - **Reply to one message.** Swipe a message in Chat to the right. On a computer, double-click it or press the up arrow in the empty box.
 - **Use the keyboard.** 1 to 6 answer a question, the arrows move, / goes to the text box, v starts and stops the voice, u adds a file, f finds a task, h, t (or e) and c open Home,
-  Tasks and Chat. Enter sends, also in the box under a question, and Shift+Enter is a new line. ? lists them all.
+  Tasks and Chat. Enter sends, also in the box under a question, and Shift+Enter is a new line. With a mouse, each button shows its key in small
+  quiet letters, and ? lists them all.
 - **Follow what you asked for.** It is on top of Tasks with a line on where each one stands. Each task that waits says why, and the
   assistant asks quiet sessions for news (with Chat on).
 - **Know what is running.** When nothing needs you, the home page shows what each session is doing and what finished. Swipe for one
