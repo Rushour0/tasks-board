@@ -34,6 +34,8 @@ copy = home / "board"; copy.mkdir()
 for n in ("setup.py", "wrangler.jsonc"): (copy / n).write_text((HERE / n).read_text())
 (copy / "server").mkdir()
 (copy / "server/remote.py").write_text((HERE / "server/remote.py").read_text())
+for n in ("agent/learn.py", "src/learn.json", "src/defaults.json"):  # setup.py writes the defaults into the block with learn.py
+    (copy / n).parent.mkdir(exist_ok=True); (copy / n).write_text((HERE / n).read_text())
 for n in ("hooks", "skills"): shutil.copytree(HERE / n, copy / n)
 env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"} | {"HOME": str(home), "PATH": f"{home / 'bin'}:{os.environ['PATH']}"}
 
@@ -199,6 +201,15 @@ check("a first install with nobody to ask has Chat on", saved()["chat"] is True 
 check("the person's own hooks stay, ours are beside them", commands("Stop")[0] == "say done" and commands("UserPromptSubmit")[0] == "note.sh"
       and len(commands("Stop")) == 2 and "hooks/review-link.py" in commands("Stop")[1] and len(commands("UserPromptSubmit")) == 2 and "hooks/brief.py" in commands("UserPromptSubmit")[1], settings.read_text())
 check("the rules are kept for open sessions, without the marks of the block", "## Task board" in told()["text"] and "tasks-board:" not in told()["text"] and told()["at"] > 0)
+drafts = [g for g in json.loads(settings.read_text())["hooks"]["PreToolUse"] if "mail-style.py" in g["hooks"][0]["command"]]
+check("the mail check looks at Gmail drafts only", len(drafts) == 1 and drafts[0]["matcher"].endswith("(create|update)_draft") and "Bash" not in drafts[0]["matcher"], settings.read_text())
+check("its settings are there to change, and the good defaults are in the block", saved()["mail"] == {"check": True, "words": 200, "tone": "professional"}
+      and "### Defaults" in rules.read_text() and "Say \"live\"" in rules.read_text() and "A task each" not in told()["text"] and "### Defaults" in told()["text"], rules.read_text())
+(conf.parent / "learned.json").write_text(json.dumps({"off": ["live"]}))
+said(*here_url)
+check("a default switched off stays off when the setup runs again", "Say \"live\"" not in rules.read_text() and "### Defaults" in rules.read_text(), rules.read_text())
+(conf.parent / "learned.json").unlink()
+said(*here_url)
 at = told()["at"]
 said(*here_url)
 check("the same rules keep their time", told()["at"] == at and len(commands("UserPromptSubmit")) == 2)
@@ -217,6 +228,11 @@ check("the uninstall takes out our hooks, links and rules, and nothing else", js
 rules.write_text("# Mine\nUse bin/review for the board.\n")
 said(*here_url)
 check("who explains the board themselves gets no rules for open sessions", not record.exists() and not any("brief.py" in c for c in commands("UserPromptSubmit")) and any("review-link.py" in c for c in commands("Stop")))
+
+theirs_hook = {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 /opt/mine/mail-style.py"}]}]}
+settings.write_text(json.dumps({"hooks": theirs_hook}))
+code, out = said(*here_url)
+check("a mail check of the person's own stays the only one", commands("PreToolUse") == ["python3 /opt/mine/mail-style.py"] and "mail-style hook" in out, out)
 
 # ---- an update from the last release ----
 said("--uninstall"); shutil.rmtree(skills_dir); conf.unlink()

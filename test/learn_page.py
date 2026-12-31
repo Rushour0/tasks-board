@@ -115,7 +115,7 @@ with sync_playwright() as p:
         check(f"{kind}: Save", "100 words at most" in g.inner_text("main") and taps()[-1]["do"] == "save" and "You changed it" in g.inner_text("main"), taps())
         g.locator("details.r", has_text="kitchen").locator("summary").click(); g.locator("details.r[open]").get_by_text("Delete").click(); g.wait_for_timeout(400)
         check(f"{kind}: Delete moves it to Dropped", taps()[-1]["do"] == "del" and "Dropped, 2" in g.inner_text("main"), taps())
-        g.locator(".folds summary").click(); g.evaluate("scrollTo(0, 1e6)"); back = g.locator(".folds .r", has_text="kitchen").get_by_text("Put back")
+        g.evaluate("scrollTo(0, 1e6)"); g.locator(".folds summary").click(); g.evaluate("scrollTo(0, 1e6)"); back = g.locator(".folds .r", has_text="kitchen").get_by_text("Put back")
         check(f"{kind}: the last button can be scrolled clear of the tabs", back.bounding_box()["y"] + back.bounding_box()["height"] <= g.locator(".tabbar").bounding_box()["y"])
         back.click(); g.wait_for_timeout(400)
         check(f"{kind}: Put back", taps()[-1]["do"] == "back" and "Dropped, 1" in g.inner_text("main") and "Learned\n3" in g.inner_text("main").replace("Learned3", "Learned\n3"), g.inner_text("main"))

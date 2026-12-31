@@ -7,7 +7,8 @@ import { wall as wallIn, fromWall as fromWallIn, age, dateWords, dayKey, dueAt, 
 import { ASK, askedAt, openedSinceDone } from "./asked.js";
 import { fold, queryWords } from "./find.js";
 import { notify, publicKey, validEndpoint } from "./push.js";
-import { check as checkRule, apply as applyTap, clean as cleanRules, EMPTY } from "./learn.js";
+import { check as checkRule, apply as applyTap, clean as cleanRules, EMPTY, SWITCH } from "./learn.js";
+import DEFAULTS from "./defaults.json" with { type: "json" };
 import pkg from "../package.json"; // the one place the version is written
 
 const VERSION = pkg.version;
@@ -633,7 +634,7 @@ export class Board extends DurableObject {
   learnedView() { return JSON.parse(this.meta("taps", "[]")).reduce(applyTap, JSON.parse(this.meta("learned", "null")) ?? EMPTY); }
   taps() { return JSON.parse(this.meta("taps", "[]")); }
   putLearned(input) {
-    const text = JSON.stringify(cleanRules(input)), old = this.meta("learned"), taps = this.taps(), left = input?.off === true ? [] : taps.filter((t) => t.n > (Number(input?.done) || 0));
+    const text = JSON.stringify(cleanRules(input)), old = this.meta("learned"), taps = this.taps(), left = taps.filter((t) => t.n > (Number(input?.done) || 0) && (input?.off !== true || SWITCH.includes(t.do)));
     if (left.length !== taps.length) this.setMeta("taps", JSON.stringify(left));
     if (text !== old) this.setMeta("learned", text);
     if (text !== old || left.length !== taps.length) this.ring("page");
@@ -641,9 +642,11 @@ export class Board extends DurableObject {
   // A tap on the page, kept until the laptop has taken it. Returns why it was refused, or "".
   tapRule(what, id, rule) {
     const view = this.learnedView(), has = (list) => view[list].some((r) => r.id === id);
-    if (view.off) return "off";
+    const flip = SWITCH.includes(what);
+    if (view.off && !flip) return "off";
+    if (flip && !DEFAULTS.some((d) => d.id === id)) return "gone";
     if (what === "add" || what === "save") { const why = checkRule(rule); if (why) return why; }
-    if (what !== "add" && !{ save: ["rules"], del: ["rules", "heard"], undo: ["rules", "heard"], keep: ["heard"], no: ["heard"], back: ["dropped"] }[what]?.some(has)) return "gone";
+    if (what !== "add" && !flip && !{ save: ["rules"], del: ["rules", "heard"], undo: ["rules", "heard"], keep: ["heard"], no: ["heard"], back: ["dropped"] }[what]?.some(has)) return "gone";
     const taps = this.taps(), n = Math.max(Date.now(), Number(this.meta("tap_n", 0)) + 1);
     this.setMeta("tap_n", n);
     this.setMeta("taps", JSON.stringify([...taps, { n, do: what, id: what === "add" ? "p" + n.toString(36) : id, ...((what === "add" || what === "save") && { rule }) }].slice(-100)));
@@ -1661,13 +1664,13 @@ async function handle(request, env, ctx) {
       if (request.method === "POST") {
         form = await request.formData();
         const what = String(form.get("do") ?? "add"), rule = String(form.get("rule") ?? "").trim();
-        if (!["add", "save", "del", "keep", "no", "back", "undo"].includes(what)) return html("Not found", 404);
+        if (!["add", "save", "del", "keep", "no", "back", "undo", ...SWITCH].includes(what)) return html("Not found", 404);
         error = await board.tapRule(what, String(form.get("id") ?? "").slice(0, 20), rule.slice(0, 1000));
         if (form.get("from") === "home") return go(!error && ["del", "no"].includes(what) ? "/?gone=" + encodeURIComponent(String(form.get("id"))) : "/"); // refused: the card shows how it is now
-        if (!error) return go(form.get("from") === "chat" ? "/chat" : "/learned");
+        if (!error) return go(form.get("from") === "chat" ? "/chat" : SWITCH.includes(what) ? "/learned?defaults" : "/learned");
       }
       const [view, all] = await board.many([["learnedView"], ["list"]]);
-      return html(learnedPage(view, { error, typed: form, zone: env.TIMEZONE || "UTC", vapid, items: all, version: VERSION }), error ? 400 : 200);
+      return html(learnedPage(view, { error, typed: form, zone: env.TIMEZONE || "UTC", vapid, items: all, version: VERSION, open: url.searchParams.has("defaults") }), error ? 400 : 200);
     }
     if (url.pathname === "/away" && request.method === "POST") {
       await board.putAway(String((await request.formData()).get("key") ?? "").slice(0, 200));

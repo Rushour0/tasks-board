@@ -370,6 +370,16 @@ It never installs by itself. If a step or the last check fails, the version you 
 - **No button?** It needs Chat started by `setup.py` and a copy without changes of your own. The page then shows the line to type.
   On your own server it also needs `sudo` without a password.
 
+## Good defaults and the mail check
+
+The defaults are in `src/defaults.json`. The Chat assistant gets them with its instructions, and setup writes the ones for your
+sessions into the block in your CLAUDE.md. Switch one off on the Auto learning page and both follow. Rules about a yes, a push, a
+sent mail or a delete are not defaults and cannot be switched off.
+
+The mail check is `hooks/mail-style.py`. In `~/.config/review-board/config.json`, `"mail": {"check": true, "words": 200, "tone":
+"professional"}` sets it; `"friendly"` allows chatty words. A mail that is not in English is only checked for long dashes and length.
+If your settings already run a `mail-style.py` of your own, ours is not added as a hook.
+
 ## Auto learning
 
 Tell the Chat assistant "always" or "never", or correct it twice, and it keeps a short rule about tone, length, look or order of work.

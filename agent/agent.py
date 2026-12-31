@@ -560,10 +560,10 @@ def main():
         log("turn", item["id"] if item else [m["id"] for m in batch])
         text, looked = answer_prompt(item) if item else prompt(batch), 0
         typed, spoken, count = learn.sources(batch, item)
-        if note:
-            text += "\n\n" + note
+        if note:  # on top: what the person typed stays the last thing in the prompt
+            text = note + "\n\n" + text
         if batch and RULES.on and (today_note := start.learning_note(s, time.time())):
-            text += "\n\n" + today_note
+            text = today_note + "\n\n" + text
         tidy = learning(RULES.tidy, count, otherwise=False)
         if tidy:
             text += "\n\n" + learn.TIDY_NOTE

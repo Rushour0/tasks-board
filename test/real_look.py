@@ -61,6 +61,7 @@ def later(i):
 HOME = Path(tempfile.mkdtemp(prefix="board-home-"))
 (HOME / ".config/review-board").mkdir(parents=True)
 (HOME / ".config/review-board/publish.key").write_text(PUB)
+(HOME / ".config/review-board/config.json").write_text(json.dumps({"mail": {"check": False}}))  # odd mails on purpose; the check is test/defaults.py's
 CLI_ENV = {**os.environ, "HOME": str(HOME), "REVIEW_BOARD_URL": BASE, "REVIEW_SILENT": "1", "TMPDIR": str(HOME)}
 command = lambda *a: subprocess.run([sys.executable, str(ROOT / "bin/review"), *a], capture_output=True, text=True, env=CLI_ENV, timeout=60)
 

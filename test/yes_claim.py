@@ -55,7 +55,7 @@ rules, settings = home / ".claude/CLAUDE.md", home / ".claude/settings.json"
 
 def install(rev=None, chat="no"):
     """The folder as of a release (or as it is here), then the setup from it. That is what Update does, with --no-deploy."""
-    for n in ("setup.py", "wrangler.jsonc", "hooks/review-link.py", "bin/board.py", "bin/review", "server/remote.py"):  # an older release has no more than these
+    for n in ("setup.py", "wrangler.jsonc", "hooks/review-link.py", "bin/board.py", "bin/review", "server/remote.py", *(() if rev else ("agent/learn.py", "src/learn.json", "src/defaults.json"))):  # an older release has no more than the first ones
         text = subprocess.run(["git", "show", f"{rev}:{n}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout if rev else (ROOT / n).read_text()
         (copy / n).parent.mkdir(exist_ok=True)
         (copy / n).write_text(text)
@@ -207,7 +207,7 @@ try:
         check("asked again without words, the old yes is gone", not api("GET", "items/push-4").get("typed") and ended(waiter("push-4", 3))[0] == 3, api("GET", "items/push-4"))
 
         # ---- a mail: the same line, and wait says what it said before ----
-        (home / "mail.json").write_text(json.dumps({"kind": "mail", "from": "Sam Hill <sam@example.org>", "to": ["mia@example.org"], "subject": "The list", "text": "Here it is."}))
+        (home / "mail.json").write_text(json.dumps({"kind": "mail", "from": "Sam Hill <sam@example.org>", "to": ["mia@example.org"], "subject": "The list", "text": "Hi Mia,\n\nHere it is.\n\nBest regards,\nSam"}))
         made.append("mail-1")
         r = cli("ask", "mail-1", "--project", "Recipe site", "--title", "Send the list to Mia?", "--summary", "Mia asked for it.", "--yes", "Send the mail to Mia", "--send-file", str(home / "mail.json"))
         g = phone("/t/mail-1")

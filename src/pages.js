@@ -1,4 +1,5 @@
 import { pieces, fold as folded } from "./find.js";
+import DEFAULTS from "./defaults.json" with { type: "json" };
 import { Marked } from "marked";
 import { dateWords, dayKey, DAY } from "./days.js";
 import { parseReview, applied, buttonWords, ticketNote, VERDICT } from "./review.js";
@@ -111,7 +112,7 @@ form:not(.with) .own:has(textarea:placeholder-shown) :is(.send,.first),.toss,.li
 .spoken:not(.live) .mic{background:var(--soft);color:var(--go)}.live textarea{border-color:var(--go)}.live .mic{padding:0 22px}.live .mic::before{content:"";width:12px;height:12px;border-radius:var(--r-xs);background:currentColor;animation:live 1.2s ease-in-out infinite alternate}@keyframes live{to{opacity:.35}}
 .answer .mic,.start .mic{background:var(--soft);color:var(--go)}.answer .live .mic,.start .live .mic{background:var(--do);color:var(--on-do)}.answer .spoken{scroll-margin-bottom:14px}.answer .spoken textarea{max-height:7.4em}
 form .say{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}.answer .say{margin:0}form .say button{min-height:44px;margin:-10px 0;border:0;background:none;color:var(--go);font:600 15px system-ui;cursor:pointer}
-.folds{margin-top:18px}
+.folds,.good{margin-top:18px}
 .vline{display:inline-flex;align-items:center;gap:6px;min-height:44px;font:600 15px system-ui;color:var(--go);text-decoration:none;white-space:nowrap}.vline .i{width:18px;height:18px}nav a.vline{order:-2;color:var(--go)}.vline.quiet{align-self:flex-start;font-weight:400;color:var(--muted);border:0;background:none;padding:0;cursor:pointer}main>.vline{margin-top:18px}.vline.later-v{font-weight:600}
 .vp ul{margin:8px 0;padding-left:20px}.vp .opt{margin-top:14px}.vp .say{margin:14px 0 0}.vp .q{color:var(--muted);font-size:15px;margin:12px 0 0}.vp .vst{list-style:none;padding:0}.vst li{display:flex;gap:10px;align-items:center;min-height:40px}.vst .i{width:20px;height:20px;color:var(--go)}.vst .w,.vst .w .i{color:var(--muted)}
 details{border-top:1px solid var(--line)}summary{min-height:50px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;color:var(--muted);list-style:none}summary::-webkit-details-marker{display:none}
@@ -740,7 +741,7 @@ const REFUSED = { long: "Not kept: one line, 120 characters at most.", content: 
   gone: "That rule has changed since. This is the list now.", off: "Auto learning is off." };
 const ruleWhy = (r) => ({ start: "You chose it at the start", page: "You added it", changed: "You changed it", tidy: "Tidied", kept: "Spoken, you kept it", heard: "Spoken" })[r.by] ?? (r.from ? `You: "${r.from}"` : "You");
 // What the assistant learned. Every button is a plain form, and a row opens in place without any script.
-export function learnedPage({ off, rules, heard, dropped, own }, { error = "", typed = null, zone = "UTC", vapid = "", items = [], version = "" } = {}) {
+export function learnedPage({ off, switched = [], rules, heard, dropped, own }, { error = "", typed = null, zone = "UTC", vapid = "", items = [], version = "", open = false } = {}) {
   const newest = (list) => list.toSorted((a, b) => b.at - a.at), date = (at) => dateWords(at, zone).replace(/^\w+ /, "");
   const small = (r) => `<small>${esc(ruleWhy(r))}, ${date(r.at)}</small>`;
   const form = (id, inner) => `<form method="post" action="/learned"><input type="hidden" name="id" value="${esc(id)}">${inner}</form>`;
@@ -748,9 +749,11 @@ export function learnedPage({ off, rules, heard, dropped, own }, { error = "", t
   const failed = (id) => error && typed?.get("do") === "save" && typed.get("id") === id;
   const rule = (r) => `<details class="r"${failed(r.id) ? " open" : ""}><summary><span><p>${esc(r.rule)}</p>${small(r)}</span></summary>${form(r.id, `<textarea name="rule" rows="2" maxlength="300" aria-label="The rule">${esc(failed(r.id) ? typed.get("rule") : r.rule)}</textarea><div class="b">${button("save", "Save", "k")}<a href="/learned">Cancel</a>${button("del", "Delete", "d")}</div>`)}</details>`;
   const group = (name, n, inner) => `<section class="gh"><h2>${name}<b>${n}</b></h2></section>${inner}`;
-  const lists = off ? `<p class="sum">Auto learning is off. To turn it on, set "learn" to true in config.json on your laptop.</p>` : `<form method="post" action="/learned"><input type="hidden" name="do" value="add"><input class="add" name="rule" required maxlength="300" enterkeyhint="done" placeholder="Add a rule" aria-label="Add a rule" value="${error && typed?.get("do") === "add" ? esc(typed.get("rule")) : ""}"></form>
+  const flip = (d, to, name) => `<button name="do" value="${to}" aria-pressed="${switched.includes(d.id) === (to === "off")}">${name}</button>`;
+  const good = `<div class="good"><details${open ? " open" : ""}><summary>Good defaults</summary>${DEFAULTS.map((d) => `<div class="r"><p>${esc(d.rule)}</p>${form(d.id, `<div class="sw" role="group" aria-label="${esc(d.short)}">${flip(d, "off", "Off")}${flip(d, "on", "On")}</div>`)}</div>`).join("")}</details></div>`;
+  const lists = off ? `<p class="sum">Auto learning is off. To turn it on, set "learn" to true in config.json on your laptop.</p>${good}` : `<form method="post" action="/learned"><input type="hidden" name="do" value="add"><input class="add" name="rule" required maxlength="300" enterkeyhint="done" placeholder="Add a rule" aria-label="Add a rule" value="${error && typed?.get("do") === "add" ? esc(typed.get("rule")) : ""}"></form>
 ${error ? `<p class="error" role="alert">${REFUSED[error] ?? REFUSED.gone}</p>` : ""}${heard.length ? group("Heard, not sure", heard.length, newest(heard).map((r) => `<div class="r"><p>${esc(r.rule)}</p><small>Spoken, ${date(r.at)}</small>${form(r.id, `<div class="b">${button("keep", "Keep", "k")}${button("no", "No")}</div>`)}</div>`).join("")) : ""}${
-    rules.length ? group("Learned", rules.length, newest(rules).map(rule).join("")) : heard.length ? "" : `<p class="sum">Nothing yet. Correct me in Chat and I remember it.</p>`}${
+    rules.length ? group("Learned", rules.length, newest(rules).map(rule).join("")) : heard.length ? "" : `<p class="sum">Nothing yet. Correct me in Chat and I remember it.</p>`}${good}${
     own.length ? group("Written by you", own.length, own.map((r) => `<details class="r mine"><summary><span><p>${esc(r)}</p></span></summary><p class="muted">Change this one in assistant.md on your laptop.</p></details>`).join("")) : ""}${
     dropped.length ? `<div class="folds"><details><summary>Dropped, ${dropped.length}</summary>${newest(dropped).map((r) => `<div class="r"><p>${esc(r.rule)}</p>${form(r.id, `<div class="b">${button("back", "Put back")}</div>`)}</div>`).join("")}</details></div>` : ""}`;
   return page("Auto learning", `${nav(back("/all"), vapid)}<h1>Auto learning</h1><div class="rules">${lists}</div>${versionLine(version)}`, { count: needsCount(items), tab: { here: "/all", needs: needsCount(items), inside: true } });

@@ -1,0 +1,12 @@
+[
+ {"id": "mail", "short": "Mail tone", "for": "both", "rule": "Mails read professional and human: a greeting, short full sentences, a concrete ask, regards and the name."},
+ {"id": "answers", "short": "Short answers", "for": "both", "rule": "Result first, short. When the person is needed, end with clear things to tap, never a \"Next:\" line."},
+ {"id": "pages", "short": "Short pages", "for": "both", "rule": "A page starts with the verdict or result, about 150 words at most. The rest goes under \"Details\"."},
+ {"id": "look", "short": "Pictures first", "for": "both", "rule": "A new look: one good design in pictures first, no variants. After the OK, build and test it without asking again."},
+ {"id": "finished", "short": "Show the result", "for": "both", "rule": "Finished work ends with something to look at: a link, a picture or the result itself."},
+ {"id": "decided", "short": "Stays decided", "for": "both", "rule": "What was decided or skipped stays decided. Raise it again only for a new fact, and name the fact."},
+ {"id": "live", "short": "Look first", "for": "both", "rule": "Say \"live\", \"sent\" or \"done\" only after looking at the real thing just now. A row or a session's word is no proof."},
+ {"id": "task", "short": "A task each", "for": "assistant", "rule": "Whatever is asked in Chat gets a task on the board at once, and its result is shown there."},
+ {"id": "thread", "short": "Whole thread", "for": "both", "rule": "Read the whole thread before saying what a mail or ticket is about, or who waits for whom."},
+ {"id": "one-session", "short": "One session", "for": "both", "rule": "One session for one piece of work. Start no second one for what a running session can take."}
+]

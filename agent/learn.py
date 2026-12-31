@@ -8,6 +8,13 @@ from pathlib import Path
 
 PATTERNS = json.loads((Path(__file__).resolve().parent.parent / "src/learn.json").read_text())  # the board reads the same
 CONTENT, SECRET, LIMIT = (re.compile(PATTERNS[k], re.I) for k in ("content", "secret", "limit"))
+try:  # the good defaults of every install; the board lists the same file
+    DEFAULTS = json.loads((Path(__file__).resolve().parent.parent / "src/defaults.json").read_text())
+except OSError:
+    DEFAULTS = []
+# Our block in CLAUDE.md, and where its defaults go: before the usage rules, else at its end.
+AFTER = ("\n### Save usage", "<!-- tasks-board:end -->")
+SECTION = re.compile(r"\n### Defaults\n(?:(?:What |- ).*\n)*")
 MOST, WORDS, KEPT, WEEKS, TIDY = 40, 600, 40, 12, 7 * 86400  # rules, their words, dropped ones, weeks counted, seconds between tidies
 OPEN = r"\[\[\s*(?:learned|merge|drop)\s*:"
 # One mark, also over two lines; what is never closed goes to the end of its line.
@@ -33,6 +40,21 @@ def fold(text):
 
 def same(rule):
     return " ".join(re.findall(r"\w+", rule.casefold()))
+
+
+def defaults(who, off=()):
+    return [d["rule"] for d in DEFAULTS if d["id"] not in off and d["for"] in (who, "both")]
+
+
+def with_defaults(text, owner, off):
+    """The block for sessions, with the defaults that are on."""
+    text = SECTION.sub("", text)
+    rules = defaults("sessions", off)
+    if not rules:
+        return text
+    at = next((text.index(mark) for mark in AFTER if mark in text), None)
+    part = f"\n### Defaults\nWhat {owner} tells you wins over these.\n" + "".join(f"- {r}\n" for r in rules)
+    return text.rstrip("\n") + "\n" + part if at is None else text[:at] + part + text[at:]
 
 
 def split(reply):
@@ -73,7 +95,7 @@ class Rules:
 
     def load(self):
         """A broken file is an error, never an empty list: saving over it would lose it."""
-        d = {"rules": [], "heard": [], "dropped": [], "done": 0, "tidied": 0, "weeks": {}}
+        d = {"rules": [], "heard": [], "dropped": [], "done": 0, "tidied": 0, "weeks": {}, "off": []}
         try:
             d.update(json.loads(self.file.read_text()))
         except FileNotFoundError:
@@ -120,10 +142,11 @@ class Rules:
 
     def view(self):
         """What the board gets."""
-        if not self.on:
-            return {"off": True, "done": 0, "rules": [], "heard": [], "dropped": [], "own": []}
         d = self.load()
-        return {"off": False, "done": d["done"], "rules": d["rules"], "heard": d["heard"], "dropped": d["dropped"], "own": self.own()}
+        switched = {"switched": d["off"]} if d["off"] else {}
+        if not self.on:
+            return {"off": True, "done": d["done"], **switched, "rules": [], "heard": [], "dropped": [], "own": []}
+        return {"off": False, "done": d["done"], **switched, "rules": d["rules"], "heard": d["heard"], "dropped": d["dropped"], "own": self.own()}
 
     def compose(self, shared, owner):
         """The assistant's instructions: the shared part, what was learned, the person's own file, and the limits last so that they win."""
@@ -131,6 +154,12 @@ class Rules:
         if not self.on:
             head = re.sub(r"\n## Auto learning\n.*?(?=\n## |\Z)", "", head, flags=re.S)
         parts = [head.rstrip() + "\n"]
+        try:
+            off = self.load()["off"]
+        except (OSError, ValueError):
+            off = []
+        if defaults("assistant", off):
+            parts.append(f"## Defaults\nWhat {owner} taught you wins over these.\n" + "".join(f"- {r}\n" for r in defaults("assistant", off)))
         try:
             rules = self.load()["rules"] if self.on else []
         except (OSError, ValueError) as e:
@@ -269,13 +298,20 @@ class Rules:
 
     def taps(self, taps):
         """What was tapped on the page. Each has a number "n", and one that was applied is not applied twice."""
-        if not self.on or not taps:
+        # The switches of the good defaults work also with Auto learning off.
+        taps = [t for t in taps if self.on or t["do"] in ("off", "on")]
+        if not taps:
             return
         d = self.load()
+        before = list(d["off"])
         for t in taps:
             if t["n"] <= d["done"]:
                 continue
             d["done"], what, rid, rule = t["n"], t["do"], t.get("id"), str(t.get("rule", "")).strip()
+            if what in ("off", "on"):
+                if any(x["id"] == rid for x in DEFAULTS):
+                    d["off"] = [x for x in d["off"] if x != rid] + ([rid] if what == "off" else [])
+                continue
             find = lambda where: next((r for r in d[where] if r["id"] == rid), None)
             if what in ("del", "undo", "no"):
                 self.drop(d, rid) or self.drop(d, rid, "heard")
@@ -301,6 +337,22 @@ class Rules:
                 d["rules"].append(old)
         self.cap(d)
         self.save(d)
+        if d["off"] != before:
+            self.block(d["off"])
+
+    def block(self, off):
+        """Writes the defaults for sessions again, in the block setup.py made. Nothing to do where the person explains the board themselves."""
+        try:
+            kept, owner = json.loads((self.conf / "rules.json").read_text()), json.loads((self.conf / "config.json").read_text())["owner"]
+            path = Path(kept["file"])
+            new = with_defaults(path.read_text(), owner, off)
+        except (OSError, ValueError, KeyError):
+            return
+        if new != path.read_text():
+            self.write(path.resolve(), new.encode())
+        text = with_defaults(kept["text"], owner, off)
+        if text != kept["text"]:
+            self.write(self.conf / "rules.json", (json.dumps({**kept, "text": text, "at": time.time()}) + "\n").encode())
 
 
 def main():

@@ -36,6 +36,10 @@
   press puts them on the board and asks each where it stands. "Find my work" at the bottom of Tasks opens it again.
 - **Four short questions, then it learns.** After the first page, Chat asks what goes first, how to write, when to go ahead and what
   to make next, each with buttons and a Skip. In the first two weeks it may ask one more such question a day.
+- **Good habits from the first day.** Ten defaults, such as short answers and "look before you say it is live". The Auto learning
+  page lists them under "Good defaults", each with a switch. What you teach wins over them.
+- **Mail drafts read like a person wrote them.** A Gmail draft, or a mail put on the board, is checked for a greeting, a closing,
+  length and chatty or machine words. It is never run on a send.
 - **Tap a choice.** When a reply ends in a choice, Chat shows it as buttons.
 - **Start work from anywhere.** Type in Chat and Claude on your laptop picks it up. A tapped answer starts the work too, even when
   the session that asked has ended. Setup turns this on; `python3 setup.py --chat no` turns it off.

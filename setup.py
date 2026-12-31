@@ -17,7 +17,10 @@ START, END = "<!-- tasks-board:start -->", "<!-- tasks-board:end -->"
 LOOK = {"cloudflare": 15, "server": 4}  # seconds between looks for news: a server of your own has no daily limit
 BOARD = "sudo python3 -B /opt/tasks-board/current/server/board.py"
 NO_SERVER = 'This setup does not create a server. Get a small Linux server you can reach with ssh and read "Your own server" in docs/guide.md.'
-HOOK, BRIEF = (f'python3 "{HERE}/hooks/{n}.py"' for n in ("review-link", "brief"))
+HOOK, BRIEF, MAIL = (f'python3 "{HERE}/hooks/{n}.py"' for n in ("review-link", "brief", "mail-style"))
+DRAFTS = "mcp__.*[Gg]mail.*__(create|update)_draft"  # a send is never looked at
+sys.path.insert(0, str(HERE / "agent")); sys.dont_write_bytecode = True
+from learn import with_defaults
 SIGN_IN = "Chat lets your phone start work on this laptop. Whoever has your sign-in link can do that too. Turn it off with: python3 setup.py --chat no"
 RULES = """{start}
 ## Task board (every session)
@@ -90,15 +93,16 @@ def hook(on, brief=False):
     """Our own entries only: every other one stays as it is."""
     path = CLAUDE / "settings.json"
     s = json.loads(path.read_text()) if path.exists() else {}  # broken JSON stops the setup here, with nothing changed
-    for event, command, want in (("Stop", HOOK, on), ("UserPromptSubmit", BRIEF, brief)):
+    for event, command, want, matcher in (("Stop", HOOK, on, ""), ("UserPromptSubmit", BRIEF, brief, ""), ("PreToolUse", MAIL, on, DRAFTS)):
+        name = command.rsplit("/", 1)[1][:-1]  # a hook of the same name from another place is the person's own
         groups = s.get("hooks", {}).get(event, [])
-        if want and command == HOOK and any("review-link.py" in h.get("command", "") and h["command"] != HOOK for g in groups for h in g.get("hooks", [])):
-            say("Your Claude settings already run a review-link hook. Left as it is.")
+        if want and command != BRIEF and any(name in h.get("command", "") and h["command"] != command for g in groups for h in g.get("hooks", [])):
+            say(f"Your Claude settings already run a {name[:-3]} hook. Left as it is.")
             continue
         for g in groups:
             g["hooks"] = [h for h in g.get("hooks", []) if h.get("command") != command]
         groups = [g for g in groups if g["hooks"]]
-        if want: groups.append({"hooks": [{"type": "command", "command": command, "timeout": 10}]})
+        if want: groups.append({**({"matcher": matcher} if matcher else {}), "hooks": [{"type": "command", "command": command, "timeout": 10}]})
         if groups: s.setdefault("hooks", {})[event] = groups
         elif event in s.get("hooks", {}): del s["hooks"][event]
     if on or path.exists():
@@ -131,7 +135,7 @@ def briefing(text):
     except (OSError, ValueError, KeyError):
         same = False
     if not same:
-        write(f, json.dumps({"text": text, "at": time.time()}) + "\n", private=True)
+        write(f, json.dumps({"text": text, "at": time.time(), "file": str(CLAUDE / "CLAUDE.md")}) + "\n", private=True)
 
 
 def skills(on):
@@ -428,7 +432,7 @@ def main():
         except BaseException as e:
             agent(old.get("chat", False), old.get("awake_on_battery", False))
             sys.exit(f"The board was not moved. Nothing on this laptop changed and the old board goes on. {e}")
-    new = {**old, "owner": owner, "url": url, "worker": name, "domain": domain, "timezone": timezone, "where": where, "ssh": ssh_host, "ssh_key": ssh_key, "address": address, "look": look, "chat": chat, "save_usage": save, "bin": old.get("bin") or str(HERE / "bin")}
+    new = {**old, "owner": owner, "url": url, "worker": name, "domain": domain, "timezone": timezone, "where": where, "ssh": ssh_host, "ssh_key": ssh_key, "address": address, "look": look, "chat": chat, "save_usage": save, "bin": old.get("bin") or str(HERE / "bin"), "mail": old.get("mail", {"check": True, "words": 200, "tone": "professional"})}
     if moving and old_where == "cloudflare":
         new["worker_domain"] = old.get("domain", "")
     write(f, json.dumps(new, indent=2) + "\n")
@@ -436,7 +440,11 @@ def main():
         say(f"Moved {moved.get('items', 0)} tasks, {moved.get('messages', 0)} messages and {moved.get('files', 0)} files to {url}")
         retire(old, url, not a.no_deploy, name, timezone)
     for n in ("settings.json", "CLAUDE.md"): backup(CLAUDE / n)
-    block = RULES.format(start=START, end=END, owner=owner, url=url, bin=old.get("bin") or HERE / "bin", usage=USAGE.format(owner=owner) if save else "")
+    try:
+        switched = json.loads((CONF / "learned.json").read_text()).get("off", [])
+    except (OSError, ValueError):
+        switched = []
+    block = with_defaults(RULES.format(start=START, end=END, owner=owner, url=url, bin=old.get("bin") or HERE / "bin", usage=USAGE.format(owner=owner) if save else ""), owner, switched)
     theirs = parts()[2]
     hook(True, brief=not theirs)
     rules(block)

@@ -99,7 +99,7 @@ Use an existing name when one fits: `review projects` lists them.
 IDs are lowercase letters, digits and dashes. Asking again with the same ID updates the item
 and asks for a new answer. Never put secrets or customer personal data on the board.
 """
-import argparse, calendar, hashlib, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
+import argparse, calendar, hashlib, importlib.util, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
 from datetime import date
 from pathlib import Path
 
@@ -297,9 +297,20 @@ def read_send(file):
     return m, files
 
 
-def check_send(a):
+def mail_faults(m):
+    """The same check as for a mail draft (hooks/mail-style.py)."""
+    try:
+        spec = importlib.util.spec_from_file_location("mail_style", Path(__file__).resolve().parent.parent / "hooks/mail-style.py")
+        style = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(style)
+    except OSError:
+        return []
+    return [f"the mail: {x}" for x in style.faults(style.plain(str(m.get("html") or m.get("text") or ""), bool(m.get("html"))))]
+
+
+def check_send(a, m):
     """The ask that goes with a mail: the message says the rest itself."""
-    bad = []
+    bad = mail_faults(m) if m["kind"] == "mail" else []
     if len(a.title) > 80: bad.append(f"--title is {len(a.title)} characters, 80 at most")
     if not a.summary or len(a.summary) > 160: bad.append("--summary is needed, 160 characters at most: why it goes out")
     if not a.yes: bad.append('--yes is needed: what the yes is for, such as "Send the mail to Mia"')
@@ -395,7 +406,7 @@ def publish(a, state):
     body = (sys.stdin.read() if a.body_file == "-" else Path(a.body_file).read_text()) if a.body_file else ""
     send, files = read_send(a.send_file) if getattr(a, "send_file", None) else (None, {})
     if send:
-        check_send(a)
+        check_send(a, send)
         if not any(o.lower().startswith("don't send") for o in a.option or []):
             a.option = [*(a.option or []), "Don't send"][-4:]
     plan = check_ask(a, body) if state == "review" and not send else None
