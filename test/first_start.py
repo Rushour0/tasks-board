@@ -110,6 +110,12 @@ try:
         check("then the first question, fixed words", waits_for("1 of 4. Both are on your board. What should go first?"), newest() + log())
         check("with the picks as buttons", g.locator(".taps button").all_inner_texts() == ["Sign-up page", "Import old recipes", "Only tell me where they stand"], g.locator(".taps button").all_inner_texts())
         if OUT: g.screenshot(path=f"{OUT}/chat-first-question-390-dark.png")
+        small = b.new_context(viewport={"width": 320, "height": 568}, color_scheme="light", has_touch=True, is_mobile=True, device_scale_factor=2, service_workers="block")
+        small.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}])
+        s = small.new_page(); s.goto(BASE + "/chat"); s.wait_for_timeout(400)
+        check("on a small phone the buttons fit, each a finger high", s.evaluate("document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.taps button')].every(e => e.getBoundingClientRect().height >= 44)"))
+        if OUT: s.screenshot(path=f"{OUT}/chat-first-question-320-light.png")
+        small.close()
         start = said()[0] if said() else ""
         check("one turn told the assistant to send each session one message", len(said()) == 1 and start.startswith("[Start job") and all(x in start for x in ("review rules", ids["Sign-up page"], ids["Import old recipes"], '"signup", id aaaa-1', '"recipes", id bbbb-2')) and "cccc" not in start, start)
 
