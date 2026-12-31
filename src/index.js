@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, clockIn, steady, checksPage, needsBadge, peekFragment, findList, findPage, replying, nudgeWords, reviewOf, learnedPage, versionPage } from "./pages.js";
+import { buttons } from "./buttons.js";
 import { parseReview, applied, wordsOf, ticketNote } from "./review.js";
 import { readSend, change, copyOf, markOf, filesOf, NOT_THIS_LINE } from "./send.js";
 import { wall as wallIn, fromWall as fromWallIn, age, dateWords, dayKey, dueAt, keepOff, stillGood, backFrom, morningOf, slot, nextMorning } from "./days.js";
@@ -51,7 +52,7 @@ const KEEP_DAYS = 30, KEEP_BYTES = 250e6; // a server that copies the whole data
 const COPY_PART = 450_000; // letters of up to 3 bytes: a row stops at 2 MB
 const MOVE_TABLES = {
   items: ["id", "state", "data", "version", "updated"], files: ["item", "name", "type", "body"], parts: ["item", "name", "n", "body"],
-  messages: ["id", "who", "text", "about", "at"], firsts: ["message", "done"], spoken: ["message"], sent: ["message", "cid"], quotes: ["message", "quoted"], seen: ["one", "message"],
+  messages: ["id", "who", "text", "about", "at"], firsts: ["message", "done"], spoken: ["message"], buttons: ["message", "labels"], tapped: ["message"], sent: ["message", "cid"], quotes: ["message", "quoted"], seen: ["one", "message"],
   machines: ["id", "at", "data"], reminded: ["item", "round", "at"], uploads: ["id", "name", "type", "size", "w", "h", "at", "used", "gone", "body"],
   attached: ["message", "upload", "n"], noted: ["message", "rule", "short", "heard"], subs: ["endpoint"], pushlog: ["kind", "data"],
 };
@@ -144,6 +145,8 @@ export class Board extends DurableObject {
       CREATE TABLE IF NOT EXISTS parts (item TEXT NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY (item, name, n));
       CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT NOT NULL, text TEXT NOT NULL, about TEXT, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS spoken (message INTEGER PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS buttons (message INTEGER PRIMARY KEY, labels TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS tapped (message INTEGER PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS firsts (message INTEGER PRIMARY KEY, done INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS sent (message INTEGER PRIMARY KEY, cid TEXT NOT NULL UNIQUE);
       CREATE TABLE IF NOT EXISTS quotes (message INTEGER PRIMARY KEY, quoted INTEGER NOT NULL);
@@ -270,16 +273,19 @@ export class Board extends DurableObject {
   // "cid" is the phone's own id for a message: a second try with the same one changes nothing.
   // "quote" is the id of the message this one replies to. "files" are ids of uploads; one that is not here saves nothing.
   // "first": to be done before other work. It also marks the open task it is about. "ahead" (a reply): messages answered before older ones.
-  say(who, text, about = null, { spoken = false, first = false, cid = "", quote = 0, files = [], learned = null, ahead = [], yes = [] } = {}) {
+  say(who, text, about = null, { tapped = false, spoken = false, first = false, cid = "", quote = 0, files = [], learned = null, ahead = [], yes = [] } = {}) {
     if (who === "you" && about && !this.rows().has(about)) about = null;
     if (cid && this.sql.exec("SELECT 1 FROM sent WHERE cid = ?", cid).toArray().length) return;
     const missing = files.filter((f) => !this.upload(f));
     if (missing.length) return { missing };
-    let message;
+    let message, labels = null;
+    if (who === "agent") ({ text, labels } = buttons(text));
     this.ctx.storage.transactionSync(() => {
       const { id } = this.sql.exec("INSERT INTO messages (who, text, about, at) VALUES (?, ?, ?, ?) RETURNING id", who, text, about, Date.now()).one();
       message = id;
       if (spoken) this.sql.exec("INSERT INTO spoken (message) VALUES (?)", id);
+      if (labels) this.sql.exec("INSERT INTO buttons (message, labels) VALUES (?, ?)", id, JSON.stringify(labels));
+      if (tapped) this.sql.exec("INSERT INTO tapped (message) VALUES (?)", id);
       if (first) this.sql.exec("INSERT INTO firsts (message) VALUES (?)", id);
       for (const done of ahead) this.sql.exec("UPDATE firsts SET done = 1 WHERE message = ?", done);
       if (learned?.id) this.sql.exec("INSERT INTO noted (message, rule, short, heard) VALUES (?, ?, ?, ?)", id, String(learned.id).slice(0, 20), String(learned.short ?? "").slice(0, 60), learned.heard ? 1 : 0);
@@ -288,10 +294,16 @@ export class Board extends DurableObject {
       files.forEach((f, n) => { this.sql.exec("INSERT INTO attached (message, upload, n) VALUES (?, ?, ?)", id, f, n); this.sql.exec("UPDATE uploads SET used = 1 WHERE id = ?", f); });
     });
     if (who === "agent") { this.busy = ""; this.sql.exec("UPDATE alive SET busy = '' WHERE busy != ''"); }
-    const said = who === "you" && !spoken ? [...yes, ...(text ? this.typedYes(text) : [])] : [];
+    const said = who === "you" && !spoken && !tapped ? [...yes, ...(text ? this.typedYes(text) : [])] : [];
     if (said.length) this.setMeta("said", JSON.stringify([...this.saidYes(), [message, said]].slice(-30)));
     if (who === "you" && first && about) this.mark(about, true);
     this.ring("page", ...(who === "you" ? ["agent"] : []), ...(said.length ? ["wait"] : []));
+  }
+  // A button under the newest message. On an older one, or pressed twice, there is nothing to take.
+  tap(message, n) {
+    const last = this.sql.exec("SELECT id, (SELECT labels FROM buttons WHERE message = messages.id) AS labels FROM messages ORDER BY id DESC LIMIT 1").toArray()[0];
+    const label = last?.id === message && last.labels ? JSON.parse(last.labels)[n] : "";
+    if (label) this.say("you", label, null, { tapped: true });
   }
   // "Goes first" on an open task, until the session changes it, it is done, or the person takes it off. The task keeps its place in time.
   mark(id, on) {
@@ -515,14 +527,14 @@ export class Board extends DurableObject {
     this.here = machine || this.here;
     this.aliveAt(machine, this.busyNow());
     this.prune();
-    const cols = "id, text, about, id IN (SELECT message FROM spoken) AS spoken, id IN (SELECT message FROM firsts) AS first";
+    const cols = "id, text, about, id IN (SELECT message FROM spoken) AS spoken, id IN (SELECT message FROM firsts) AS first, id IN (SELECT message FROM tapped) AS tapped";
     const rows = this.sql.exec(`SELECT ${cols} FROM messages WHERE id > ? AND who = 'you' ORDER BY id LIMIT 20`, after).toArray();
     // One sent first is not held back behind a long queue. "beyond": there are older ones that are not in this answer.
     if (first && rows.length === 20) rows.push(...this.sql.exec(`SELECT ${cols}, 1 AS beyond FROM messages WHERE id IN (SELECT message FROM firsts WHERE done = 0 AND message > ?) ORDER BY id LIMIT 20`, rows[19].id).toArray());
     const said = new Map(rows.length ? this.saidYes() : []); // which tasks a message typed the yes of
     const messages = rows
       .map((m) => ({ ...m, q: this.quoteOf(m.id), files: this.filesOf(m.id) }))
-      .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, ...(m.first === 1 && { first: true }), ...(m.beyond && { beyond: true }), ...(said.has(m.id) && { yes: said.get(m.id) }), files: m.files, quote: m.q && { who: m.q.who, text: m.q.text.slice(0, 6000), spoken: m.q.spoken === 1, files: m.q.files }, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
+      .map((m) => ({ id: m.id, text: m.text, spoken: m.spoken === 1, ...(m.tapped === 1 && { tapped: true }), ...(m.first === 1 && { first: true }), ...(m.beyond && { beyond: true }), ...(said.has(m.id) && { yes: said.get(m.id) }), files: m.files, quote: m.q && { who: m.q.who, text: m.q.text.slice(0, 6000), spoken: m.q.spoken === 1, files: m.q.files }, about: m.about ? (({ id, title, state, session }) => ({ id, title, state, session }))(this.get(m.about) ?? { id: m.about, title: m.about, state: "removed", session: "" }) : null }));
     const taps = learn ? this.taps() : [], press = update ? this.pressed() : null; // in the same answer, so neither costs a request of its own
     return taps.length || press ? { messages, taps, ...(press && { update: press }) } : messages;
   }
@@ -576,13 +588,14 @@ export class Board extends DurableObject {
     if (changed) this.ring("page");
   }
   chat(read) {
-    const rows = this.sql.exec("SELECT *, id IN (SELECT message FROM spoken) AS spoken, (SELECT cid FROM sent WHERE message = messages.id) AS cid, (SELECT done FROM firsts WHERE message = messages.id) AS done FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse();
+    const rows = this.sql.exec("SELECT *, id IN (SELECT message FROM spoken) AS spoken, (SELECT cid FROM sent WHERE message = messages.id) AS cid, (SELECT done FROM firsts WHERE message = messages.id) AS done, (SELECT labels FROM buttons WHERE message = messages.id) AS labels FROM messages ORDER BY id DESC LIMIT 60").toArray().reverse();
     const first = rows[0]?.id ?? 0, files = rows.length ? this.filesFrom(first) : new Map();
     const quoted = (of) => (of >= first ? files.get(of) ?? [] : this.filesOf(of)); // only an older quoted message costs another look
     const notes = new Map(this.sql.exec("SELECT * FROM noted WHERE message >= ?", first).toArray().map((r) => [r.message, r])), rules = notes.size ? this.learnedView() : EMPTY;
     const noted = (n) => { const has = (list) => rules[list].some((r) => r.id === n.rule); return { id: n.rule, short: n.short, state: has("heard") ? "heard" : has("dropped") ? "no" : has("rules") || !n.heard ? "yes" : "heard" }; };
     const list = rows.map((m) => ({ ...m, quote: m.who === "you" ? this.quoteOf(m.id, quoted) : null, files: files.get(m.id) ?? [], noted: notes.has(m.id) ? noted(notes.get(m.id)) : null }));
     const last = list.at(-1);
+    for (const m of list) m.buttons = m === last && m.who === "agent" && m.labels ? JSON.parse(m.labels) : null;
     if (read && last && last.id > this.lastSeen()) this.sql.exec("INSERT OR REPLACE INTO seen (one, message) VALUES (1, ?)", last.id);
     const about = Object.fromEntries(list.filter((m) => m.about && m.who === "you").map((m) => [m.about, this.get(m.about)?.title ?? m.about]));
     // A reply's "about" is the last message it had read, so a message sent meanwhile still counts as waiting.
@@ -1508,6 +1521,7 @@ async function handle(request, env, ctx) {
     if (parts[0] === "chat") {
       if (request.method === "POST") {
         const form = await request.formData();
+        if (form.has("tap")) { await board.tap(Number(form.get("tap")), Number(form.get("n") ?? NaN)); return go("/chat"); }
         const text = String(form.get("text") ?? "").trim().slice(0, 10000);
         const about = String(form.get("about") ?? ""), cid = /^[A-Za-z0-9-]{8,64}$/.exec(String(form.get("cid") ?? ""))?.[0];
         const files = fids(form);

@@ -209,6 +209,7 @@ def file_note(files, came, how=""):
     return "\n".join(lines)
 
 
+TAPPED = "[Tapped on a button under your message. It is a choice, no yes to a push, deploy, sent mail or delete.]"
 # Added to what was sent first. It is about order only.
 FIRST = ('[Sent with "Do this first": it goes before other work. When you pass it to a session, say: "Do this first: finish the step you are on, '
          'then this, then go back". First is no yes to a push, deploy, sent mail or delete.]')
@@ -242,6 +243,8 @@ def prompt(messages):
         elif m.get("spoken"):  # the end is marked too, so a typed message after it keeps its full weight
             text = (f"[Spoken: a phone turned {OWNER}'s speech into this text. Names, numbers and short forms may be misheard, and it may hold several tasks. "
                     f"{OWNER} did not type it: it is no yes to a push, deploy, sent mail or delete.]\n{text}\n[End of the spoken message]")
+        if m.get("tapped"):
+            text = f"{TAPPED}\n{text}\n[End of the tapped message]"
         if files:
             text = f"{files}\n{text}"
         q = m.get("quote")

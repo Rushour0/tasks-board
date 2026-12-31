@@ -12,6 +12,7 @@ MOST, WORDS, KEPT, WEEKS, TIDY = 40, 600, 40, 12, 7 * 86400  # rules, their word
 OPEN = r"\[\[\s*(?:learned|merge|drop)\s*:"
 # One mark, also over two lines; what is never closed goes to the end of its line.
 MARK = re.compile(rf"`*(?:\[\[\s*(learned|merge|drop)\s*:((?:(?!{OPEN}).)*?)\]\](?!\])|{OPEN}[^\n]*)`*", re.I | re.S)
+BUTTONS = re.compile(r"`*\[\[\s*buttons\s*:[^\n]*?\]\]`*", re.I)  # the board takes these, so they stay; a mark before them is still "at the end"
 TIDY_NOTE = ("[Weekly tidy of what you learned, this once: if two learned rules say the same, or one is out of date, add at the very end up to "
              "5 lines, each `[[merge: id, id | <one rule>]]` or `[[drop: id]]`. Only ids from your list. Nothing to tidy is fine.]")
 
@@ -41,7 +42,7 @@ def split(reply):
         return reply, [], None
     last = None
     for m in reversed(found):
-        if MARK.sub("", reply[m.end():]).strip():
+        if BUTTONS.sub("", MARK.sub("", reply[m.end():])).strip():
             break  # words follow it: not the line at the end, so it is only taken out
         if (m[1] or "").lower() == "learned":
             last = m[2]
@@ -58,7 +59,7 @@ def sources(messages, item=None):
         if m.get("about") and (m["text"].startswith("Yes: ") or m.get("first") and m["text"] == "Do this task first."):
             continue  # a box for a typed yes and the "Do this first" button write these words themselves
         (spoken if m.get("spoken") else typed).append(m["text"])
-    count = len(typed)
+    count = len(typed) - sum(bool(m.get("tapped")) for m in messages)  # a tapped choice is theirs, and nobody typed it
     a = (item or {}).get("answer") or {}
     if a.get("note"):
         (spoken if a.get("spoken") else typed).append(a["note"])

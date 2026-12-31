@@ -131,7 +131,7 @@ if (chatting) {
     const own = pending(), cold = own.flatMap((m) => m.files ?? []).map((f) => f.id).filter((id) => files.src(id) === undefined);
     if (cold.length) files.warm(cold).then(draw);
     const stuck = own.some((m) => !m.sent) && out.problem;
-    const want = own.length ? [...known.filter((n) => !n.matches(".rest, .line")), ...own.map(bubble),
+    const want = own.length ? [...known.filter((n) => !n.matches(".rest, .line, .taps")), ...own.map(bubble),
       stuck ? make("p", "line off", make("span", "", stuck), button("Edit", "edit"), ...(out.final ? [] : [button("Try again", "retry")])) : make("p", "line", clone(".going").content.firstElementChild, out.step || "Sending")] : known;
     const atEnd = innerHeight + scrollY > document.body.scrollHeight - 80;
     let moved = false;
