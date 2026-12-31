@@ -97,7 +97,7 @@ offer()
 line = f'href="/version">'
 check("Tasks says so in its top row", f"Version {NEXT} is out</a>" in page("/all") and page("/all").index("is out") < page("/all").index('class="calm"'))
 check("the quiet way there at the end of Checks and of Auto learning", all(f'<a class="vline quiet" href="/version">Version {HAVE}</a>' in body(p) for p in ("/checks", "/learned")))
-check("no new row in Tasks", "quiet" not in body("/all") and body("/all").count('<section class="learn">') == 1)
+check("no new row in Tasks", "quiet" not in body("/all") and body("/all").count('<section class="learn">') == 2 and 'href="/numbers"' in body("/all"))  # Auto learning and Your numbers
 
 # --- blocked, offline
 for why, files, words in (("changed", ["a.py", XSS], "Your copy has changes of its own: a.py, &lt;img"), ("setup", [], "not started by setup.py")):

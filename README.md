@@ -61,12 +61,12 @@ your words or projects. **In this version the receiver's address is empty, so no
 board's Home page says so first, and nothing goes before a day after you saw it.
 
 ```json
-{"kind": "day", "id": "k3f9x2m7qa4w8e5r6t2y7u3i", "version": "1.4.0", "day": "2027-01-08",
+{"kind": "day", "id": "k3f9x2m7qa4w8e5r", "version": "1.4.0", "day": "2027-01-08",
  "answers": 9, "suggested": 7, "own_words": 1, "changed": 1, "done": 6, "median_minutes": 4, "risk_low": 3, "risk_higher": 1}
 ```
 
 ```json
-{"kind": "week", "id": "k3f9x2m7qa4w8e5r6t2y7u3i", "version": "1.4.0", "week": "2027-W01",
+{"kind": "week", "id": "k3f9x2m7qa4w8e5r", "version": "1.4.0", "week": "2027-W01",
  "rules": 9, "rules_undone": 1, "rules_twice": 2,
  "topics": {"shorter": 4, "plainer": 1, "pictures": 2, "questions": 1, "order": 0, "other": 1}}
 ```
