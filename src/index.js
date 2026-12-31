@@ -15,6 +15,7 @@ import { Stats } from "./tally.js";
 const VERSION = pkg.version;
 const PRESS = 600_000; // an older press of Update is dropped, here and on the laptop
 const ORDER_KEPT = 2400_000, ACTS = ["run", "pause", "resume", "fix"]; // presses on the Checks page
+const MODES = ["on", "ask", "chat"]; // does a new version go in by itself there: yes, no by its settings, no because Chat is off
 const newer = (a, b) => { const [x, y] = [a, b].map((v) => v.split(".").map(Number)); return x.reduce((d, n, k) => d || n - y[k], 0) > 0; };
 // What the laptop says about versions, cut to size: nothing else is kept.
 const NUMBER = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
@@ -512,6 +513,8 @@ export class Board extends DurableObject {
     const old = this.version(), v = { ...old };
     if ("have" in input) Object.assign(v, { have: number(input.have), checked: Date.now() });
     if ("off" in input) v.off = input.off === true;
+    if ("mode" in input) v.mode = MODES.includes(input.mode) ? input.mode : "";
+    if ("went" in input) v.went = number(input.went?.version) ? { version: input.went.version, notes: linesOf(input.went.notes, 6) } : null;
     if ("new" in input) v.new = offered(input.new);
     if ("blocked" in input) v.blocked = blockedBy(input.blocked);
     if ("state" in input) { const s = stateOf(input.state); v.state = s && { ...s, at: Date.now() }; delete v.press; }
@@ -519,7 +522,28 @@ export class Board extends DurableObject {
     this.setVersion(v);
     if (JSON.stringify({ ...old, checked: 0 }) !== JSON.stringify({ ...v, checked: 0 })) this.ring("page");
   }
+  versionAsk() { return { ...this.versionGet(), now: this.stats.now(), auto: this.autoMay() }; }
   versionGet() { const v = this.version(); return { board: VERSION, have: v.have ?? "", ago: v.checked ? Date.now() - v.checked : null }; }
+  // New versions that go in by themselves. What the person chose is kept in the stats table, so that it moves with the board; the times
+  // are on the same clock as the totals, which only a test can move.
+  auto() { return this.stats.get("auto") ?? {}; }
+  setAuto(a) { this.stats.set("auto", a); this.ring("page"); }
+  // May the laptop put one in now? Only a clear yes counts there: switched on, and the notice was on Home a day ago or more.
+  autoMay() {
+    const v = this.version(), a = this.auto();
+    return v.mode === "on" && !v.off && !a.off && !this.env.MOVED_TO && Boolean(a.shown) && this.stats.now() - a.shown >= DAY;
+  }
+  autoCard() {
+    const v = this.version(), a = this.auto();
+    return v.mode === "on" && !v.off && !a.off && !a.ok ? { seen: Boolean(a.shown) } : null;
+  }
+  autoShown() { if (!this.auto().shown) this.setAuto({ ...this.auto(), shown: this.stats.now() }); }
+  // "auto-ok" and "auto-off" are the notice and the switch, "auto-on" the switch. Turning it on never stands in for the notice.
+  autoPress(what) {
+    const { off, ...a } = this.auto();
+    if (what === "auto-off") this.setAuto({ ...a, off: true });
+    else this.setAuto({ ...a, ...(off && what !== "auto-on" && { off }), ...((what === "auto-ok" || a.shown) && { ok: true }) });
+  }
   pressed() {
     const p = this.version().press, age = p && Date.now() - p.at;
     return p && age < (Number(this.env.PRESS_MS) || PRESS) ? { id: p.at, age, version: p.version, commit: p.commit } : null;
@@ -530,7 +554,8 @@ export class Board extends DurableObject {
     // An install that stops reporting is not shown as running for ever: one step takes 15 minutes at most.
     // A failed one gives way to a version that is newer still.
     const state = s && now - s.at < (s.step ? 20 * 60_000 : 7 * DAY) && !(s.back && offer && offer.version !== s.to) ? s : null;
-    return { version: VERSION, have, offer, state, pressed: this.pressed(), blocked: v.blocked, off: v.off === true, checked: "new" in v, hidden: v.hidden === offer?.version, awake: offer ? this.awake() : false };
+    const { off: stopped, shown } = this.auto(), auto = v.mode && !v.off ? { mode: v.mode, on: !stopped, waited: Boolean(shown) && this.stats.now() - shown >= DAY } : null;
+    return { version: VERSION, have, offer, state, pressed: this.pressed(), blocked: v.blocked, off: v.off === true, checked: "new" in v, hidden: v.hidden === offer?.version, awake: offer ? this.awake() : false, auto, went: v.went?.version === have ? v.went : null };
   }
   // "Update", with the version and commit the page showed. Returns why it was not taken, or "".
   pressVersion(version, commit) {
@@ -1355,7 +1380,7 @@ async function startView(env, board, vapid, machines) {
 async function home(env, board, url, vapid, error = "", request = null) {
   const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "";
   const gone = url.searchParams.get("gone");
-  const [seen, sent, all, machines, done, checks, learned, away, begin, totals] = await board.many([["watch", "marks"], ["get", sentId], ["list"], ["machines"], ["finished"], ["checksData"], ["learnedView"], ["away"], ["startState"], ["statsCard"]]), open = waitingIn(all);
+  const [seen, sent, all, machines, done, checks, learned, away, begin, totals, auto] = await board.many([["watch", "marks"], ["get", sentId], ["list"], ["machines"], ["finished"], ["checksData"], ["learnedView"], ["away"], ["startState"], ["statsCard"], ["autoCard"]]), open = waitingIn(all);
   if (begin === "new") return startView(env, board, vapid, machines);
   const put = ID.test(url.searchParams.get("later") ?? "") ? all.find((i) => i.id === url.searchParams.get("later") && i.back) : null;
   const after = open.findIndex((i) => i.id === url.searchParams.get("after"));
@@ -1363,9 +1388,12 @@ async function home(env, board, url, vapid, error = "", request = null) {
   const item = await shownNow(board, open[at % open.length]), midnight = dayAt(0, 0, env);
   const news = { machines: checks.machines, learned, away, zone: env.TIMEZONE || "UTC" };
   if (item) return html(itemPage(item, { home: true, mail: await onScreen(item, url), open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }), error ? 409 : 200);
-  const out = homePage(all, { sent: sent ?? put, vapid, machines, midnight, done, news, error, gone: learned.dropped.some((r) => r.id === gone) ? gone : "", totals }).replace('data-empty="1"', `data-empty="1" data-seen="${seen}"`);
+  const out = homePage(all, { sent: sent ?? put, vapid, machines, midnight, done, news, error, gone: learned.dropped.some((r) => r.id === gone) ? gone : "", totals, auto }).replace('data-empty="1"', `data-empty="1" data-seen="${seen}"`);
   // The day before the first send starts when the notice is really on a page a person asked for: not one a browser loads ahead of time.
-  if (totals && !totals.seen && out.includes('id="totals"') && request?.method === "GET" && !/prefetch|prerender/.test(`${request.headers.get("sec-purpose")} ${request.headers.get("purpose")}`)) await board.statsShown();
+  // The same for the day before a first version goes in by itself.
+  const asked = request?.method === "GET" && !/prefetch|prerender/.test(`${request.headers.get("sec-purpose")} ${request.headers.get("purpose")}`);
+  if (totals && !totals.seen && out.includes('id="totals"') && asked) await board.statsShown();
+  if (auto && !auto.seen && out.includes('id="auto"') && asked) await board.autoShown();
   return html(out, error ? 409 : 200);
 }
 async function api(request, env, ctx, board, parts) {
@@ -1381,7 +1409,8 @@ async function api(request, env, ctx, board, parts) {
     return json(Object.keys(more).length ? { ...(Array.isArray(got) ? { messages: got, taps: [] } : got), ...more } : got);
   }
   if (parts[1] === "version" && parts.length === 2) {
-    if (request.method === "GET") return json(await board.versionGet());
+    // "?auto=1": the assistant also asks whether a version may go in by itself, and what time the board has.
+    if (request.method === "GET") return json(query.has("auto") ? await board.versionAsk() : await board.versionGet());
     if (request.method !== "PUT") return json({ error: "method" }, 405);
     const text = await request.text();
     if (text.length > 20_000) return json({ error: "too long" }, 413);
@@ -1696,8 +1725,9 @@ async function handle(request, env, ctx) {
         if (what === "update") error = await board.pressVersion(String(form.get("version") ?? ""), String(form.get("commit") ?? ""));
         else if (what === "later") await board.notNow(String(form.get("version") ?? ""));
         else if (what === "ask") await board.askClaude();
+        else if (["auto-ok", "auto-off", "auto-on"].includes(what)) await board.autoPress(what);
         else return html("Not found", 404);
-        if (!error) return go(what === "later" ? "/all" : what === "ask" ? "/chat" : "/version");
+        if (!error) return go(form.get("from") === "home" ? "/" : what === "later" ? "/all" : what === "ask" ? "/chat" : "/version");
       }
       const [view, all] = await board.many([["versionView"], ["list"]]);
       return html(versionPage(view, { error, vapid, items: all }), error ? 409 : 200);

@@ -116,7 +116,7 @@ form:not(.with) .own:has(textarea:placeholder-shown) :is(.send,.first),.toss,.li
 form .say{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}.answer .say{margin:0}form .say button{min-height:44px;margin:-10px 0;border:0;background:none;color:var(--go);font:600 15px system-ui;cursor:pointer}
 .folds,.good{margin-top:18px}
 .vline{display:inline-flex;align-items:center;gap:6px;min-height:44px;font:600 15px system-ui;color:var(--go);text-decoration:none;white-space:nowrap}.vline .i{width:18px;height:18px}nav a.vline{order:-2;color:var(--go)}.vline.quiet{align-self:flex-start;font-weight:400;color:var(--muted);border:0;background:none;padding:0;cursor:pointer}main>.vline{margin-top:18px}.vline.later-v{font-weight:600}
-.vp ul{margin:8px 0;padding-left:20px}.vp .opt{margin-top:14px}.vp .say{margin:14px 0 0}.vp .q{color:var(--muted);font-size:15px;margin:12px 0 0}.vp .vst{list-style:none;padding:0}.vst li{display:flex;gap:10px;align-items:center;min-height:40px}.vst .i{width:20px;height:20px;color:var(--go)}.vst .w,.vst .w .i{color:var(--muted)}
+.vp ul{margin:8px 0;padding-left:20px}.vp .totals-on{margin-top:20px}.vp .opt{margin-top:14px}.vp .say{margin:14px 0 0}.vp .q{color:var(--muted);font-size:15px;margin:12px 0 0}.vp .vst{list-style:none;padding:0}.vst li{display:flex;gap:10px;align-items:center;min-height:40px}.vst .i{width:20px;height:20px;color:var(--go)}.vst .w,.vst .w .i{color:var(--muted)}
 details{border-top:1px solid var(--line)}summary{min-height:50px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;color:var(--muted);list-style:none}summary::-webkit-details-marker{display:none}
 summary::after{content:"+";font-size:22px;font-weight:300}details[open]>summary::after{content:"−"}
 .body{padding-bottom:16px;font-size:16px}.body h1,.body h2,.body h3{font-family:inherit;font-weight:650;font-size:17px;line-height:1.3;margin:20px 0 6px;letter-spacing:0}.body a{color:var(--go)}
@@ -767,6 +767,9 @@ export const sentPage = (v, { vapid = "", items = [] } = {}) => page("What is se
 // The notice. It stands on Home until a button is pressed, and nothing is sent before a day after it was first there.
 const totalsNotice = ({ first }) => `<section class="notice" id="totals"><h2>Totals for the developer</h2><p>Once a day this board sends its developer totals about your answers and finished tasks, and once a week which kinds of rules it learned.</p><p>Never names, your words or projects.</p><p class="muted">First time: ${esc(first)}.</p><form method="post" action="/numbers"><input type="hidden" name="from" value="home"><button class="opt pick" name="do" value="ok">OK</button><button class="opt" name="do" value="off">Turn it off</button></form><a href="/numbers?sent">See exactly what is sent</a></section>`;
 
+// New versions that go in by themselves. On Home once, before the first time.
+const AUTO_NOTICE = `<section class="notice" id="auto"><h2>Updates by themselves</h2><p>New versions go in at a quiet moment, a day after they come out.</p><p>If one does not start, the old one comes back.</p><form method="post" action="/version"><input type="hidden" name="from" value="home"><button class="opt pick" name="do" value="auto-ok">OK</button><button class="opt" name="do" value="auto-off">Turn it off</button></form></section>`;
+
 const REFUSED = { long: "Not kept: one line, 120 characters at most.", content: "Not kept: a rule can hold no address, link, long number, key or brackets.",
   limit: "Not kept: rules about pushing, deploying, mail, deleting, permissions, keys or limits are not learned. Write that one in assistant.md on your laptop.",
   gone: "That rule has changed since. This is the list now.", off: "Auto learning is off." };
@@ -793,7 +796,7 @@ ${error ? `<p class="error" role="alert">${REFUSED[error] ?? REFUSED.gone}</p>` 
 const versionLine = (v) => (v ? `<a class="vline quiet" href="/version">Version ${esc(v)}</a>` : "");
 const outLine = (v) => (v?.offer && !v.hidden ? `<a class="vline" href="/version">${icon("up")}Version ${esc(v.offer.version)} is out</a>` : "");
 const STEPS = (to) => [`Got version ${to}`, "Saved the way back", "Updating the board", "Restarting Chat", "Checking that all works"];
-export function versionPage({ version, have, offer, state, pressed, blocked, off, checked, hidden, awake }, { error = "", vapid = "", items = [] } = {}) {
+export function versionPage({ version, have, offer, state, pressed, blocked, off, checked, hidden, awake, auto, went }, { error = "", vapid = "", items = [] } = {}) {
   const post = (what, inner, more = "") => `<form method="post" action="/version">${more}<input type="hidden" name="do" value="${what}">${inner}</form>`;
   const which = offer ? `<input type="hidden" name="version" value="${esc(offer.version)}"><input type="hidden" name="commit" value="${esc(offer.commit)}">` : "";
   const fold = (words, inner) => `<div class="folds"><details><summary>${words}</summary><div class="body">${inner}</div></details></div>`;
@@ -823,7 +826,15 @@ export function versionPage({ version, have, offer, state, pressed, blocked, off
   } else {
     inner = `<p class="sum">${off ? "Looking for new versions is off." : checked ? "This is the newest version." : "Your laptop has not looked for a newer one yet."}</p>`;
   }
-  return page("Version", `${nav(back("/all"), vapid)}<h1>${esc(title)}</h1><div class="vp">${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${inner}</div>`, { count: needsCount(items), tab: { here: "/all", needs: needsCount(items), inside: true } });
+  // The switch for new versions that go in by themselves, or why there is none.
+  let by = "";
+  if (auto?.mode === "on") {
+    const words = !auto.on ? "Off. A new version waits for your press." : blocked && offer ? "On, but nothing goes in by itself while there is no button."
+      : auto.waited ? "On. New versions go in at a quiet moment, a day after they come out. If one does not start, the old one comes back." : "On. Starts a day after you saw the notice on Home.";
+    by = `<div class="totals-on"><span><strong>Update by itself</strong><small>${words}</small></span><form method="post" action="/version"><button class="tg" role="switch" aria-checked="${auto.on}" aria-label="Update by itself" name="do" value="${auto.on ? "auto-off" : "auto-on"}"></button></form></div>`;
+  } else if (auto) by = `<p class="q">${auto.mode === "ask" ? "Update by itself: Off in the settings on your laptop." : "With Chat off, nothing goes in by itself."}</p>`;
+  const came = went && !going ? `<p class="q">Version ${esc(went.version)} went in by itself.</p>${list(went.notes)}` : "";
+  return page("Version", `${nav(back("/all"), vapid)}<h1>${esc(title)}</h1><div class="vp">${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${inner}${came}${going ? "" : by}</div>`, { count: needsCount(items), tab: { here: "/all", needs: needsCount(items), inside: true } });
 }
 // The line under a reply that learned something.
 function notedLine({ id, short, state }) {
@@ -1021,14 +1032,16 @@ function sessionsView({ work, title, note, finished, today, midnight, machines }
     pic ? `<a class="hero" href="/t/${pic.id}">${picture(pic, 4)}<div class="fact">${icon("done")}<span class="one">${esc(pic.title || pic.id)}</span>${time(doneAt(pic))}</div></a>` : ""}${recent.filter((i) => i !== pic).map((i, n) => fact(i, pic || n ? 3 - n : 0)).join("")}${left > 0 ? `<a class="fact others" href="/all#lane3" data-drop="1">${left} more finished today</a>` : ""}`;
 }
 // Shown when no question is open. "midnight" is when today began on the person's clock.
-export function homePage(items, { sent, vapid, machines = [], midnight = 0, done = items, news = {}, gone = "", error = "", totals = null }) {
+export function homePage(items, { sent, vapid, machines = [], midnight = 0, done = items, news = {}, gone = "", error = "", totals = null, auto = null }) {
   const work = running(items, machines), finished = items.filter((i) => i.state === "done").sort(byDone);
   const off = isOff(machines), waits = oldest(items);
   const cards = newsCards(news);
   const about = { cards, work, finished, machines, items, asked: askedList(items), owed: replying(items).filter((i) => i.reply.mine && !i.due.back), all: [...items.filter((i) => i.state !== "done"), ...done.filter((i) => i.state === "done")], midnight, today: done.filter((i) => i.state === "done" && doneToday(i, midnight)).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
     title: off ? "Laptop offline" : work.length ? `${work.length} ${work.length === 1 ? "session" : "sessions"} working` : "Nothing running", note: off ? `Last seen ${ago(machines[0].seen)}` : "" };
-  // The notice about the totals takes the views' room, so that all of it is in view on the smallest phone. A typed yes comes first.
-  if (totals && !waits.length) return page("Tasks", `${nav("", vapid, true, machines)}${toast(sent)}<h1 class="sr">Nothing needs you</h1>${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${totalsNotice(totals)}`, { empty: true, tab: { here: "/", needs: 0 } });
+  // A notice takes the views' room, so that all of it is in view on the smallest phone. A typed yes comes first, and there is never more
+  // than one notice: the totals, then the one about new versions.
+  const notice = totals ? totalsNotice(totals) : auto ? AUTO_NOTICE : "";
+  if (notice && !waits.length) return page("Tasks", `${nav("", vapid, true, machines)}${toast(sent)}<h1 class="sr">Nothing needs you</h1>${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${notice}`, { empty: true, tab: { here: "/", needs: 0 } });
   const views = [["tiles", "Overview", tilesView], ["projects", "Projects", projectsView], ["sessions", "Sessions", sessionsView]];
   return page("Tasks", `${nav("", vapid, true, machines)}${gone ? `<div class="toast" role="status"><span>Rule removed</span><form method="post" action="/learned"><input type="hidden" name="id" value="${esc(gone)}"><input type="hidden" name="from" value="home"><button name="do" value="back">Put back</button></form></div>` : toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${cards}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div><nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>${chatBox("Ask for something")}`, { empty: true, count: waits.length, tab: { here: "/", needs: waits.length } });
 }

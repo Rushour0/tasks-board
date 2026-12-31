@@ -213,6 +213,144 @@ with sync_playwright() as p:
         check(f"{kind}: no script errors", not g.errs, g.errs); g.context.close()
     b.close()
 
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# New versions that go in by themselves: the notice on Home, the switch, and what the board answers the laptop.
+# The board's test clock (STATS_TEST) stands in for a day going by.
+def clock(hours=0, rows=None, **set_):
+    api("POST", "stats-test", {"set": {"ahead": hours * 3600_000, **set_}, **({"rows": rows} if rows is not None else {})})
+
+
+def reset(**set_):
+    clock(0, {"auto": {}}, **set_)
+
+
+ask_board = lambda: http("/api/version?auto=1", authorization="Bearer " + PUB)[2]
+may = lambda: json.loads(ask_board())["auto"]
+home = lambda **headers: http("/", cookie="board=" + COOKIE, **headers)[2].split("<main>", 1)[1].split("</main>")[0]
+NOTICE = 'id="auto"'
+laptop = lambda mode="on", **more: say(**{"have": HAVE, "off": False, "new": None, "blocked": None, "state": None, "mode": mode, **more})
+press = lambda what, **more: post({"do": what, **more})
+
 api("DELETE", "items/a")
+reset()
+say(have=HAVE, off=False, new=None, blocked=None)
+check("a laptop that does not say it installs by itself (an older one): no notice, no switch, no yes", NOTICE not in home() and 'aria-label="Update by itself"' not in body() and may() is False)
+laptop()
+got = json.loads(ask_board())
+check("the answer carries the board's own clock", abs(got["now"] / 1000 - time.time()) < 60 and got["board"] == HAVE and got["auto"] is False, got)
+check("the laptop's question is for the publish key only", http("/api/version?auto=1", authorization="Bearer wrong")[0] == 401)
+
+# --- a day after the notice was on Home
+home(**{"sec-purpose": "prefetch"}); clock(25)
+check("a page loaded ahead of time does not count", may() is False)
+clock(0)
+html = home()
+check("the notice says it, with OK and Turn it off", all(x in html for x in (NOTICE, "<h2>Updates by themselves</h2>", "New versions go in at a quiet moment, a day after they come out.", "If one does not start, the old one comes back.", ">OK</button>", ">Turn it off</button>")), html)
+check("just shown: not yet", may() is False)
+clock(23); check("23 hours later: not yet", may() is False)
+clock(25); check("a day later: yes", may() is True)
+check("it stays until a button is pressed", NOTICE in home())
+status, headers, _ = press("auto-ok", **{"from": "home"})
+check("OK puts it away and goes back Home", status == 303 and headers["location"] == "/" and NOTICE not in home() and may() is True, (status, headers["location"]))
+reset(); home(); press("auto-ok", **{"from": "home"})
+check("OK does not shorten the day", may() is False)
+reset(); home(); clock(25); press("auto-off", **{"from": "home"})
+check("Turn it off: no notice, and never a yes", NOTICE not in home() and may() is False)
+clock(2500); check("also much later", may() is False)
+
+# --- the switch on the Version page
+html = body()
+check("the switch shows that it is off", 'role="switch" aria-checked="false" aria-label="Update by itself"' in html and 'value="auto-on"' in html and "waits for your press" in html, html)
+check("not signed in, or from another site: the switch does not move", post({"do": "auto-on"}, cookie="nobody")[0] == 401 and post({"do": "auto-on"}, origin="https://evil.example")[0] == 403 and may() is False)
+status, headers, _ = press("auto-on")
+html = body()
+check("on again from there", status == 303 and headers["location"] == "/version" and 'aria-checked="true"' in html and 'value="auto-off"' in html and may() is True, (status, html))
+check("and no second notice after the one that was seen", NOTICE not in home())
+reset()
+check("never seen the notice: the switch says when it starts", "Starts a day after you saw the notice on Home." in body() and may() is False, body())
+press("auto-off"); press("auto-on")
+check("flipping the switch does not stand in for the notice", may() is False and NOTICE in home())
+
+# --- questions first, then the totals, then this one
+reset()
+api("PUT", "items/q", {"state": "review", "title": "A question", "options": ["Yes", "No"], "pick": 0, "why": "w"})
+html = home(); clock(25)
+check("an open question comes before it, and it does not count as shown", NOTICE not in html and may() is False)
+api("DELETE", "items/q"); reset()
+api("PUT", "items/y", {"state": "review", "title": "Push", "yes": "Put it on GitHub", "options": ["Not now"]})
+pages_ = home(); check("so does a typed yes", NOTICE not in pages_, pages_)
+api("DELETE", "items/y"); reset(STATS_URL="https://receiver.example")
+api("POST", "stats-test", {"rows": {"off": False, "ok": False}})
+html = home(); clock(25, STATS_URL="https://receiver.example")
+check("the totals notice comes first, alone", 'id="totals"' in html and NOTICE not in html and may() is False, html)
+clock(0, STATS_URL="https://receiver.example")
+http("/numbers", "POST", b"from=home&do=ok", cookie="board=" + COOKIE, origin=BASE, **{"content-type": "application/x-www-form-urlencoded"})
+html = home()
+check("after it, this one", NOTICE in html and 'id="totals"' not in html, html)
+reset(STATS_URL="")
+
+# --- what the laptop's settings say
+for mode, more, words in (("ask", {}, "Off in the settings on your laptop."), ("chat", {}, "With Chat off, nothing goes in by itself.")):
+    reset(); laptop(); home(); clock(25); laptop(mode)
+    check(f'"{mode}": no yes, no notice', may() is False and NOTICE not in home())
+    check(f'"{mode}": the page says so, with no switch', words in body() and 'aria-label="Update by itself"' not in body(), body())
+reset(); laptop(); home(); clock(25); laptop(off=True)
+check("looking turned off: no yes, no notice, no switch", may() is False and NOTICE not in home() and 'aria-label="Update by itself"' not in body())
+reset(); laptop(new=NEW, blocked={"why": "changed", "files": ["a.py"], "line": "x"}); home(); clock(25)
+check("a changed copy: the switch says that nothing goes in", "nothing goes in by itself" in body(), body())
+
+# --- after it
+reset(); laptop(went={"version": HAVE, "notes": ["Pages come short or full.", XSS]})
+html = body()
+check("See all: the Version page lists what came by itself", f"Version {HAVE} went in by itself." in html and "<li>Pages come short or full.</li>" in html and "<img" not in html and "&lt;img" in html, html)
+laptop(went={"version": "0.1.0", "notes": ["Old news."]})
+check("only for the version that is here", "Old news." not in body())
+
+SMALL2 = SMALL.replace(".vp :is(button, a, summary)", ".vp :is(button, a, summary), .notice :is(button, a)")
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=exe)
+    def phone(w=390, h=844, scheme="dark", js=True):
+        c = b.new_context(reduced_motion="reduce", viewport={"width": w, "height": h}, has_touch=w < 700, is_mobile=w < 700, color_scheme=scheme, java_script_enabled=js, service_workers="block", device_scale_factor=2)
+        c.add_cookies([{"name": "board", "value": COOKIE, "url": BASE}]); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); return g
+    def fine(g, what, name):
+        g.wait_for_timeout(300)
+        wide, small = g.evaluate("Math.max(...[document.documentElement, ...document.querySelectorAll('.notice')].map((e) => e.scrollWidth - e.clientWidth))"), g.evaluate(SMALL2)
+        check(f"{what}: nothing goes sideways, everything can be tapped, no script errors", wide <= 0 and not small and not g.errs, (wide, small, g.errs))
+        if OUT: g.screenshot(path=f"{OUT}/{name}.png")
+    for w, h in ((320, 568), (390, 844), (1440, 900)):
+        for scheme in ("dark", "light"):
+            g = phone(w, h, scheme)
+            reset(); laptop(); g.goto(BASE + "/")
+            box = g.locator(".notice form").bounding_box()
+            check(f"{w} {scheme}: the notice and its two buttons are on the screen", g.locator("#auto").is_visible() and box["y"] + box["height"] <= h, box)
+            fine(g, f"{w} {scheme}, notice", f"auto-notice-{w}-{scheme}")
+            laptop(); g.goto(BASE + "/version")
+            fine(g, f"{w} {scheme}, switch", f"auto-switch-{w}-{scheme}")
+            g.context.close()
+    for js in (True, False):
+        kind = "with scripts" if js else "without scripts"
+        reset(); laptop()
+        g = phone(js=js); g.goto(BASE + "/"); g.get_by_role("button", name="OK", exact=True).click(); g.wait_for_timeout(700)
+        check(f"{kind}: OK", not g.locator("#auto").count() and g.url == BASE + "/", g.url)
+        reset(); laptop(); g.goto(BASE + "/"); g.get_by_role("button", name="Turn it off").click(); g.wait_for_timeout(700)
+        check(f"{kind}: Turn it off", not g.locator("#auto").count() and may() is False)
+        g.goto(BASE + "/version"); switch = g.get_by_role("switch", name="Update by itself")
+        check(f"{kind}: the switch is off", switch.get_attribute("aria-checked") == "false")
+        switch.click(); g.wait_for_timeout(700)
+        check(f"{kind}: a tap turns it on", g.get_by_role("switch", name="Update by itself").get_attribute("aria-checked") == "true" and g.url == BASE + "/version")
+        g.get_by_role("switch", name="Update by itself").click(); g.wait_for_timeout(700)
+        check(f"{kind}: and off", g.get_by_role("switch", name="Update by itself").get_attribute("aria-checked") == "false")
+        check(f"{kind}: no script errors", not g.errs, g.errs); g.context.close()
+    # The note in Chat, as the laptop writes it.
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "agent")); sys.dont_write_bytecode = True
+    import updates
+    api("POST", "messages", {"text": updates.went_note("9.40.0", ["Pages come short or full.", "Find a task from any page."], "https://tasks.example.com"), "upto": 999999})
+    g = phone(); g.goto(BASE + "/chat"); g.wait_for_timeout(500)
+    note = g.locator(".msg.agent").last
+    check("the Chat note, with See all going to the Version page", "went in by itself. New: Pages come short or full." in note.inner_text() and note.locator("a").get_attribute("href") == "https://tasks.example.com/version", note.inner_text())
+    fine(g, "390, the Chat note", "auto-chat-390-dark")
+    g.context.close(); b.close()
+reset(); laptop("")
+
 print("FAILED" if fails else "ALL PASS", fails)
 sys.exit(bool(fails))
