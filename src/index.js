@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, clockIn, steady, checksPage, needsBadge, peekFragment, findList, findPage, replying, nudgeWords, reviewOf, learnedPage, versionPage, startPage } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, clockIn, steady, checksPage, needsBadge, peekFragment, findList, findPage, replying, nudgeWords, reviewOf, learnedPage, versionPage, startPage, numbersPage, sentPage } from "./pages.js";
 import { buttons } from "./buttons.js";
 import { parseReview, applied, wordsOf, ticketNote } from "./review.js";
 import { readSend, change, copyOf, markOf, filesOf, NOT_THIS_LINE } from "./send.js";
@@ -174,14 +174,18 @@ export class Board extends DurableObject {
     this.stats = new Stats(this, this.sql, VERSION);
   }
   // User stats (tally.js).
-  statsView() { return this.stats.view(); }
+  statsView() {
+    const v = this.stats.view(), at = (t) => (t ? clock(t - (this.stats.now() - Date.now()), this.env).replace(/^on /, "").replace(/^at /, "today at ") : "");
+    return { ...v, nextWords: at(v.next), lastWords: at(v.last) };
+  }
   statsCard() { return this.stats.card(); }
   async statsShown() { if (this.stats.shown()) await this.plan(); }
   async statsPress(what) { this.stats.press(what); this.ring("page"); await this.plan(); }
   async statsDelete() { const why = await this.stats.remove(); this.ring("page"); return why; }
   // Tests only (STATS_TEST): their own receiver, settings and clock, and the alarm at once.
-  async statsTest({ set, show, run, plan }) {
+  async statsTest({ set, rows, show, run, plan }) {
     if (set) this.stats.set("test", { ...this.stats.get("test"), ...set });
+    for (const [k, v] of Object.entries(rows ?? {})) this.stats.set(k, v); // made-up counts for the pictures
     if (show) await this.statsShown();
     if (plan) await this.plan();
     if (run) await this.alarm();
@@ -1348,17 +1352,21 @@ async function startView(env, board, vapid, machines) {
 }
 
 // The first open question, else the home page. "error" is why a press on one of its cards was not taken.
-async function home(env, board, url, vapid, error = "") {
+async function home(env, board, url, vapid, error = "", request = null) {
   const sentId = ID.test(url.searchParams.get("sent") ?? "") ? url.searchParams.get("sent") : "";
   const gone = url.searchParams.get("gone");
-  const [seen, sent, all, machines, done, checks, learned, away, begin] = await board.many([["watch", "marks"], ["get", sentId], ["list"], ["machines"], ["finished"], ["checksData"], ["learnedView"], ["away"], ["startState"]]), open = waitingIn(all);
+  const [seen, sent, all, machines, done, checks, learned, away, begin, totals] = await board.many([["watch", "marks"], ["get", sentId], ["list"], ["machines"], ["finished"], ["checksData"], ["learnedView"], ["away"], ["startState"], ["statsCard"]]), open = waitingIn(all);
   if (begin === "new") return startView(env, board, vapid, machines);
   const put = ID.test(url.searchParams.get("later") ?? "") ? all.find((i) => i.id === url.searchParams.get("later") && i.back) : null;
   const after = open.findIndex((i) => i.id === url.searchParams.get("after"));
   const at = after < 0 ? Number(url.searchParams.get("at")) || 0 : after + 1; // "at" is where the answered one stood
   const item = await shownNow(board, open[at % open.length]), midnight = dayAt(0, 0, env);
   const news = { machines: checks.machines, learned, away, zone: env.TIMEZONE || "UTC" };
-  return html(item ? itemPage(item, { home: true, mail: await onScreen(item, url), open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }) : homePage(all, { sent: sent ?? put, vapid, machines, midnight, done, news, error, gone: learned.dropped.some((r) => r.id === gone) ? gone : "" }).replace('data-empty="1"', `data-empty="1" data-seen="${seen}"`), error ? 409 : 200);
+  if (item) return html(itemPage(item, { home: true, mail: await onScreen(item, url), open, all, machines, midnight, sent: sent ?? put, vapid, evening: wall(Date.now(), env).hour < 20, arrived: url.searchParams.has("arrived") }), error ? 409 : 200);
+  const out = homePage(all, { sent: sent ?? put, vapid, machines, midnight, done, news, error, gone: learned.dropped.some((r) => r.id === gone) ? gone : "", totals }).replace('data-empty="1"', `data-empty="1" data-seen="${seen}"`);
+  // The day before the first send starts when the notice is really on a page a person asked for: not one a browser loads ahead of time.
+  if (totals && !totals.seen && out.includes('id="totals"') && request?.method === "GET" && !/prefetch|prerender/.test(`${request.headers.get("sec-purpose")} ${request.headers.get("purpose")}`)) await board.statsShown();
+  return html(out, error ? 409 : 200);
 }
 async function api(request, env, ctx, board, parts) {
   const bearer = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
@@ -1715,6 +1723,11 @@ async function handle(request, env, ctx) {
       await board.statsPress(what);
       return go(form.get("from") === "home" ? "/" : "/numbers");
     }
+    if (url.pathname === "/numbers") {
+      const [view, all] = await board.many([["statsView"], ["list"]]), q = url.searchParams;
+      if (q.has("sent")) return view.receiver ? html(sentPage(view, { vapid, items: all })) : go("/numbers");
+      return html(numbersPage(view, { vapid, items: all, kept: q.has("kept"), deleted: q.has("deleted") }));
+    }
     if (url.pathname === "/away" && request.method === "POST") {
       await board.putAway(String((await request.formData()).get("key") ?? "").slice(0, 200));
       return go("/");
@@ -1752,7 +1765,7 @@ async function handle(request, env, ctx) {
       return html(allPage([...open, ...done], vapid, url.searchParams.get("project"), machines, { midnight: dayAt(0, 0, env), sent: sent ?? put ?? got ?? (url.searchParams.has("posting") ? { posting: true } : null), learned, version, view, asking }), 200,
         chosen ? { "set-cookie": `layout=${chosen}; Path=/; Max-Age=${YEAR}; HttpOnly; Secure; SameSite=Lax` } : {});
     }
-    if (url.pathname === "/") return home(env, board, url, vapid);
+    if (url.pathname === "/") return home(env, board, url, vapid, "", request);
     if (url.pathname === "/start") {
       if (request.method === "POST") {
         const form = await request.formData(), how = String(form.get("do") ?? "");

@@ -6,6 +6,7 @@ import { parseReview, applied, buttonWords, ticketNote, VERDICT } from "./review
 import { ASSISTANT, needsYes, askedList, askedLine, whyWaiting, sessionClosed } from "./asked.js";
 import { view, screen, changed } from "./send.js";
 import { links } from "./clean.js";
+import STATS from "./stats.json" with { type: "json" };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -312,6 +313,13 @@ ${Array.from({ length: 8 }, (_, n) => `.projects:has(#p${n}:checked) #panel${n}{
 .check .told{padding-bottom:14px}.check ul{list-style:none;margin:10px 0 0;padding:0;font-size:15px}.check li{display:flex;gap:10px;padding:5px 0}.check li span{flex:1;min-width:0}
 .check.bad{border:0;border-left:2px solid var(--warn);padding:2px 0 2px 14px;margin-bottom:18px}.check.bad .st{color:var(--warn);font-weight:600}
 .acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.acts form{margin:0}.acts :is(button,a){display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:0;border-radius:var(--r-l);font:600 15px system-ui;background:var(--soft);color:var(--ink);text-decoration:none;cursor:pointer}.acts .go{background:var(--go);color:var(--on-go)}
+/* Your numbers, and the notice on Home (tally.js). */
+.nn{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}.nn div{padding:16px;border-radius:var(--r-l);background:var(--soft)}.nn b{display:block;font:700 32px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;white-space:nowrap}.nn small{display:block;margin-top:4px;font-size:14px;line-height:1.35;color:var(--muted)}h1+.sum{margin-top:-8px}
+.opt.share{margin-bottom:20px;text-align:center}
+.totals-on{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;border-top:1px solid var(--line);padding:6px 0}.totals-on strong{display:block}.totals-on small{display:block;font-size:14px;color:var(--muted)}.totals-on form{flex:none;margin:0}
+.tg{position:relative;display:block;width:56px;height:44px;padding:0;border:0;background:none;cursor:pointer}.tg::before{content:"";position:absolute;inset:7px 0;border-radius:var(--r-l);background:var(--line)}.tg::after{content:"";position:absolute;top:11px;left:4px;width:22px;height:22px;border-radius:50%;background:var(--muted)}.tg[aria-checked=true]::before{background:var(--do)}.tg[aria-checked=true]::after{left:30px;background:var(--on-do)}
+.more-totals{border-bottom:1px solid var(--line)}.more-totals .opt{text-align:center}.sent pre{margin:0 0 14px;font-size:13px}
+.notice{margin-top:12px;padding:16px;border-radius:var(--r-l);background:var(--soft)}.notice h2{margin:0 0 6px;font-size:20px}.notice p{margin:0 0 8px;font-size:16px;line-height:1.45}.notice .muted{font-size:15px}.notice form{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.notice .opt{min-height:48px;padding:10px;text-align:center}.notice .opt.pick{font-size:17px}.notice>a{display:flex;align-items:center;justify-content:center;min-height:44px;margin:4px 0 -8px;color:var(--go);font-weight:600;text-decoration:none}
 .check.unknown{opacity:.65}.lost{margin:16px 0 8px;color:var(--muted);font-size:15px}
 .sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.rest .talk{margin-top:28px;text-align:left}
@@ -458,6 +466,7 @@ const ICONS = {
   clip: '<path d="m20 11.5-7.8 7.8a5 5 0 0 1-7-7l8.3-8.4a3.3 3.3 0 0 1 4.7 4.7l-8.3 8.3a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/>',
   file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>',
   bulb: '<path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0v3h-7Z"/>',
+  chart: '<path d="M5 20v-8M12 20V4M19 20v-5"/>',
 };
 // One way back on every page: same place, same word, same look. app.js points it at the list the person came from.
 const back = (href) => `<a href="${href}" class="back">${icon("back")}Back</a>`;
@@ -724,7 +733,7 @@ export const findPage = (q, found, { vapid, items }) => page("Find a task", `${n
 export function allPage(items, vapid, only, machines = [], { midnight = 0, sent = null, learned = null, version = null, view = "columns", asking = false } = {}) {
   if (!items.some((i) => i.project === only)) only = "";
   // The sessions list is about machines, not one project, so a filter leaves it out.
-  const docked = view === "columns", { row, bad } = checksRow(machines), learn = learned ? learnedRow(learned) : "";
+  const docked = view === "columns", { row, bad } = checksRow(machines), learn = (learned ? learnedRow(learned) : "") + NUMBERS_ROW;
   // A check that stopped comes first: above the columns, so a phone shows it whichever column it is on. The rest ends the last column.
   const again = '<form class="again" method="post" action="/start"><button name="do" value="again">Find my work</button></form>';
   const last = only || !docked ? { top: "", end: "" } : { top: bad ? row : "", end: (bad ? "" : row) + again + learn };
@@ -736,6 +745,26 @@ function learnedRow({ off, rules, own }) {
   const n = rules.length + own.length;
   return `<section class="learn"><a href="/learned">${icon("bulb")}<span class="t"><strong>Auto learning</strong></span><time>${off ? "Off" : n ? `${n} ${n === 1 ? "rule" : "rules"}` : ""}</time></a></section>`;
 }
+// The way to "Your numbers". It says nothing itself, so Tasks reads nothing for it.
+const NUMBERS_ROW = `<section class="learn"><a href="/numbers">${icon("chart")}<span class="t"><strong>Your numbers</strong></span></a></section>`;
+// ---- Your numbers, and what is sent of them (tally.js). Plain forms: only the picture to share needs a script (numbers.js).
+const spanOf = (min) => (min === null ? "-" : min < 1 ? "under 1 min" : min < 120 ? `${min} min` : min < 2880 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} days`);
+function sentBody(v) {
+  const json = (body) => `<pre>${esc(JSON.stringify(body, null, 1))}</pre>`;
+  return `<div class="sent">${v.off || v.byEnv ? '<p class="error">Sending is off, so none of this goes anywhere.</p>' : ""}<p class="muted">These are all the words and numbers in it. Every day:</p>${json(v.day)}${v.nothing ? '<p class="muted">That day has nothing so far. Such a day is not sent.</p>' : ""}<p class="muted">Once a week:</p>${json(v.week)}<p class="muted">Under ${STATS.few_answers} answers a day, only the two totals go. Under ${STATS.few_rules} rules, only their number. A week with no rules is not sent.</p><p class="muted">Like every web request it comes from an internet address, and on Cloudflare it also names your board's web domain. The other end writes down neither.</p></div>`;
+}
+export function numbersPage(v, { vapid = "", items = [], kept = false, deleted = false } = {}) {
+  const t = v.numbers, tile = (n, words) => `<div><b>${esc(n)}</b><small>${words}</small></div>`;
+  const tiles = `<div class="nn">${tile(t.answers, "questions answered")}${tile(spanOf(t.median_minutes), "half were answered faster")}${tile(t.answers ? `${Math.round((100 * t.suggested) / t.answers)}%` : "-", "took the suggestion")}${tile(t.done, "tasks finished")}</div>`;
+  const when = v.byEnv ? "Off in your settings" : v.off ? "Off" : v.nextWords ? `Next: ${v.nextWords}` : "Starts a day after you saw the notice on Home";
+  const sending = !v.receiver ? "" : `<div class="totals-on"><span><strong>Send totals</strong><small>${esc(when)}</small>${v.lastWords ? `<small>Last sent: ${esc(v.lastWords)}</small>` : ""}</span>${v.byEnv ? "" : `<form method="post" action="/numbers"><button class="tg" role="switch" aria-checked="${!v.off}" aria-label="Send totals" name="do" value="${v.off ? "on" : "off"}"></button></form>`}</div>
+<div class="more-totals"><details><summary>What is sent, word for word</summary>${sentBody(v)}</details><details${kept ? " open" : ""}><summary>Delete what was sent</summary><div class="body">${kept ? '<p class="error" role="alert">The other end did not answer. Nothing was deleted. Try again.</p>' : ""}${v.tried ? `<p>The other end forgets everything it has from this board, and the board takes a new id.${v.off || v.byEnv ? "" : " Sending stays on."}</p><form method="post" action="/numbers"><button class="opt" name="do" value="delete">Delete it</button></form>` : "<p>Nothing has been sent from this board.</p>"}</div></details></div>`;
+  return page("Your numbers", `${nav(back("/all"), vapid)}<h1>Your numbers</h1><p class="sum">Last 7 days</p>${deleted ? '<p class="say" role="status">Deleted. This board has a new id.</p>' : ""}${tiles}<button class="opt share" id="share" type="button" hidden>Share as a picture</button>${sending}`, { count: needsCount(items), tab: { here: "/all", needs: needsCount(items), inside: true } });
+}
+export const sentPage = (v, { vapid = "", items = [] } = {}) => page("What is sent", `${nav(back("/numbers"), vapid)}<h1>What is sent</h1>${sentBody(v)}`, { count: needsCount(items), tab: { here: "/all", needs: needsCount(items), inside: true } });
+// The notice. It stands on Home until a button is pressed, and nothing is sent before a day after it was first there.
+const totalsNotice = ({ first }) => `<section class="notice" id="totals"><h2>Totals for the developer</h2><p>Once a day this board sends its developer totals about your answers and finished tasks, and once a week which kinds of rules it learned.</p><p>Never names, your words or projects.</p><p class="muted">First time: ${esc(first)}.</p><form method="post" action="/numbers"><input type="hidden" name="from" value="home"><button class="opt pick" name="do" value="ok">OK</button><button class="opt" name="do" value="off">Turn it off</button></form><a href="/numbers?sent">See exactly what is sent</a></section>`;
+
 const REFUSED = { long: "Not kept: one line, 120 characters at most.", content: "Not kept: a rule can hold no address, link, long number, key or brackets.",
   limit: "Not kept: rules about pushing, deploying, mail, deleting, permissions, keys or limits are not learned. Write that one in assistant.md on your laptop.",
   gone: "That rule has changed since. This is the list now.", off: "Auto learning is off." };
@@ -990,12 +1019,14 @@ function sessionsView({ work, title, note, finished, today, midnight, machines }
     pic ? `<a class="hero" href="/t/${pic.id}">${picture(pic, 4)}<div class="fact">${icon("done")}<span class="one">${esc(pic.title || pic.id)}</span>${time(doneAt(pic))}</div></a>` : ""}${recent.filter((i) => i !== pic).map((i, n) => fact(i, pic || n ? 3 - n : 0)).join("")}${left > 0 ? `<a class="fact others" href="/all#lane3" data-drop="1">${left} more finished today</a>` : ""}`;
 }
 // Shown when no question is open. "midnight" is when today began on the person's clock.
-export function homePage(items, { sent, vapid, machines = [], midnight = 0, done = items, news = {}, gone = "", error = "" }) {
+export function homePage(items, { sent, vapid, machines = [], midnight = 0, done = items, news = {}, gone = "", error = "", totals = null }) {
   const work = running(items, machines), finished = items.filter((i) => i.state === "done").sort(byDone);
   const off = isOff(machines), waits = oldest(items);
   const cards = newsCards(news);
   const about = { cards, work, finished, machines, items, asked: askedList(items), owed: replying(items).filter((i) => i.reply.mine && !i.due.back), all: [...items.filter((i) => i.state !== "done"), ...done.filter((i) => i.state === "done")], midnight, today: done.filter((i) => i.state === "done" && doneToday(i, midnight)).length, later: items.filter((i) => i.state === "review" && i.back).sort((a, b) => a.later - b.later)[0],
     title: off ? "Laptop offline" : work.length ? `${work.length} ${work.length === 1 ? "session" : "sessions"} working` : "Nothing running", note: off ? `Last seen ${ago(machines[0].seen)}` : "" };
+  // The notice about the totals takes the views' room, so that all of it is in view on the smallest phone. A typed yes comes first.
+  if (totals && !waits.length) return page("Tasks", `${nav("", vapid, true, machines)}${toast(sent)}<h1 class="sr">Nothing needs you</h1>${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${totalsNotice(totals)}`, { empty: true, tab: { here: "/", needs: 0 } });
   const views = [["tiles", "Overview", tilesView], ["projects", "Projects", projectsView], ["sessions", "Sessions", sessionsView]];
   return page("Tasks", `${nav("", vapid, true, machines)}${gone ? `<div class="toast" role="status"><span>Rule removed</span><form method="post" action="/learned"><input type="hidden" name="id" value="${esc(gone)}"><input type="hidden" name="from" value="home"><button name="do" value="back">Put back</button></form></div>` : toast(sent)}<h1 class="sr">${waits.length ? "Waiting for a typed yes" : "Nothing needs you"}</h1>${waits.length ? `${yesCard(waits[0])}${waits.length > 1 ? `<a class="yes-more" href="/all">${waits.length - 1} more waiting for a typed yes</a>` : ""}` : ""}${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${cards}<div class="views">${views.map(([k, name, view]) => `<section class="${k}" id="${k}" aria-label="${name}">${view(about)}</section>`).join("")}</div><nav class="dots" aria-label="Views">${views.map(([k, name], n) => `<a href="#${k}" aria-label="${name}"${n ? "" : ' aria-current="true"'}></a>`).join("")}</nav>${chatBox("Ask for something")}`, { empty: true, count: waits.length, tab: { here: "/", needs: waits.length } });
 }
