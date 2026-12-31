@@ -341,6 +341,8 @@ list and the switch between them, `test/align.py` that edges, marks and rows lin
 `test/toast.py` checks that nothing on the page moves for the note with Undo, and that it stays away once put away, and
 `test/answers.py` that a question shows every answer and the box for own words. `test/plan.py` tries a question with a plan:
 what `review ask` refuses, the short and the full page, and the switch.
+`test/stats.py` checks what may leave the board and when, `test/stats_page.py` the notice and Your numbers, and `stats/test.py`
+the receiver (it starts its own).
 `test/first.py` tries Enter in the answer box and everything sent to be done first.
 `test/learn_page.py` tries the Auto learning page, the line in Chat and what is refused; `test/learn_agent.py` the checks on the laptop, and
 `test/learn_round.py` whole rounds with a stand-in assistant.
@@ -369,6 +371,40 @@ It never installs by itself. If a step or the last check fails, the version you 
 - **Turn it off:** add `"updates": false` to `~/.config/review-board/config.json` and run `python3 setup.py`.
 - **No button?** It needs Chat started by `setup.py` and a copy without changes of your own. The page then shows the line to type.
   On your own server it also needs `sudo` without a password.
+
+## Totals for the developer
+
+The last row of Tasks, **Your numbers**, shows your own last 7 days: questions answered, how fast half of them were answered, how
+often you took the suggested answer, and tasks finished. **Share as a picture** draws those four numbers in your browser.
+
+The board can also send totals to its developer. The list of fields is `src/stats.json`, and nothing outside it can go. The
+[README](../README.md#what-the-board-sends) shows both messages. **The receiver's address in that file is empty in this version, so
+nothing is sent**, and the board shows no notice and no switch.
+
+| Field | What it counts |
+|---|---|
+| `id` | Made by chance on your board, tied to nothing else |
+| `answers` | Questions you answered that day, with a tap, your own words or a typed yes. An answer taken back with Undo and "Remind me later" are not counted |
+| `suggested`, `changed`, `own_words` | You took the suggested answer, picked another one, or wrote your own |
+| `done` | Tasks finished that day |
+| `median_minutes` | From question to answer, the middle one. The hours a question was put away are left out |
+| `risk_low`, `risk_higher` | Answers about a change, by the risk the session gave |
+| `rules`, `rules_undone`, `rules_twice` | Learned rules kept, those you took back that week, and corrections that came twice |
+| `topics` | How many learned rules are about each topic. Your laptop picks it by word lists, no model, and says `other` when unsure |
+
+- **When:** at 10:00 on your board's clock, for the day before, and after a week ends, for that week. Under 5 answers a day only
+  `answers` and `done` go. A day with nothing is not sent. Under 3 rules only `rules` goes. Rules you wrote by hand and rules
+  waiting for Keep are not counted.
+- **First time:** at least a day after the notice was on your Home page. A question or a typed yes that waits comes before the
+  notice. If you never saw it, nothing is sent.
+- **If the other end is down:** one more try the next day. No page waits for it.
+- **What travels besides the message:** as with any web request, the other end sees an internet address. A board on Cloudflare
+  also has its web domain named in a `CF-Worker` header that Cloudflare adds and no program can remove. The receiver reads
+  neither, stores neither and has logging off.
+- **Turn it off:** on the notice, on Your numbers, with `"stats": false` in `~/.config/review-board/config.json` and
+  `python3 setup.py`, or with `DO_NOT_TRACK=1` set when you run the setup, which writes that line for you. It stops at once.
+- **Delete what was sent:** on Your numbers. The other end forgets every row with your id, then your board takes a new one.
+- **The receiver** is in `stats/`: a small Worker of its own, with its own wrangler file and `python3 stats/test.py`.
 
 ## Good defaults and the mail check
 

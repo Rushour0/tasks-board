@@ -34,7 +34,7 @@ copy = home / "board"; copy.mkdir()
 for n in ("setup.py", "wrangler.jsonc"): (copy / n).write_text((HERE / n).read_text())
 (copy / "server").mkdir()
 (copy / "server/remote.py").write_text((HERE / "server/remote.py").read_text())
-for n in ("agent/learn.py", "src/learn.json", "src/defaults.json"):  # setup.py writes the defaults into the block with learn.py
+for n in ("agent/learn.py", "src/learn.json", "src/defaults.json", "src/stats.json"):  # setup.py writes the defaults into the block with learn.py
     (copy / n).parent.mkdir(exist_ok=True); (copy / n).write_text((HERE / n).read_text())
 for n in ("hooks", "skills"): shutil.copytree(HERE / n, copy / n)
 env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CONFIG_DIR", "DO_NOT_TRACK")} | {"HOME": str(home), "PATH": f"{home / 'bin'}:{os.environ['PATH']}"}
@@ -117,6 +117,12 @@ check("the uninstall says how to remove it from the server", "ssh -t" in out and
 (home / "bin/npx").write_text('#!/bin/sh\necho https://tasks-sam.example.workers.dev\n'); (home / "bin/npx").chmod(0o755)
 (copy / "node_modules").mkdir(exist_ok=True)
 env["TASKS_BOARD_TEST_REACH"] = here
+code, out = said(*base)
+check("with no receiver the setup says nothing about totals", not code and "Totals for the developer" not in out, out)
+fields = (copy / "src/stats.json").read_text()
+(copy / "src/stats.json").write_text(json.dumps({**json.loads(fields), "receiver": "https://receiver.example"}))
+code, out = said(*base)
+check("with one, it says what goes, the first day's rule and how to turn it off", not code and "once a day your board sends totals" in out and "Never names" in out and "a day after the notice" in out and '"stats": false' in out and "/numbers" in out, out)
 wrangler = lambda: json.loads((copy / "wrangler.local.jsonc").read_text())["vars"]
 deploy = ("--owner", "Sam", "--timezone", "UTC", "--where", "cloudflare", "--domain", "", *quiet)
 conf.unlink(missing_ok=True)
@@ -124,7 +130,8 @@ code, out = said(*deploy)
 check("totals are on unless switched off", not code and "STATS" not in wrangler() and "stats" not in saved(), out)
 conf.write_text(json.dumps({**saved(), "stats": False}))
 code, out = said(*deploy)
-check('"stats": false in the settings switches them off on the board', not code and wrangler().get("STATS") == "off" and saved()["stats"] is False, out)
+check('"stats": false in the settings switches them off on the board', not code and wrangler().get("STATS") == "off" and saved()["stats"] is False and "are off" in out, out)
+(copy / "src/stats.json").write_text(fields)
 conf.unlink()
 env["DO_NOT_TRACK"] = "1"
 code, out = said(*deploy)

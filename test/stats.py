@@ -83,6 +83,8 @@ check("the check passes a good body and names what is wrong in every other one",
 check("minutes to answer leave out the time a question was put away", got["minutes"] == [10, 6, None], got["minutes"])
 check("an answer is the suggested one, another, own words, or there was no suggestion", got["kinds"] == ["suggested", "changed", "own", "suggested", "other"], got["kinds"])
 check("the address in the code is empty, so nothing is ever sent", S["receiver"] == "")
+shown = [json.loads(x) for x in re.findall(r"```json\n(.*?)```", (ROOT / "README.md").read_text(), re.S)]
+check("the README shows a day and a week with every field, and no other", [x.get("kind") for x in shown] == ["day", "week"] and all(set(x) == {"kind", "id", "version", x["kind"], *S[x["kind"]]} for x in shown) and set(shown[1]["topics"]) <= set(S["topics"]) and node(f"console.log(JSON.stringify({json.dumps(shown)}.map(s.refusal)))") == ["", ""], shown)
 
 # --- the laptop's part: topics and counts
 sys.path.insert(0, str(ROOT / "agent")); sys.dont_write_bytecode = True
@@ -316,6 +318,11 @@ check("delete asks the other end to forget the id, then takes a new one", header
 when = rows()["next"]; day_with_answers(when, "after")
 sent = fire(when + 1000)
 check("what goes after that carries the new id only", sent and {x["id"] for x in sent} == {rows()["id"]}, sent)
+
+# A move to another board takes the id and the switch along.
+key = (CONF / "view.key").read_text().strip()
+moved = json.loads(http("/move/out?table=stats", authorization="Bearer " + key)[2])["rows"]
+check("a move takes these settings along", {"id", "shown"} <= {r["k"] for r in moved}, [r["k"] for r in moved])
 
 # --- privacy, over everything that was ever sent
 bad = [(wrong(t), t) for _, _, t in seen if wrong(t)]

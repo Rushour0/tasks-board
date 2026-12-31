@@ -269,6 +269,18 @@ def link(url):
     say(f"Scan it with your phone's camera, or open this there. Anyone who has it can sign in as you:\n\n  {secret}\n")
 
 
+def totals(url, on, settings):
+    """What the board will send its developer, said before it ever does. Nothing to say while src/stats.json names no receiver."""
+    if not json.loads((HERE / "src/stats.json").read_text())["receiver"]:
+        return
+    if not on:
+        return say("Totals for the developer are off.\n")
+    say("Totals for the developer: once a day your board sends totals about your answers and finished tasks, and once a week\n"
+        "which kinds of rules it learned. Never names, your words or projects. The first time is at least a day after the notice\n"
+        f"was on your board's Home page. See exactly what is sent: {url}/numbers\n"
+        f'Turn it off there, or add "stats": false to {settings} and run the setup again.\n')
+
+
 def first_look(url):
     """With Chat off nothing runs here to say what is being worked on, so it is said once, for the board's first page."""
     try:
@@ -460,6 +472,7 @@ def main():
     elif not chat:
         first_look(url)
     say("\nYour board is ready.\n")
+    totals(url, stats, f)
     link(url)
     say("\nOnce it is open on your phone, add it to your home screen, open it from there, and tap Notify me.\nClaude sessions use it from now on; one that is open learns of it with your next message." + ("\nThe address changed: each phone has to scan the new sign-in link and tap Notify me again." if moving else ""))
 
