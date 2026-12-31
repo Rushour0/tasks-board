@@ -1,0 +1,16 @@
+{
+  // The receiver of the daily and weekly totals: a Worker of its own, not part of any board. To put it online:
+  //   npx wrangler deploy -c stats/wrangler.jsonc   then   npx wrangler secret put KEY -c stats/wrangler.jsonc
+  // The page at / asks for that key (any name, the key as password). MINE and TEST hold ids to count apart, with commas between.
+  "name": "tasks-board-stats",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-20",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }],
+  "vars": { "MINE": "", "TEST": "" },
+  // Off on purpose: request logs would hold the address a board sends from, and its id.
+  "observability": { "enabled": false },
+  "logpush": false
+}
