@@ -2,6 +2,7 @@
 // address and no header: of a request it reads the path, the body and, for its own page, the key. It writes nothing to any log.
 import { DurableObject } from "cloudflare:workers";
 import { S, refusal, before, weekOf, median } from "../src/stats.js";
+import { BAR, reportHtml } from "../src/report.js";
 
 const DAILY = 20; // posts a day for one id
 const PER_MINUTE = 300; // requests a minute in all
@@ -84,22 +85,13 @@ async function text(request) {
   return new Blob(parts).text();
 }
 
-const NAMES = { shorter: "Shorter answers", plainer: "Plainer words", pictures: "Pictures first", questions: "Fewer questions", order: "Order of work", other: "Other" };
 function page(r) {
-  const tile = (n, words) => `<div><b>${n}</b><small>${words}</small></div>`, or = (n, unit = "") => (n === null ? "-" : `${Math.round(n)}${unit}`), most = Math.max(1, ...r.topics.map(([, n]) => n));
-  // Only names from stats.json and checked version numbers are ever put into this page.
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>All boards</title><style>
 :root{--bg:#fbfcfb;--ink:#18211d;--muted:#5d6963;--soft:#eef3f0;--do:#1c7350;color-scheme:light dark}@media (prefers-color-scheme:dark){:root{--bg:#131514;--ink:#e6e9e7;--muted:#a0a8a4;--soft:#1e2120;--do:#2b6650}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}main{max-width:680px;margin:0 auto;padding:14px 20px 28px}
 h1{font:650 29px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;margin:12px 0}h2{font-size:17px;margin:24px 0 8px}p{margin:0 0 12px;color:var(--muted)}
 .nn{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}.nn div{padding:16px;border-radius:20px;background:var(--soft)}.nn b{display:block;font:700 32px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}.nn small{display:block;font-size:14px;line-height:1.35;color:var(--muted)}
-.bar{display:grid;grid-template-columns:9.5em 1fr 4.5em;align-items:center;gap:10px;min-height:34px;font-size:15px}.bar i{display:block;height:10px;border-radius:5px;background:var(--do)}.bar span:last-child{text-align:right;color:var(--muted)}</style></head><body><main>
-<h1>All boards</h1><p>Anyone can send made-up numbers, so read these as a hint.</p>
-<div class="nn">${tile(r.active, "boards active this week")}${tile(or(r.answers), "answers a week, the middle board")}${tile(r.of ? `${r.fourth} of ${r.of}` : "-", "still answer in week 4")}${tile(or(r.minutes, " min"), "question to answer, middle board")}</div>
-<h2>What people teach it</h2>${r.topics.map(([t, n]) => `<div class="bar"><span>${NAMES[t]}</span><span><i style="width:${Math.round((100 * n) / most)}%"></i></span><span>${n} of ${r.told}</span></div>`).join("")}<p>A topic shows once 5 boards have it.</p>
-<h2>Versions</h2>${r.versions.map(([v, n]) => `<p>${v}: ${n} of ${r.active}</p>`).join("") || "<p>None yet.</p>"}${
-    r.marked.length ? `<h2>Counted apart</h2>${r.marked.map(([m, n, answers]) => `<p>${m === "MINE" ? "Yours" : "Test"}: ${n} ${n === 1 ? "board" : "boards"}, ${answers} answers this week</p>`).join("")}` : ""}
-</main></body></html>`;
+${BAR}</style></head><body><main>${reportHtml(r)}</main></body></html>`;
 }
 
 export default {
@@ -118,7 +110,9 @@ export default {
     }
     if (pathname === "/" && request.method === "GET") {
       if (!(await keyed(request, env))) return (await store.busy()) ? say(429) : say(401, { "www-authenticate": 'Basic realm="All boards"' });
-      return new Response(page(await store.report()), { headers: { ...HEADERS, "content-type": "text/html; charset=utf-8" } });
+      const report = await store.report();
+      if (request.headers.get("accept") === "application/json") return new Response(JSON.stringify(report), { headers: { ...HEADERS, "content-type": "application/json" } });
+      return new Response(page(report), { headers: { ...HEADERS, "content-type": "text/html; charset=utf-8" } });
     }
     return say(404);
   },

@@ -47,7 +47,9 @@ with sync_playwright() as p:
     def go(g, path="/all"): g.goto("about:blank"); g.goto(BASE + path); g.wait_for_timeout(300); g.loads = 0
     def open_(g, i): g.locator(f".lane a.card[href='/t/{i}']").first.click(); g.locator(".peek.in").wait_for(); g.wait_for_timeout(700)
     title = lambda g: g.locator(".peek #pk-title").inner_text() if g.locator(".peek").count() else None
-    def turns(g, t): g.wait_for_function("t => document.querySelector('.peek #pk-title')?.textContent === t", arg=t)
+    def turns(g, t):
+        try: g.wait_for_function("t => document.querySelector('.peek #pk-title')?.textContent === t", arg=t)
+        except Exception: print("FAIL the sheet did not turn to", t, "but shows", title(g), "error", g.locator(".peek .error").all_inner_texts(), "held", g.locator(".peek button:disabled").count(), "loads", g.loads, "url", g.url, g.errs); raise
     closed = lambda g: (g.wait_for_timeout(450), not g.locator(".peek").count())[1]
     tab = lambda g: g.evaluate("fetch('/all').then((r) => r.text()).then((t) => new DOMParser().parseFromString(t, 'text/html').querySelector(\".tabbar a[href='/all'] b\").textContent)")  # as a page loaded now has it
     order = lambda g, lane: g.locator(f".lane.{lane} a.card").evaluate_all("l => l.map((a) => a.getAttribute('href').slice(3))")

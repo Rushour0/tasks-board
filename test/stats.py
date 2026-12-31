@@ -82,7 +82,7 @@ check("under 3 rules only their number; else the week's counts and the topics on
 check("the check passes a good body and names what is wrong in every other one", got["refused"][0] == "" and all(got["refused"][1:]), got["refused"])
 check("minutes to answer leave out the time a question was put away", got["minutes"] == [10, 6, None], got["minutes"])
 check("an answer is the suggested one, another, own words, or there was no suggestion", got["kinds"] == ["suggested", "changed", "own", "suggested", "other"], got["kinds"])
-check("the address in the code is empty, so nothing is ever sent", S["receiver"] == "")
+check("the address in the code is one https address, and a board in the tests has none", re.fullmatch(r"https://[a-z0-9.-]+", S["receiver"]), S["receiver"])
 shown = [json.loads(x) for x in re.findall(r"```json\n(.*?)```", (ROOT / "README.md").read_text(), re.S)]
 check("the README shows a day and a week with every field, and no other", [x.get("kind") for x in shown] == ["day", "week"] and all(set(x) == {"kind", "id", "version", x["kind"], *S[x["kind"]]} for x in shown) and set(shown[1]["topics"]) <= set(S["topics"]) and node(f"console.log(JSON.stringify({json.dumps(shown)}.map(s.refusal)))") == ["", ""], shown)
 

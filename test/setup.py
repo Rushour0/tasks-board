@@ -117,9 +117,10 @@ check("the uninstall says how to remove it from the server", "ssh -t" in out and
 (home / "bin/npx").write_text('#!/bin/sh\necho https://tasks-sam.example.workers.dev\n'); (home / "bin/npx").chmod(0o755)
 (copy / "node_modules").mkdir(exist_ok=True)
 env["TASKS_BOARD_TEST_REACH"] = here
+fields = (copy / "src/stats.json").read_text()
+(copy / "src/stats.json").write_text(json.dumps({**json.loads(fields), "receiver": ""}))
 code, out = said(*base)
 check("with no receiver the setup says nothing about totals", not code and "Totals for the developer" not in out, out)
-fields = (copy / "src/stats.json").read_text()
 (copy / "src/stats.json").write_text(json.dumps({**json.loads(fields), "receiver": "https://receiver.example"}))
 code, out = said(*base)
 check("with one, it says what goes, the first day's rule and how to turn it off", not code and "once a day your board sends totals" in out and "Never names" in out and "a day after the notice" in out and '"stats": false' in out and "/numbers" in out, out)

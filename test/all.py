@@ -2,7 +2,8 @@
 Usage: python3 test/all.py             every test, 4 at a time
        python3 test/all.py home look   only these
 JOBS sets how many run at once, PORT the first port, LOGS a folder for what they print.
-budget and server take several minutes each, and server needs Docker. Nothing here touches the live board."""
+budget and server take several minutes each, and server needs Docker. Nothing here touches the live board, and no board here has an address
+to send totals to (STATS_URL is empty)."""
 import os, re, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -14,7 +15,7 @@ CONFIG = next(c for c in ("wrangler.local.jsonc", "wrangler.jsonc") if (ROOT / c
 NOT_TESTS = {"all", "demo"}
 ZONE = "Asia/Kolkata"  # any will do, as long as the board and the test have the same one
 EXTRA = {"bell": ["--var", "LOOK:3"], "start": ["--var", "FOUND_MS:4000"], "yes_claim": ["--var", "YES_MS:8000", "--var", "TIMEZONE:UTC"], "first_start": ["--var", "YES_MS:8000"], "checks_page": ["--var", "TIMEZONE:" + ZONE], "version_page": ["--var", "PRESS_MS:4000", "--var", "AWAY_MS:5000"], "reads": ["--var", "COUNT_READS:1"], "later": ["--var", "REMIND_MS:6000", "--var", "TIMEZONE:" + ZONE],
-         "peek_next": ["--var", "REPLIES_ALWAYS:1"], "stats": ["--var", "STATS_TEST:1", "--var", "TIMEZONE:" + ZONE], "stats_page": ["--var", "STATS_TEST:1", "--var", "TIMEZONE:" + ZONE],
+         "peek_next": ["--var", "REPLIES_ALWAYS:1"], "stats": ["--var", "STATS_TEST:1", "--var", "TIMEZONE:" + ZONE], "stats_page": ["--var", "STATS_KEY:a-made-up-key", "--var", "STATS_TEST:1", "--var", "TIMEZONE:" + ZONE],
          "replies": ["--var", "REMIND_MS:6000", "--var", "TIMEZONE:" + ZONE, "--var", "REPLIES_ALWAYS:1"]}
 groups, lock, stopping = set(), threading.Lock(), threading.Event()
 
@@ -55,7 +56,7 @@ def one(name, port):
     with open(log, "w") as out, open(LOGS / f"{name}.server.log", "w") as noise:
         if answers(port):
             return name, False, f"port {port} is already in use"
-        server = start(["npx", "wrangler", "dev", "-c", CONFIG, "--port", str(port), "--inspector-port", str(port + 1000), "--persist-to", data, *EXTRA.get(name, [])], noise)
+        server = start(["npx", "wrangler", "dev", "-c", CONFIG, "--port", str(port), "--inspector-port", str(port + 1000), "--persist-to", data, "--var", "STATS_URL:", *EXTRA.get(name, [])], noise)
         try:
             end = time.time() + 60
             while not answers(port):

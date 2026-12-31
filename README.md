@@ -59,8 +59,7 @@ Try it: start a new Claude session and say "ask me something on my task board".
 ## What the board sends
 
 Totals for the developer: how much you answer and finish, once a day, and which kinds of rules it learned, once a week. Never names,
-your words or projects. **In this version the receiver's address is empty, so nothing is sent.** When there is one, a notice on the
-board's Home page says so first, and nothing goes before a day after you saw it.
+your words or projects. A notice on the board's Home page says so first, and nothing goes before a day after you saw it.
 
 ```json
 {"kind": "day", "id": "k3f9x2m7qa4w8e5r6t2y7u3i", "version": "1.4.0", "day": "2027-01-08",

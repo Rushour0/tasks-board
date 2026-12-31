@@ -130,7 +130,7 @@ export class Stats {
   // ---- the page
   view() {
     const today = this.day(), days = Array.from({ length: 7 }, (_, n) => this.get("d:" + before(today, n)));
-    const out = { numbers: totals(days), receiver: Boolean(this.receiver()) };
+    const out = { numbers: totals(days), receiver: Boolean(this.receiver()), address: this.receiver() };
     if (!out.receiver) return out;
     this.check();
     const id = this.id(), shown = this.get("shown"), next = shown && this.on() ? this.get("next") : 0;

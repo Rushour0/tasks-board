@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, clockIn, steady, checksPage, needsBadge, peekFragment, findList, findPage, replying, nudgeWords, reviewOf, learnedPage, versionPage, startPage, numbersPage, sentPage } from "./pages.js";
+import { loginPage, homePage, allPage, itemPage, picturePage, chatPage, chatLog, downPage, marks, marksList, needsYes, yesBar, usageLine, usagePage, clockIn, steady, checksPage, needsBadge, peekFragment, findList, findPage, replying, nudgeWords, reviewOf, learnedPage, versionPage, startPage, numbersPage, sentPage, reportPage } from "./pages.js";
 import { buttons } from "./buttons.js";
 import { parseReview, applied, wordsOf, ticketNote } from "./review.js";
 import { readSend, change, copyOf, markOf, filesOf, NOT_THIS_LINE } from "./send.js";
@@ -1725,8 +1725,14 @@ async function handle(request, env, ctx) {
     }
     if (url.pathname === "/numbers") {
       const [view, all] = await board.many([["statsView"], ["list"]]), q = url.searchParams;
+      // The developer's own board, where STATS_KEY is set: what all boards together say, without a second sign-in.
+      if (q.has("all")) {
+        if (!env.STATS_KEY || !view.receiver) return go("/numbers");
+        const got = await fetch(view.address + "/", { headers: { accept: "application/json", authorization: "Basic " + btoa("board:" + env.STATS_KEY) }, redirect: "manual", signal: AbortSignal.timeout(5000) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+        return html(reportPage(got, { vapid, items: all }));
+      }
       if (q.has("sent")) return view.receiver ? html(sentPage(view, { vapid, items: all })) : go("/numbers");
-      return html(numbersPage(view, { vapid, items: all, kept: q.has("kept"), deleted: q.has("deleted") }));
+      return html(numbersPage(view, { vapid, items: all, all: Boolean(env.STATS_KEY && view.receiver), kept: q.has("kept"), deleted: q.has("deleted") }));
     }
     if (url.pathname === "/away" && request.method === "POST") {
       await board.putAway(String((await request.formData()).get("key") ?? "").slice(0, 200));

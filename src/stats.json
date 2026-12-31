@@ -1,5 +1,5 @@
 {
-  "receiver": "",
+  "receiver": "https://stats.rushour0.com",
   "path": "/v1",
   "max_bytes": 2048,
   "most": 100000,

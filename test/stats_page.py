@@ -1,7 +1,8 @@
 """User stats on the pages: the notice on Home, "Your numbers", what is sent, delete, the picture to share, and the row on Tasks.
 Needs an empty local board started with --var STATS_TEST:1 --var TIMEZONE:Asia/Kolkata. Nothing is sent: no receiver is reached.
 Usage: python3 test/all.py stats_page      or: BASE=http://localhost:8799 uv run --with playwright==1.58.0 python test/stats_page.py [screenshot folder]"""
-import glob, hashlib, hmac, json, os, re, sys, urllib.error, urllib.request
+import base64, glob, hashlib, hmac, json, os, re, sys, threading, urllib.error, urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -64,6 +65,23 @@ check("a page the browser loads ahead shows the notice and does not count as sho
 html = page("/numbers")
 check("the pages besides Home do not count as shown either", "Starts a day after you saw the notice on Home" in html and "shown" not in rows())
 check("the numbers of the last 7 days", all(x in html for x in ("<b>42</b><small>questions answered", "<b>4 min</b><small>half were answered faster", "<b>74%</b><small>took the suggestion", "<b>57</b><small>tasks finished")), re.findall(r"<b>[^<]*</b><small>[^<]*", html))
+
+# --- the developer's own board: what all boards together say. It never shows more than names from the code, numbers and versions.
+class Other(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        ok = self.headers.get("authorization") == "Basic " + base64.b64encode(b"board:a-made-up-key").decode() and self.headers.get("accept") == "application/json"
+        b = json.dumps({"active": 14, "answers": 35, "fourth": 6, "of": 11, "minutes": 5, "told": 14, "topics": [["shorter", 9], ["<b>x", "<i>7"]], "versions": [["1.5.0<script>", 14]], "marked": [["MINE", 1, 42]]}).encode()
+        self.send_response(200 if ok else 401); self.send_header("content-length", str(len(b) if ok else 0)); self.end_headers()
+        if ok: self.wfile.write(b)
+other = HTTPServer(("127.0.0.1", 0), Other); threading.Thread(target=other.serve_forever, daemon=True).start()
+check("All boards: when the other end is down the page says so", "The other end did not answer" in page("/numbers?all"))
+board(set={"STATS_URL": f"http://127.0.0.1:{other.server_port}"})
+html = page("/numbers?all")
+check("All boards: the numbers are there", 'href="/numbers?all"' in page("/numbers") and all(x in html for x in ("<b>14</b><small>boards active this week", "<b>6 of 11</b>", "Shorter answers</span>", "9 of 14", "Yours: 1 board, 42 answers")), html[-1500:])
+check("and nothing else that comes in", not any(x in html for x in ("<b>x", "<i>7", "<script>\"", "1.5.0<script")), html[-1500:])
+check("nobody sees it without signing in", http("/numbers?all")[0] == 401)
+board(set={"STATS_URL": NOWHERE})
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=exe)

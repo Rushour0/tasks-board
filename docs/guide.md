@@ -379,8 +379,8 @@ The last row of Tasks, **Your numbers**, shows your own last 7 days: questions a
 often you took the suggested answer, and tasks finished. **Share as a picture** draws those four numbers in your browser.
 
 The board can also send totals to its developer. The list of fields is `src/stats.json`, and nothing outside it can go. The
-[README](../README.md#what-the-board-sends) shows both messages. **The receiver's address in that file is empty in this version, so
-nothing is sent**, and the board shows no notice and no switch.
+[README](../README.md#what-the-board-sends) shows both messages. The receiver's
+address is in that file too. Empty it in a copy of your own, and nothing is sent and no notice or switch is shown.
 
 | Field | What it counts |
 |---|---|
@@ -406,6 +406,7 @@ nothing is sent**, and the board shows no notice and no switch.
   `python3 setup.py`, or with `DO_NOT_TRACK=1` set when you run the setup, which writes that line for you. It stops at once.
 - **Delete what was sent:** on Your numbers. The other end forgets every row with your id, then your board takes a new one.
 - **The receiver** is in `stats/`: a small Worker of its own, with its own wrangler file and `python3 stats/test.py`.
+  A board that has its key as `STATS_KEY` shows what all boards together say, under Your numbers.
 
 ## Good defaults and the mail check
 
