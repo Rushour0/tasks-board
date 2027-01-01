@@ -578,7 +578,7 @@ class Checks:
                     if entry.get("paused") is True and not row.get("now"):
                         continue
                     at = self.next_run(entry, row)
-                    if at <= now:
+                    if at <= (now := now_ms()):  # read after next_run, which may have set its first time just now
                         ready.append((at, n, name, entry))
                 except Exception:  # said on the page as unreadable
                     continue

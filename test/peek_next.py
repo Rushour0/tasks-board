@@ -63,7 +63,7 @@ with sync_playwright() as p:
             go(g, "/all?project=Garden"); g.locator(".lane.done summary", has_text="more").click(); g.evaluate("scrollTo(0, 120)"); y = g.evaluate("scrollY")
             asks, a, start = order(g, "ask"), None, g.evaluate("history.length")
             open_(g, asks[0]); y = g.evaluate("scrollY"); a = g.locator(".peek .opt.pick").bounding_box()
-            g.mouse.dblclick(a["x"] + 40, a["y"] + 20) if w > 700 else (g.locator(".peek .opt.pick").tap())
+            g.locator(".peek .opt.pick").dblclick(position={"x": 40, "y": 20}) if w > 700 else (g.locator(".peek .opt.pick").tap())
             turns(g, f"Task {asks[1]}")
             check(f"{name}: after an answer the next question is in the same sheet, no page was loaded", g.loads == 0 and g.locator(".peek").count() == 1 and "Blue" in (said(asks[0]) or ""), (g.loads, title(g)))
             if w < 700: g.touchscreen.tap(a["x"] + 40, a["y"] + 20); g.touchscreen.tap(a["x"] + 40, a["y"] + 20)
