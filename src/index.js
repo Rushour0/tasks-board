@@ -14,7 +14,7 @@ import { Stats } from "./tally.js";
 
 const VERSION = pkg.version;
 const PRESS = 600_000; // an older press of Update is dropped, here and on the laptop
-const ORDER_KEPT = 2400_000, ACTS = ["run", "pause", "resume", "fix"]; // presses on the Checks page
+const ORDER_KEPT = 2400_000, ACTS = ["run", "pause", "resume", "fix", "change", "undo"]; // presses on the Checks page
 const MODES = ["on", "ask", "chat"]; // does a new version go in by itself there: yes, no by its settings, no because Chat is off
 const newer = (a, b) => { const [x, y] = [a, b].map((v) => v.split(".").map(Number)); return x.reduce((d, n, k) => d || n - y[k], 0) > 0; };
 // What the laptop says about versions, cut to size: nothing else is kept.
@@ -600,14 +600,16 @@ export class Board extends DurableObject {
     if (!machine) return [];
     const all = this.orders(), mine = all.filter((o) => o.machine === machine && !o.taken);
     if (mine.length) this.setOrders(all.map((o) => (mine.includes(o) ? { ...o, taken: true } : o)));
-    return mine.map(({ name, act }) => ({ name, act }));
+    return mine.map(({ name, act, words }) => ({ name, act, ...(words && { words }) }));
   }
-  // Only an act the laptop offers, for a check it has. Returns why it was not taken, or "".
-  orderCheck(machine, name, act) {
+  // Only an act the laptop offers, for a check it has. Returns why it was not taken, or "". "change" and "new" carry the person's words; "new" has no name.
+  orderCheck(machine, name, act, words = "") {
     const m = this.pressedOn(this.machines()).find((x) => x.id === machine), check = m?.checks?.find((c) => c.name === name);
-    if (!check?.can?.includes(act)) return "This changed while you had it open. Nothing was done.";
+    const worded = act === "change" || act === "new";
+    if (act === "new" ? name || !m?.add : !check?.can?.includes(act)) return "This changed while you had it open. Nothing was done.";
+    if (worded && !words) return "Write what to look for first.";
     if (!m.online) return "Laptop is offline. Nothing was done.";
-    this.setOrders([...this.orders().filter((o) => o.machine !== machine || o.name !== name), { machine, name, act, at: Date.now() }].slice(-40));
+    this.setOrders([...this.orders().filter((o) => o.machine !== machine || o.name !== name || Boolean(o.words) !== worded), { machine, name, act, at: Date.now(), ...(worded && { words }) }].slice(-40)); // words wait beside a press
     this.ring("page", "agent");
     return "";
   }
@@ -736,8 +738,9 @@ export class Board extends DurableObject {
   }
   unsubscribe(endpoint) { this.sql.exec("DELETE FROM subs WHERE endpoint = ?", endpoint); }
   // The Claude sessions open on each machine. One row per machine, so one never overwrites another's list.
-  putMachine({ machine, sessions, ended, usage, checks }) {
+  putMachine({ machine, sessions, ended, usage, checks, add }) {
     const text = (v, n) => String(v ?? "").slice(0, n), time = (v) => (Number.isFinite(v) ? v : 0), list = (v, n) => (Array.isArray(v) ? v : []).slice(0, n);
+    const talk = (t) => (t && typeof t === "object" ? { you: text(t.you, 500), said: text(t.said, 140), at: time(t.at) } : null); // what was written in a check's box, and the answer
     const data = {
       name: text(machine.name, 30) || "Laptop",
       sessions: list(sessions, 60).map((s) => ({ name: text(s.name, 80), project: text(s.project, 40), account: text(s.account, 20), background: s.background === true, busy: s.busy === true,
@@ -747,7 +750,8 @@ export class Board extends DurableObject {
       checks: list(checks, 20).map((c) => ({ name: text(c.name, 40), reads: text(c.reads, 60), often: text(c.often, 40), lives: text(c.lives, 120), ran: time(c.ran), next: time(c.next), late: time(c.late), found: text(c.found, 60),
         problem: text(c.problem, 80), running: time(c.running), why: text(c.why, 80), chat: /^session_[A-Za-z0-9]+$/.test(c.chat ?? "") ? c.chat : "", task: ID.test(c.task || "-") ? c.task : "",
         since: time(c.since), last: list(c.last, 5).map((l) => ({ at: time(l.at), found: text(l.found, 60), new: l.new === true })), lines: list(c.lines, 3).map((l) => text(l, 140)),
-        paused: c.paused === true, can: list(c.can, 4).filter((a) => ACTS.includes(a)), old: text(c.old, 60) })),
+        paused: c.paused === true, can: list(c.can, 6).filter((a) => ACTS.includes(a)), old: text(c.old, 60), talk: talk(c.talk) })),
+      add: add && typeof add === "object" ? { talk: talk(add.talk) } : null,
     };
     const old = this.sql.exec("SELECT data FROM machines WHERE id = ?", machine.id).toArray()[0]?.data, wasOnline = Date.now() - (this.sql.exec("SELECT at FROM alive WHERE machine = ?", machine.id).toArray()[0]?.at ?? 0) < 90_000;
     const visible = (text) => {
@@ -1153,15 +1157,17 @@ export class Board extends DurableObject {
   }
   // What was just pressed shows at once, before the laptop has said so.
   pressedOn(machines) {
-    const orders = this.orders(), pressed = (m, c) => {
-      const o = orders.find((x) => x.machine === m.id && x.name === c.name);
+    const orders = this.orders(), ofBox = (m, name) => { const o = orders.find((x) => x.machine === m.id && x.name === name && x.words); return o && { you: o.words, said: "", at: o.at }; };
+    const pressed = (m, c0) => {
+      const o = orders.find((x) => x.machine === m.id && x.name === c0.name && !x.words), said = ofBox(m, c0.name), c = said ? { ...c0, talk: said } : c0;
       if (!o) return c;
+      if (o.act === "undo") return { ...c, talk: said ?? null, can: c.can.filter((a) => a !== "undo") };
       // "was" lets the card on Home stay and say that the press is on its way.
       if (o.act !== "pause" && o.act !== "resume") return { ...c, running: o.at, problem: "", late: 0, why: "", was: { running: c.running, problem: c.problem, late: c.late, why: c.why } };
       const [from, to] = o.act === "pause" ? ["pause", "resume"] : ["resume", "pause"];
       return { ...c, paused: o.act === "pause", running: 0, problem: "", late: 0, can: c.can?.map((a) => (a === from ? to : a)) };
     };
-    return machines.map((m) => ({ ...m, checks: (m.checks ?? []).map((c) => pressed(m, c)) }));
+    return machines.map((m) => ({ ...m, checks: (m.checks ?? []).map((c) => pressed(m, c)), ...(m.add && { add: { talk: ofBox(m, "") ?? m.add.talk } }) }));
   }
   checksData() {
     const machines = this.pressedOn(this.machines()), tasks = new Set();
@@ -1781,7 +1787,7 @@ async function handle(request, env, ctx) {
         if (request.method !== "POST") return go("/checks");
         const form = await request.formData();
         at = { m: String(form.get("machine") ?? "").slice(0, 40), c: String(form.get("name") ?? "").slice(0, 80) };
-        error = await board.orderCheck(at.m, at.c, String(form.get("act") ?? ""));
+        error = await board.orderCheck(at.m, at.c, String(form.get("act") ?? ""), String(form.get("text") ?? "").trim().slice(0, 500));
         if (form.get("from") === "home") return error ? home(env, board, new URL("/", url), vapid, error) : go("/");
         if (!error) return go(`/checks${query(at)}#open`);
       }

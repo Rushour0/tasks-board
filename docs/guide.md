@@ -183,6 +183,17 @@ from a session is the id of a task on your board. A check the laptop runs itself
   the page says so. The last 5 results are kept on the laptop, in `checks-runs.json`.
 - To run a session check this way when it is stuck, add `"ask"` and `"tools"` to its `from`. The page then offers "Fix it", beside "Open its session".
 
+### In your own words
+
+Open a check the laptop runs itself and write what should change ("Only tell me about Mia"), or write a new one under **New check**.
+
+- The assistant asks a Claude that has no tools to turn your words into settings: what to look for, which of `mail`, `calendar` or `web`,
+  and how often. Every field is checked, then `checks.json` is changed and the check runs once, so that you see what it does now.
+- Your words and the answer stay on the page for a day, with **Undo**. Undo puts the settings back; a new check goes away. If you
+  changed the file by hand in between, there is no Undo.
+- It can not do everything: no days of the week, nothing under 30 minutes, no popups, and it never sends anything. Then it says so and
+  changes nothing. A check on a log, files or a session has no box: change those in the file.
+
 ### Buttons on the page
 
 - **Run now** runs your own check at once. For a log or files check with a `job` it starts that job (`launchctl kickstart`).
@@ -191,7 +202,7 @@ from a session is the id of a task on your board. A check the laptop runs itself
   turn to tell the old session to remove its timer. While that timer still runs and its session is well, the laptop waits, so the
   check does not run twice. To go back, put `was` back as `from` yourself.
 - A press waits on the board until the assistant next asks for your messages, so during a long Chat turn it waits for the turn to
-  end. After 40 minutes it is dropped. It names an act and a check, nothing else: labels and words come from your file.
+  end. After 40 minutes it is dropped. It names an act and a check, and the words you wrote in a box. Labels come from your file.
 - A check only reads and reports. It never sends, deletes, posts, answers a permission prompt or stops a session.
 
 ## Rules it keeps
@@ -323,7 +334,7 @@ your own server. To change it, set `"look"` in the settings to a number of secon
 Run `npm install` once. `python3 test/all.py` runs every test, each on its own empty board, and stops all it started;
 `python3 test/all.py home look` runs only those. To watch one yourself: `npx wrangler dev --port 8799` in one terminal, then `python3 test/e2e.py` and
 `uv run --with playwright==1.58.0 python test/swipe.py` in another. `python3 test/agent.py`, `test/hook.py`,
-`test/files_agent.py`, `test/updates.py`, `test/setup.py`, `test/sessions.py`, `test/checks.py`, `test/learn_agent.py`, `test/learn_round.py`, `test/asker.py` and `test/runs.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
+`test/files_agent.py`, `test/updates.py`, `test/setup.py`, `test/sessions.py`, `test/checks.py`, `test/learn_agent.py`, `test/learn_round.py`, `test/asker.py`, `test/checks_words.py` and `test/runs.py` need no board. `test/facts.py` runs like `test/swipe.py`. `BASE=http://localhost:<port>` points any of them at another
 port. `test/popups.py` needs a full Chrome (`CHROME_BIN`); `test/later.py` says how to start its board.
 `test/demo.py` makes the pictures in docs again.
 
@@ -334,6 +345,7 @@ that nothing big is bright in dark mode, and that every corner is one of four si
 `test/files_whole.py` sends one all the way to a stand-in assistant. `test/repeat.py` checks that a question sent twice over a bad connection keeps
 its answer, and `test/lanes.py` that Tasks opens with something on the screen, and
 `test/steady.py` that the assistant never looks closed. `test/checks_page.py` tries the Checks page, and `test/runs.py` the checks the laptop runs itself and the buttons.
+`test/checks_say.py` and `test/checks_words.py` try the boxes for your own words, on the page and on the laptop.
 `test/review_page.py` the page for a code review, `test/replies.py` who owes a reply: both lists, the working days and the popup, `test/replies_agent.py` the daily look for them, `test/list.py` the list of tasks, `test/views.py` the columns, the
 list and the switch between them, `test/align.py` that edges, marks and rows line up, `test/tabs.py` the bar with Home, Tasks and Chat, `test/still.py` that it never moves, `test/column.py` that every page keeps to one column, `test/peek.py` the sheet over the list,
 `test/peek_next.py` that an answer there goes on to the next task, `test/pictures.py` the Now and Proposed pictures, `test/boxes.py` that no page shows a key, and the Waiting list, and `test/take.py` Copy and Save.

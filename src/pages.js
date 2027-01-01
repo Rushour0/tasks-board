@@ -321,6 +321,7 @@ ${Array.from({ length: 8 }, (_, n) => `.projects:has(#p${n}:checked) #panel${n}{
 .tg{position:relative;display:block;width:56px;height:44px;padding:0;border:0;background:none;cursor:pointer}.tg::before{content:"";position:absolute;inset:7px 0;border-radius:var(--r-l);background:var(--line)}.tg::after{content:"";position:absolute;top:11px;left:4px;width:22px;height:22px;border-radius:50%;background:var(--muted)}.tg[aria-checked=true]::before{background:var(--do)}.tg[aria-checked=true]::after{left:30px;background:var(--on-do)}
 .more-totals{border-bottom:1px solid var(--line)}.more-totals .opt{text-align:center}.sent pre{margin:0 0 14px;font-size:13px}
 .notice{margin-top:12px;padding:16px;border-radius:var(--r-l);background:var(--soft)}.notice h2{margin:0 0 6px;font-size:20px}.notice p{margin:0 0 8px;font-size:16px;line-height:1.45}.notice .muted{font-size:15px}.notice form{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.notice .opt{min-height:48px;padding:10px;text-align:center}.notice .opt.pick{font-size:17px}.notice>a{display:flex;align-items:center;justify-content:center;min-height:44px;margin:4px 0 -8px;color:var(--go);font-weight:600;text-decoration:none}
+.ck-say{margin:14px 0 0;text-align:left}.check .ck-you,.ck-you{margin:14px 0 0 auto;width:fit-content;max-width:85%;background:var(--soft);color:var(--ink);border-radius:var(--r-l);padding:9px 14px;font-size:15px;overflow-wrap:anywhere}.check .ck-you+.ink,.ck-you+.ink{margin:10px 0 0;font-size:15px}.ck-add h2{margin:26px 0 0;font-size:15px;font-weight:600;color:var(--muted)}.ck-add .ck-say{margin-top:8px}
 .check.unknown{opacity:.65}.lost{margin:16px 0 8px;color:var(--muted);font-size:15px}
 .sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 form.talk{margin:4px 0 0}[data-empty] .talk{margin-top:auto}.rest .talk{margin-top:28px;text-align:left}
@@ -982,6 +983,8 @@ export function checksPage(machines, zone, vapid, tasks, items = [], version = "
   const key = ({ c, m }) => `data-key="${esc(`${m.id} ${c.name}`)}"`;
   const acts = (inner) => (inner ? `<div class="acts">${inner}</div>` : "");
   const oldTimer = (c) => (c.old ? `<p>Its old timer still runs in ${esc(c.old)}.</p>` : "");
+  // What was written in a box, and what came of it. No answer yet: it is being worked out.
+  const talked = (t, undo = "") => (t ? `<p class="ck-you">${esc(t.you)}</p><p class="ink" role="status">${esc(t.said) || "Working it out"}</p>${acts(undo)}` : "");
   const row = (x) => {
     const { c, state } = x, known = state !== "unknown", paused = state === "paused";
     const found = paused ? "Paused" : known && c.running ? "Running now" : c.ran ? c.found || "Finished" : "Not run yet";
@@ -992,10 +995,11 @@ export function checksPage(machines, zone, vapid, tasks, items = [], version = "
     const said = [what && sentence(what[0].toUpperCase() + what.slice(1)), known && !paused && !c.running && c.next ? `${c.next > now ? "Next" : "Due"} at ${when(c.next)}.` : "", c.lives ? sentence(c.lives) : "", c.ran && !today ? `Last ran ${when(c.ran)}.` : ""].filter(Boolean).join(" ");
     const before = (c.last ?? []).filter((l) => l.at !== c.ran).slice(0, 4);
     const buttons = !known ? "" : (c.running ? "" : offered(x, "run", "Run now")) + offered(x, "pause", "Pause") + offered(x, "resume", "Resume");
-    const open = at.m === x.m.id && at.c === c.name;
+    const open = (at.m === x.m.id && at.c === c.name) || (c.talk && now - c.talk.at < 90_000); // also just after its words were worked out
+    const box = known && c.can?.includes("change") ? talked(c.talk, c.talk?.said ? offered(x, "undo", "Undo") : "") + checkBox(x.m.id, c.name, "change", "Change this check") : "";
     return `<details class="check${known ? "" : " unknown"}" ${key(x)}${open ? ' id="open" open' : ""}><summary><span class="hd"><strong>${esc(c.name)}</strong>${c.ran ? `<time>${short(c.ran)}</time>` : ""}</span>${link ? `<a class="gist" href="/t/${esc(c.task)}" aria-label="Open the task: ${esc(line)}">${esc(line)}</a>` : `<span class="gist">${esc(line)}</span>`}</summary><div class="told">${
       (c.lines ?? []).map((l) => `<p class="ink">${esc(l)}</p>`).join("")}${before.length ? `<ul>${before.map((l) => `<li><span>${esc(l.found || "Finished")}</span><time>${short(l.at)}</time></li>`).join("")}</ul>` : ""}${
-      said ? `<p>${said}</p>` : ""}${known && c.why ? `<p>${sentence(c.why)}</p>` : ""}${known ? oldTimer(c) : ""}${known ? acts(buttons) : c.can?.length ? `<p>${x.m.online ? "No news from the laptop" : "Laptop is offline"}.</p>` : ""}</div></details>`;
+      said ? `<p>${said}</p>` : ""}${known && c.why ? `<p>${sentence(c.why)}</p>` : ""}${known ? oldTimer(c) : ""}${known ? acts(buttons) : c.can?.length ? `<p>${x.m.online ? "No news from the laptop" : "Laptop is offline"}.</p>` : ""}${box}</div></details>`;
   };
   const block = (x) => {
     const { c } = x, { since, reason, main } = stuck(x);
@@ -1006,7 +1010,8 @@ export function checksPage(machines, zone, vapid, tasks, items = [], version = "
     const its = all.filter((x) => x.m === m && x.state === "unknown");
     return its.length ? `<p class="lost">${m.online ? `No news from ${esc(m.name)} since ${when(m.sent)}.` : `${esc(m.name)} is offline, so this is not known. Last heard ${when(m.seen)}.`}</p>${its.map(row).join("")}` : "";
   }).join("");
-  const list = all.filter(stopped).map(block).join("") + ["ok", "paused"].map((state) => all.filter((x) => x.state === state).map(row).join("")).join("") + lost;
+  const list = all.filter(stopped).map(block).join("") + ["ok", "paused"].map((state) => all.filter((x) => x.state === state).map(row).join("")).join("") + lost
+    + machines.filter((m) => m.add && m.online && now - m.sent <= 900_000).map((m, n, all) => `<section class="ck-add"><h2>New check${all.length > 1 ? ` on ${esc(m.name)}` : ""}</h2>${talked(m.add.talk)}${checkBox(m.id, "", "new", "Every morning, look for…")}</section>`).join("");
   return page("Checks", `${nav(back("/all"), vapid)}<h1>Checks</h1><div id="checks">${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}${list || '<p class="sum">Nothing here yet.</p>'}</div>${versionLine(version)}`, { tab: { needs: needsCount(items) } });
 }
 // What the person asked for, the newest three. On a small screen the last rows go after everything else.
@@ -1094,6 +1099,8 @@ const laterFold = (i, evening) => {
   const b = (value, name) => `<button class="opt" name="in" value="${value}">${name}</button>`;
   return `<details><summary>Remind me later</summary><form class="later" method="post" action="/t/${i.id}/later">${b("1h", "In 1 hour")}${b("8h", "In 8 hours")}${evening ? b("tonight", "Tonight at 20:00") : ""}${b("morning", "Tomorrow at 09:00")}<div><label>Another time<input type="datetime-local" name="at"></label>${b("", "Set")}</div></form></details>`;
 };
+// A small box for words about a check. The text is named like a message, "about" keeps the drafts of two boxes apart (voice.js).
+const checkBox = (machine, name, act, hint) => `<form class="ck-say" method="post" action="/checks/act" data-box="${esc(`${machine} ${name}`)}"><input type="hidden" name="machine" value="${esc(machine)}"><input type="hidden" name="name" value="${esc(name)}"><input type="hidden" name="act" value="${act}"><input type="hidden" name="about" value="check ${esc(`${machine} ${name}`)}"><input type="hidden" name="spoken"><p class="say" role="status" hidden></p><div class="own"><textarea name="text" rows="1" maxlength="500" required aria-label="${hint}" placeholder="${hint}"></textarea><button class="toss" type="button">Throw away</button><button class="mic" type="button" aria-label="Speak" hidden>${icon("mic")}<b></b></button><button class="send">Send</button></div></form>`;
 const answerBox = (i, note, hint = i.plan ? "Ask, or say something else" : i.options.length ? "Say something else" : "Your answer") => speakBox(`<textarea name="note" rows="1" maxlength="5000" aria-label="Your own answer or a note" placeholder="${hint}">${esc(note)}</textarea>`, ' name="choice" value=""');
 const answerStart = (i, arrived) => `<form class="answer${arrived ? " hold" : ""}" method="post" action="/t/${i.id}/answer"><input type="hidden" name="version" value="${i.version}">`;
 // Every answer in view, the suggested one first with its reason, and the box for own words right under them. In the order of the keys 1 to 6.

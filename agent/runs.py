@@ -21,6 +21,25 @@ If a tool you need is missing, or it gave an error, so that you could not look, 
 Answer with one JSON object with exactly these three keys, and nothing else:
 {{"new": <true if there is something new, else false>, "found": "<what you found, at most 60 characters>", "lines": [<up to 3 strings of at most 140 characters each with more detail, or none>]}}"""
 
+# A check in the person's own words: a new one, or a change to one. This Claude has no tool at all.
+PLAN = """You set up one check for the person who owns this laptop. A check is a Claude that reads something again and again and reports what is new. You only write its settings.
+
+{now}
+What the person wrote, in their words, quoted: {words}
+
+What a check can be:
+- It reads with "mail" (their mail), "calendar" (their calendar), both, or "web" (a web search). "web" never goes together with the others.
+- It runs every so many minutes, from 30 to 10080, or once a day at a time. It can not run on some days of the week only.
+- It only reads and reports. It never sends, answers, deletes, books or buys. What it finds shows on the Checks page; it makes no popup.
+
+Change only what the words ask for and keep the rest. A check keeps its name: here it can not be renamed. For a new check without a time, take once a day at 08:00. Morning is 08:00, evening is 18:00.
+If the words do not ask for a check like this, or it can not be one, or they want it stopped or removed (that is the Pause button), set "can" to false and say why in "said".
+
+Answer with one JSON object with exactly these keys, and nothing else:
+{{"can": <true or false>, "name": "<its name, at most 40 characters, like: Club mail>", "ask": "<what it looks for and what it leaves out, as an instruction, at most 500 characters>", "tools": [<from "mail", "calendar", "web">],
+"every": <minutes, or null>, "at": "<HH:MM, or null>", "said": "<one or two plain sentences to the person, at most 140 characters: what it does now, or why not>"}}"""
+NO_PLAN = "I could not work that out. Nothing was changed. Say it another way."
+
 
 def tools(names):
     """The tools of these sets. Anything else, or the web beside what is private, is no check at all."""
@@ -56,6 +75,51 @@ def ask(claude, env, folder, names, words, since, run=subprocess.run):
         return answer(replies.ask(claude, env, folder, tools(names), prompt(words, since), run))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, subprocess.SubprocessError):
         return None
+
+
+def plan(d):
+    """(what it says to the person, the settings), every field checked. No settings: it can not be done."""
+    if not isinstance(d, dict) or set(d) != {"can", "name", "ask", "tools", "every", "at", "said"} or not isinstance(d["can"], bool):
+        raise ValueError("plan")
+    said = cut(d["said"], 140)
+    if not said:
+        raise ValueError("plan")
+    if not d["can"]:
+        return said, None
+    name, words, every, at = cut(d["name"], 40), cut(d["ask"], 500), d["every"], d["at"]
+    tools(d["tools"])
+    if not name or not words or (every is None) == (at is None):
+        raise ValueError("plan")
+    if at is not None and not (isinstance(at, str) and re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", at)):
+        raise ValueError("plan")
+    if every is not None and (type(every) is not int or not 30 <= every <= 10080):
+        raise ValueError("plan")
+    return said, {"name": name, "ask": words, "tools": [n for n in SETS if n in d["tools"]], **({"every": every} if at is None else {"at": at})}
+
+
+def understand(claude, env, folder, words, entry=None, run=subprocess.run):
+    """The person's words as settings. Anything odd: nothing changes."""
+    was = entry and {"name": entry["name"], "ask": entry["from"]["ask"], "tools": entry["from"]["tools"], "every": entry.get("every") if "at" not in entry else None, "at": entry.get("at")}
+    now = f"They want to change this check: {json.dumps(was)}" if was else "They want a new check."
+    try:
+        return plan(replies.ask(claude, env, folder, "", PLAN.format(now=now, words=json.dumps(str(words)[:500])), run))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, subprocess.SubprocessError):
+        return NO_PLAN, None
+
+
+def settle(checks, claude, env, folder, poke, run=subprocess.run):
+    """Does what was written in one box of the page, if anything was. True when it did."""
+    job = checks.asked()
+    if not job:
+        return False
+    name, words, entry = job
+    said, new = NO_PLAN, None
+    try:
+        said, new = understand(claude, env, folder, words, entry, run)
+    finally:
+        checks.answered(name, entry, said, new)
+        poke()
+    return True
 
 
 def one(checks, claude, env, folder, poke, run=subprocess.run):

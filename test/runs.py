@@ -86,7 +86,7 @@ def one(c, result=GOOD, during=None):
         during and during(); ran.append(kw["input"]); return types.SimpleNamespace(stdout=json.dumps({"result": result}), stderr="", returncode=0)
     return R.one(c, "claude", {}, "/x", lambda: None, run)
 clean(); settings(OWN); c = C.Checks(); r = look(c)["Club mail"]
-check("new: not run yet, offers run and pause, no problem", (r["ran"], r["problem"], r["can"], r["paused"], r["often"]) == (0, "", ["run", "pause"], False, "every hour") and r["late"] > C.now_ms(), r)
+check("new: not run yet, offers run and pause, no problem", (r["ran"], r["problem"], r["can"], r["paused"], r["often"]) == (0, "", ["run", "pause", "change"], False, "every hour") and r["late"] > C.now_ms(), r)
 seen = []
 check("it runs at once", one(c, during=lambda: seen.append((look(c)["Club mail"]["running"], c.due()))) and len(ran) == 1)
 check("running is said, and only one runs at a time", seen[0][0] > 0 and seen[0][1] is None, seen)
@@ -130,7 +130,7 @@ c = C.Checks(); c.act("Club mail", "pause")
 check("pause: written to the settings, all else as it was", saved() == [{**OWN, "paused": True}, other], saved())
 check("through a link, with its own rights", (conf / "checks.json").is_symlink() and (conf / "real.json").stat().st_mode & 0o777 == 0o600)
 later(500); r = look(c)["Club mail"]
-check("paused: never due, never late", (r["paused"], r["next"], r["late"], r["problem"], r["can"]) == (True, 0, 0, "", ["run", "resume"]) and not one(c), r)
+check("paused: never due, never late", (r["paused"], r["next"], r["late"], r["problem"], r["can"]) == (True, 0, 0, "", ["run", "resume", "change"]) and not one(c), r)
 c.act("Club mail", "resume"); check("resume: back as it was, and due", saved() == [OWN, other] and one(c))
 n = len(ran); c.act("Club mail", "run"); r = look(c)["Club mail"]; check("run now: said at once", r["running"] > 0, r)
 check("and runs, though not due", one(c) and len(ran) == n + 1 and not one(c))
@@ -175,7 +175,7 @@ check("fix: the entry is the laptop's own, the old one kept", now_["from"] == {"
 check("fix: the assistant is told which session and timer, in built words", '"Shop"' in tell and f'"{PROMPT}"' in tell and '"Club mail"' in tell and "CronDelete" in tell and "not type it" in tell, tell)
 check("fix: once", c.act("Club mail", "fix") == "")
 r = look(c)["Club mail"]
-check("until the old timer is gone, it is said", r["old"] == "Shop" and r["running"] > 0 and r["can"] == ["run", "pause"], r)
+check("until the old timer is gone, it is said", r["old"] == "Shop" and r["running"] > 0 and r["can"] == ["run", "pause", "change"], r)
 n = len(ran); check("it runs at once, as its session is stuck", one(c) and len(ran) == n + 1)
 opened("idle"); later(61); add(*run_of(-60, "Nothing new"))
 check("the old timer runs and is well: this one waits, never twice for one hour", not one(c) and len(ran) == n + 1)

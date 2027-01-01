@@ -136,6 +136,7 @@ class Reporter:
         now = {**scan(), **({"usage": self.usage.look()} if self.usage else {})}
         if self.checks:
             now["checks"] = self.checks.look()  # after usage: one of the checks is about its readings
+            now["add"] = self.checks.add()
         self.now = now
         going = [c.get("name") for c in now.get("checks", []) if c.get("running")]
         force, self.going = force or going != self.going, going  # a check that began or ended is news

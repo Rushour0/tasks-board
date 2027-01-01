@@ -433,7 +433,8 @@ def main():
             try:
                 while not updates.busy():
                     with idle:
-                        if not runs.one(checking, CLAUDE, {**ENV, **ACCOUNT}, str(private(CONF / "checks-run")), poke):
+                        with_ = checking, CLAUDE, {**ENV, **ACCOUNT}, str(private(CONF / "checks-run")), poke
+                        if not runs.settle(*with_) and not runs.one(*with_):
                             break
                         QUIET.stir()
             except Exception as e:
@@ -472,7 +473,7 @@ def main():
                 press, orders, begin, new = new.get("update"), new.get("orders", []), new.get("start"), new["messages"]
                 for o in orders:
                     try:
-                        tell = checking.act(str(o["name"]), str(o["act"]))
+                        tell = checking.act(str(o["name"]), str(o["act"]), str(o.get("words") or ""))
                         if tell:
                             s.setdefault("tell", []).append(tell)
                             save(s)

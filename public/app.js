@@ -210,13 +210,13 @@ if (document.querySelector("[data-going]")) {
 // Cmd or Ctrl with Shift and Enter sends it to be done first.
 document.addEventListener("keydown", (e) => {
   const box = e.target;
-  if (e.key !== "Enter" || e.isComposing || !box.matches(".talk textarea, .answer textarea")) return;
+  if (e.key !== "Enter" || e.isComposing || !box.matches(".talk textarea, .answer textarea, .ck-say textarea")) return;
   const first = e.shiftKey && (e.metaKey || e.ctrlKey);
   if (!first && (e.shiftKey || !matchMedia("(pointer:fine)").matches)) return;
   e.preventDefault();
   // Once for a held key, and never an empty box. The box's own Send button is the one pressed: never a suggested answer.
   const send = box.form.querySelector(first ? ".first" : ".send");
-  if (!e.repeat && !box.readOnly && !send.disabled && (box.value.trim() || box.form.matches(".with"))) box.form.requestSubmit(send);
+  if (send && !e.repeat && !box.readOnly && !send.disabled && (box.value.trim() || box.form.matches(".with"))) box.form.requestSubmit(send);
 });
 
 // Short or full: both are on the page already, so a press only marks which one shows and tells the board for next time.

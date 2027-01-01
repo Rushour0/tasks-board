@@ -63,7 +63,8 @@
 - **See your own week.** The last row of Tasks opens Your numbers: questions answered, how fast, how often you took the
   suggestion and tasks finished, to share as a picture. What the board sends its developer, and how to turn that off, is in the
   [guide](guide.md#totals-for-the-developer).
-- **Know that your loops still run.** A row of Tasks says your checks are on time, or which one stopped, and from its page you run, pause or fix one (with Chat on).
+- **Know that your loops still run.** A row of Tasks says your checks are on time, or which one stopped, and from its page you run, pause or fix one (with Chat on). Say in your
+  own words what one should look for, or make a new one: "Every morning, look for mails from Mia". Undo takes it back.
 - **Hear it without asking.** A stuck check, or a rule the assistant just made, comes to Home as a card with its buttons. Put it away and it stays away on every device.
 - **See how much Claude usage is left.** Home, Tasks and Chat show it at the top for each account. Tap it for every limit and when it is full again (with Chat on).
 
